@@ -796,6 +796,20 @@ P14 的 `DumpEditorPrototypeComposeTest` 不能记为通过。它在 `pnq47xf689
   - 确立最佳工程演进路线：**采纳路线 B（MCT 作为外设模拟器前端）**，未来版本通过蓝牙 BLE 控制 ChameleonUltra 等便携硬件实现全协议卡模拟；
   - 产出 `docs/p18/P18_NFC_EMULATION_FEASIBILITY.md`。
 
+## 29. v4.0.0 发布审查与 P18-A HCE 实验模块研发结论
+
+- **v4.0.0 版本与签名审计结论 (`V4_RELEASE_BLOCKED`)**：
+  - 设定 `versionCode 71`、`versionName 4.0.0`，核验 Release Manifest 排除 DumpEditorPrototype，更新 README 与 CHANGELOG；
+  - 经全面审计，工程与宿主无正式 Release 签名 Keystore。根据任务授权停止条件，禁止使用 Debug 证书或临时生成的弃用私钥充当公开版本长期签名；
+  - 停止正式 Tag / 推送 / GitHub Release 流程，判定为 `V4_RELEASE_BLOCKED`，生成并归档 `SHA256SUMS.txt` 与交付 APK（Debug 已签名可装，Release 未签名不可装），等待用户提供并妥善备份正式签名身份后再行签发。
+- **P18-A HCE 实验模块研发结论 (`P18_POC_COMPLETED`)**：
+  - 在独立分支 `feature/nfc-emulation` 上完成标准 ISO-DEP 卡模拟 PoC（`de.syss.MifareClassicTool.emulation`）；
+  - 注册专有测试 AID `F04D43540001`（ASCII "MCT"），实现 `SELECT AID`、`GET DATA` 与 `ECHO` 纯函数 APDU 命令分发器 (`ApduDispatcher`)；
+  - 实现基于 `HostApduService` 的 `HceEmulationService`，默认休眠，带实时 APDU 日志监控 UI (`HceScreen`/`HceActivity`)；
+  - 编写 `ApduDispatcherTest` 9 项全覆盖用例全部通过，全工程 JVM 单元测试扩充至 33/33 PASS，AndroidTest 静态编译通过；
+  - 产出 `docs/p18/P18_HCE_POC_REPORT.md`，明确与 MIFARE Classic 物理卡片在协议、硬件和 UID 层面的本质区别。
+
+
 
 
 

@@ -61,3 +61,4 @@
 | 2026-10-19 | P16.4 精修 | P0 修复 About 闪退 + 首页紧凑模块/矢量图 + 设置页长标题折行修复 + NFC 弹窗 M3 | 完成 | 根因 AdaptiveIcon 修复；空白缩减 100dp；7 个矢量图；NFC M3 弹窗；产出 `P16_4_FEEDBACK_FIXES_REPORT.md` |
 | 2026-10-19 | P16.5 四项修复 | WriteTag警告中文化 + 工具箱全量矢量图 + About链接修正 + 读写卡片自适应 | 完成 | 补全中文化资源；补齐8个矢量图；区分Fork与上游；自适应防截断；产出 `P16_5_TARGETED_FIXES_REPORT.md` |
 | 2026-10-20 | P16.6-P18 跨阶段 | 首页布局重构+UI2.0冻结+P17发布审查+候选准备+P18卡模拟研究 | 完成 | 消除换行与省略号；75次提交审计；README/CHANGELOG重写；HCE/MFC预研；交付APK |
+| 2026-10-21 | v4.0.0 & P18-A | v4.0.0签名核验与隔离准备 + P18-A 独立 HCE 实验模块研发 | 完成 | versionCode 71; 无正式签名停止发布(V4_RELEASE_BLOCKED); HCE PoC完成(P18_POC_COMPLETED); 单元测试33/33 PASS |

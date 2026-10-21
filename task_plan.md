@@ -216,9 +216,9 @@
 - [x] **MainMenu 核心读写卡片尺寸与排版优化**：重构 MainActionCard 自适应最小高度（74dp/58dp），subtitle 支持 2 行自然换行防截断，卡片间距 10dp，空间利用紧凑饱满
 - [x] **测试与交付度量**：JVM 单元测试 24/24 PASS，Debug APK (13,644,272 字节，已签名)，Release APK (9,112,136 字节，未签名)，产出 `docs/p16/P16_5_TARGETED_FIXES_REPORT.md`
 
-### 阶段 21：P16.6 → P17 → P18 跨阶段收口、发布审查与 NFC 卡模拟预研 [complete]
-- [x] **P16.6 首页响应式最终精修与 UI 2.0 冻结**：重构核心读写为纵向居中模块卡片（消除不自然换行），重构文件管理为单列分组列表（彻底消除省略号截断），冻结 UI 2.0 规范，产出 `docs/p16/P16_6_UI_FINAL_REPORT.md`
-- [x] **P17-A 发布前工程质量审计**：核实 Git 75 次提交历史与基线，全量 22 页面功能等价审计，实测 Release Merged Manifest 排除 DumpEditorPrototype，明确 R8 保持 DEFERRED 真实原因，产出 `docs/p17/P17_RELEASE_REVIEW.md`
-- [x] **P17-B Fork 版本规划与候选产物准备**：规划 `v4.3.1-modern.1-preview` 候选版本号，重构中文与英文 `README.md`，从真实 Git 历史编写全量 `CHANGELOG.md`，度量交付 APK 并标记 `USER_ACCEPTANCE_PENDING`，产出 `docs/p17/P17_RELEASE_PREPARATION.md`
-- [x] **P18 NFC 卡模拟技术可行性研究**：深入解构 Android 官方 HCE、ISO-DEP、Crypto1 硬件流密码鸿沟、OPPO/红米硬件档案，深度对比三条实现路线，确立“MCT 作为外设模拟器（ChameleonUltra）前端”为最优路线，产出 `docs/p18/P18_NFC_EMULATION_FEASIBILITY.md`
-- [x] **安全与版本控制**：零实体写卡、零 UID 修改、MCReader 与写卡状态机零改动，保持 master 与既有 Tag 不变，不推送远程不发布正式 Release
+### 阶段 22：v4.0.0 正式发布准备核查与 P18-A HCE 实验模块研发 [complete]
+- [x] **v4.0.0 发布配置**：设定 `versionCode 71` 与 `versionName 4.0.0`，核验 Release Merged Manifest 排除 DumpEditorPrototype，更新 `README.md`、`README.zh-CN.md` 与 `CHANGELOG.md`
+- [x] **正式签名核查**：确认当前宿主与工程无正式 Release 签名 Keystore；根据授权停止条件，停止正式 Tag / 推送 / GitHub Release（判定为 `V4_RELEASE_BLOCKED`），生成 `SHA256SUMS.txt` 与未签名 Release / 已签名 Debug APK，等待用户提供签名私钥
+- [x] **独立分支隔离**：创建独立研发分支 `feature/nfc-emulation`，确保 v4.0.0 候选基线与 P18 实验代码物理隔离
+- [x] **P18-A 独立 HCE 实验模块研发**：实现标准 ISO-DEP `HostApduService` (`HceEmulationService`)、专有测试 AID (`F04D43540001`)、纯函数 APDU 命令分发器 (`ApduDispatcher`)、实时日志探针与 M3 UI (`HceScreen`/`HceActivity`)，默认休眠不干扰主读写逻辑
+- [x] **自动化测试全绿**：新增 `ApduDispatcherTest` 9 项用例全部通过，全工程 JVM 单元测试扩充至 33/33 PASS，AndroidTest 静态编译通过，产出 `docs/p18/P18_HCE_POC_REPORT.md`
