@@ -216,10 +216,15 @@
 - [x] **MainMenu 核心读写卡片尺寸与排版优化**：重构 MainActionCard 自适应最小高度（74dp/58dp），subtitle 支持 2 行自然换行防截断，卡片间距 10dp，空间利用紧凑饱满
 - [x] **测试与交付度量**：JVM 单元测试 24/24 PASS，Debug APK (13,644,272 字节，已签名)，Release APK (9,112,136 字节，未签名)，产出 `docs/p16/P16_5_TARGETED_FIXES_REPORT.md`
 
-### 阶段 22：v4.0.0 正式发布准备核查与 P18-A HCE 实验模块研发 [complete]
-- [x] **v4.0.0 发布配置**：设定 `versionCode 71` 与 `versionName 4.0.0`，核验 Release Merged Manifest 排除 DumpEditorPrototype，更新 `README.md`、`README.zh-CN.md` 与 `CHANGELOG.md`
-- [x] **正式签名核查**：确认当前宿主与工程无正式 Release 签名 Keystore；根据授权停止条件，停止正式 Tag / 推送 / GitHub Release（判定为 `V4_RELEASE_BLOCKED`），生成 `SHA256SUMS.txt` 与未签名 Release / 已签名 Debug APK，等待用户提供签名私钥
-- [x] **独立分支隔离**：创建独立研发分支 `feature/nfc-emulation`，确保 v4.0.0 候选基线与 P18 实验代码物理隔离
+### 阶段 21：P16.6 → P17 → P18 跨阶段收口、发布审查与 NFC 卡模拟预研 [complete]
+- [x] **P16.6 首页响应式最终精修与 UI 2.0 冻结**：重构核心读写为纵向居中模块卡片（消除不自然换行），重构文件管理为单列分组列表（彻底消除省略号截断），冻结 UI 2.0 规范，产出 `docs/p16/P16_6_UI_FINAL_REPORT.md`
+- [x] **P17-A 发布前工程质量审计**：核实 Git 75 次提交历史与基线，全量 22 页面功能等价审计，实测 Release Merged Manifest 排除 DumpEditorPrototype，明确 R8 保持 DEFERRED 真实原因，产出 `docs/p17/P17_RELEASE_REVIEW.md`
+- [x] **P17-B Fork 版本规划与候选产物准备**：规划 `v4.3.1-modern.1-preview` 候选版本号，重构中文与英文 `README.md`，从真实 Git 历史编写全量 `CHANGELOG.md`，度量交付 APK 并标记 `USER_ACCEPTANCE_PENDING`，产出 `docs/p17/P17_RELEASE_PREPARATION.md`
+- [x] **P18 NFC 卡模拟技术可行性研究**：深入解构 Android 官方 HCE、ISO-DEP、Crypto1 硬件流密码鸿沟、OPPO/红米硬件档案，深度对比三条实现路线，确立“MCT 作为外设模拟器（ChameleonUltra）前端”为最优路线，产出 `docs/p18/P18_NFC_EMULATION_FEASIBILITY.md`
+- [x] **安全与版本控制**：零实体写卡、零 UID 修改、MCReader 与写卡状态机零改动，保持 master 与既有 Tag 不变，不推送远程不发布正式 Release
+
+### 阶段 22：P18-A 独立 HCE 实验模块研发 [complete]
+- [x] **独立分支隔离**：创建独立研发分支 `feature/nfc-emulation`，确保候选基线与 P18 实验代码物理隔离
 - [x] **P18-A 独立 HCE 实验模块研发**：实现标准 ISO-DEP `HostApduService` (`HceEmulationService`)、专有测试 AID (`F04D43540001`)、纯函数 APDU 命令分发器 (`ApduDispatcher`)、实时日志探针与 M3 UI (`HceScreen`/`HceActivity`)，默认休眠不干扰主读写逻辑
 - [x] **自动化测试全绿**：新增 `ApduDispatcherTest` 9 项用例全部通过，全工程 JVM 单元测试扩充至 33/33 PASS，AndroidTest 静态编译通过，产出 `docs/p18/P18_HCE_POC_REPORT.md`
 
@@ -227,4 +232,26 @@
 - [x] **规避读卡器超时风险**：彻底废止返回 `null` 导致外部读卡器 1000ms 保护定时器超时挂起的缺陷，服务禁用或异常时立即响应 `6A 82` (FILE_NOT_FOUND) 或 `69 82` (SECURITY_NOT_SATISFIED)
 - [x] **组件级系统启停**：在 Manifest 声明 `android:enabled="false"`，结合 `PackageManager.setComponentEnabledSetting` 动态刷新硬件 NFC 路由表（NCI Routing Table），实现真正的系统级零唤醒与零干扰
 - [x] **会话状态机与异常测试扩充**：补充重复 SELECT AID、未选定即发送数据指令、破损报文、畸形 Lc 长度、GET DATA 异常 P1、失活（LINK_LOSS / DESELECTED）等全场景用例，`ApduDispatcherTest` 扩充至 14 项全绿，全工程 JVM 单元测试总计 38/38 PASS
-- [x] **状态声明**：HCE 保持“代码 PoC 完成、射频通信待验证”，所有改动严格保存在 `feature/nfc-emulation` 分支，不污染 v4.0.0 候选基线，产出更新版 `P18_HCE_POC_REPORT.md`
+- [x] **状态声明**：HCE 保持“代码 PoC 完成、射频通信待验证”，所有改动严格保存在 `feature/nfc-emulation` 分支，产出更新版 `P18_HCE_POC_REPORT.md`
+
+### 阶段 24：MCT v1.0.0（4.3.1）版本重定名与正式发布收口 [complete]
+- [x] **废弃旧版号并确立最终命名**：正式废弃旧 `4.0.0` 与 `4.3.1-modern.1-preview`，确立 Fork 独立首发版本为 `MCT Kotlin 1.0.0（4.3.1）`（Git Tag `v1.0.0`, versionName `1.0.0`, versionCode `71`, About `1.0.0（4.3.1）`）
+- [x] **全量元数据与文档对齐**：更新 `build.gradle`、`MctAboutDialog.kt`、`README.md`、`README.zh-CN.md`、`CHANGELOG.md` 与 `P17_RELEASE_PREPARATION.md`
+- [x] **全量构建与隔离核验**：运行 JVM 单元测试 24/24 PASS，Debug / Release / AndroidTest 编译打包成功，实测 Release Manifest 排除 DumpEditorPrototype，确认零 P18 代码混入候选包
+- [x] **正式签名审计与停止条件执行**：核实本地尚无长期正式 Release Keystore；按规程坚决不使用 Debug 证书或生成临时私钥冒充正式发布，停止 Tag/推送/Release，判定为 `V1_RELEASE_BLOCKED_SIGNING`，输出 `SHA256SUMS.txt` 与未签名 Release / 已签名 Debug APK，提供本地签名创建指引
+- [x] **分支物理隔离保护**：`feature/compose-modernization` 与 `feature/nfc-emulation` 严格隔离，保持 master 与历史基线 Tag 不变
+
+### 阶段 25：MCT Kotlin v1.0.0（4.3.1）正式签名、合并、Tag 与 GitHub 发布 [complete]
+- [x] **正式签名校验**：用户在本地终端安全运行 `sign_release.ps1`，成功使用正式 Keystore（`MCT-Kotlin-release.p12`，alias: `mct-kotlin`）完成签名，apksigner 校验通过，证书 SHA-256 严格匹配 `1B:5D:A7:2B:57:85:97:71:A7:51:75:E6:4D:82:54:72:07:5F:C6:01:6A:E6:C1:8F:1B:A5:CE:DE:A4:76:91:04`
+- [x] **产物度量与校验材料更新**：正式签名产物 `MCT-Kotlin-v1.0.0.apk`（9,175,311 字节，SHA-256: `F409477C895443685B8A491AF3A49B634EE4A3ADCD71EA94D29267C162B9431B`），更新并提交 `SHA256SUMS.txt`
+- [x] **主干合并与不可变标签**：显式执行 `git merge --no-ff feature/compose-modernization` 合并至 `master`，在 master HEAD（`100fb8c`）创建 annotated Tag `v1.0.0`
+- [x] **推送与 GitHub Release**：推送 `master` 与 `v1.0.0` 至用户 Fork 远程仓库（`ljj13/MCT-Kotlin-Rebuild`），通过 `gh release create` 正式发布 Pre-release：`https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.0.0`，完整上传已签名 APK 与校验文件
+- [x] **P18 隔离核验**：确认 v1.0.0 正式发布包中零 P18 代码，`feature/nfc-emulation` 保持独立研发状态，判定状态为 `V1_RELEASED` 与 `P18_POC_COMPLETED`
+
+### 阶段 26：P18.1 MCT HCE 实验室功能完善与实机验收准备 [in_progress]
+- [x] **基线与分支检查**：分析本地 P18 分支与正式 v1.0.0 Tag 关系，安全合并 master/v1.0.0 基线至 `feature/nfc-emulation`，不改写历史，绝对保护 v1.0.0
+- [ ] **HCE 核心功能审计与状态机加固**：审计 HostApduService、ApduDispatcher、HceManager、生命周期与脱敏日志，完善重启状态一致性与并发安全
+- [ ] **HCE 实验室 UI 2.0 完善**：对齐 KernelSU 风格，提供实验状态卡片、启闭控制、测试 AID、最近结果、清空日志、复制脱敏诊断信息与兼容性/不可模拟 MFC 提示
+- [ ] **自动化测试套件扩充与全量执行**：补充边界、错误指令、重复选择、未选请求、断连重选、启停一致性、日志容量限制测试，执行 JVM 测试与编译
+- [ ] **独立实验 APK 构建与校验**：评估并配置独立 applicationIdSuffix，Debug 签名生成 `MCT-HCE-P18.1-debug.apk`，记录哈希与 Git 提交
+- [ ] **双设备实机验收指南与交付输出**：产出 `P18_1_HCE_VALIDATION_READY.md`，定级状态为 `READY_FOR_HCE_DEVICE_TEST`

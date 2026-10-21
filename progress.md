@@ -63,3 +63,5 @@
 | 2026-10-20 | P16.6-P18 跨阶段 | 首页布局重构+UI2.0冻结+P17发布审查+候选准备+P18卡模拟研究 | 完成 | 消除换行与省略号；75次提交审计；README/CHANGELOG重写；HCE/MFC预研；交付APK |
 | 2026-10-21 | v4.0.0 & P18-A | v4.0.0签名核验与隔离准备 + P18-A 独立 HCE 实验模块研发 | 完成 | versionCode 71; 无正式签名停止发布(V4_RELEASE_BLOCKED); HCE PoC完成(P18_POC_COMPLETED); 单元测试33/33 PASS |
 | 2026-10-22 | P18 HCE 加固 | 消除读卡器挂起超时(返回6A82) + 组件级默认禁用 + 会话状态机加固 | 完成 | 避免读卡器超时挂起; 覆盖重复SELECT/异常/失活场景; 单元测试38/38 PASS; 代码PoC完成射频待验 |
+| 2026-10-22 | v1.0.0(4.3.1) | 废弃4.0.0，定名MCT Kotlin 1.0.0(4.3.1)；构建与隔离核验；准备安全签名脚本 | 完成 | 设定versionCode 71/versionName 1.0.0；单元测试24/24 PASS；交付未签名/Debug APK |
+| 2026-10-22 | v1.0.0 正式发布 | 用户本地安全签名成功；合并 master (--no-ff)；打 Tag v1.0.0；推送 origin；发布 GitHub Pre-release | 完成 | 证书指纹严格匹配；上传已签名 APK 与 SHA256SUMS；判定 V1_RELEASED；P18 保持隔离 |

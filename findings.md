@@ -816,6 +816,41 @@ P14 的 `DumpEditorPrototypeComposeTest` 不能记为通过。它在 `pnq47xf689
 - **会话状态机加固**：建立 `isSelected` 会话管理，正确处理重复 `SELECT AID` 会话重置、未选定即发送指令拦截（`69 82`）、异常长度（`67 00`）及服务失活（`LINK_LOSS`/`DESELECTED`）事件；
 - **全量测试与状态**：`ApduDispatcherTest` 增至 14 项全绿，全工程 JVM 单元测试总数达到 **38/38 PASS**。HCE 保持“代码 PoC 完成、射频通信待验证”状态，所有改动完全隔离在 `feature/nfc-emulation` 分支。
 
+## 31. MCT v1.0.0（4.3.1）版本重定名与正式发布收口结论
+
+- **版本命名正式收口**：
+  - 废弃旧 `4.0.0` 与 `4.3.1-modern.1-preview` 命名规划，确立本 Fork 首个独立大版本为 **MCT Kotlin 1.0.0（4.3.1）**；
+  - `build.gradle` 设定 `versionCode = 71`、`versionName = "1.0.0"`，About 对话框显示 `1.0.0（4.3.1）`；
+  - 同步重写 `README.md`、`README.zh-CN.md`、`CHANGELOG.md` 与 `P17_RELEASE_PREPARATION.md`。
+- **发布构建与隔离验证**：
+  - `feature/compose-modernization` 候选分支全量 JVM 单元测试 24/24 PASS；
+  - Debug APK (`12,950,920` 字节, SHA-256: `3E0D0682F40576F83DE0D4E406709F583F5D939503D2B07CBFB2465E4DF3BA69`)；
+  - Release APK (`9,113,928` 字节, SHA-256: `060A22A5E7336502975D0CF6AC4BC560D67E3F4878F491738F78006CECD7B1FA`)；
+  - 命名产物为 `MCT-Kotlin-v1.0.0.apk`（unsigned），生成对应 `SHA256SUMS.txt`；
+  - 实测 Release Manifest 中 `DumpEditorPrototype` = False，且绝对不含 P18 HCE 实验代码。
+- **签名审计与发布停止结论 (`V1_RELEASE_BLOCKED_SIGNING`)**：
+  - 经全面审计，本地与仓库中无长期正式 Release Keystore；
+  - 按用户任务红线，禁止使用 Debug 证书或自动生成临时私钥发布，停止 Tag/push/Release 流程；
+  - 准确报告 `V1_RELEASE_BLOCKED_SIGNING`，提供本地生成正式签名的安全交互指引；
+  - `feature/nfc-emulation` 分支保持物理独立，master 与历史基线 Tag `v4.3.1-kotlin-migration-baseline` 绝对未修改。
+
+## 32. MCT Kotlin v1.0.0（4.3.1）GitHub 正式发布结果 (`V1_RELEASED`)
+
+- **正式签名与指纹验证**：
+  - 用户在本地终端安全运行 `sign_release.ps1`，成功使用正式 Keystore（`MCT-Kotlin-release.p12`）完成 V1+V2 签名；
+  - 经 `apksigner verify --verbose --print-certs` 校验，证书 SHA-256 严格匹配：`1B:5D:A7:2B:57:85:97:71:A7:51:75:E6:4D:82:54:72:07:5F:C6:01:6A:E6:C1:8F:1B:A5:CE:DE:A4:76:91:04`；
+  - 产出最终签名 APK `MCT-Kotlin-v1.0.0.apk`（大小 `9,175,311` 字节，SHA-256: `F409477C895443685B8A491AF3A49B634EE4A3ADCD71EA94D29267C162B9431B`）。
+- **合并 master 与创建 Tag**：
+  - 在 `master` 上显式执行 `git merge --no-ff feature/compose-modernization`，生成合并提交 `100fb8c`；
+  - 创建不可变 annotated Tag `v1.0.0`，包含完整的版本说明与上游基线致敬；
+  - 成功将 `master` 与 `v1.0.0` 推送至用户 Fork 远程仓库（`https://github.com/ljj13/MCT-Kotlin-Rebuild.git`）。
+- **GitHub Release 发布成功**：
+  - 成功创建 GitHub Pre-release：`https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.0.0`；
+  - 完整上传附件 `MCT-Kotlin-v1.0.0.apk` 与 `SHA256SUMS.txt`；
+  - 最终状态判定为 **`V1_RELEASED`**。
+- **P18 研发状态**：
+  - `feature/nfc-emulation` 严格隔离未混入 master，状态为 **`P18_POC_COMPLETED`**。
+
 
 
 
