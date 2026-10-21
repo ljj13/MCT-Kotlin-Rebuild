@@ -22,6 +22,12 @@ object ApduStatus {
     /** 69 82: Security condition not satisfied */
     val SECURITY_NOT_SATISFIED = byteArrayOf(0x69.toByte(), 0x82.toByte())
 
+    /** 6A 86: Incorrect parameters P1-P2 */
+    val INCORRECT_P1_P2 = byteArrayOf(0x6A.toByte(), 0x86.toByte())
+
+    /** 69 85: Conditions of use not satisfied */
+    val CONDITIONS_NOT_SATISFIED = byteArrayOf(0x69.toByte(), 0x85.toByte())
+
     /** 6F 00: No precise diagnosis / General error */
     val UNKNOWN_ERROR = byteArrayOf(0x6F.toByte(), 0x00.toByte())
 }

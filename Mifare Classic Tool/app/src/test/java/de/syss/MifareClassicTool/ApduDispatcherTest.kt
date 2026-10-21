@@ -459,4 +459,197 @@ class ApduDispatcherTest {
         assertEquals(threadCount * commandsPerThread, successCounter.get())
         assertTrue(HceManager.apduLogs.size <= 50)
     }
+
+    // =========================================================================
+    // 13. SELECT AID P2 Variants (ISO/IEC 7816-4)
+    // =========================================================================
+
+    @Test
+    fun testSelectAidP2Variants() {
+        // P2 = 0x00: First or only occurrence, return FCI template (Header)
+        val p2_00 = "00A4040006F04D43540001".hexToByteArray()
+        val resp00 = dispatcher.process(p2_00)
+        assertTrue(resp00.toHexString().endsWith("9000"))
+        assertEquals("MCT-HCE-TEST-1.0", String(resp00.copyOfRange(0, resp00.size - 2), Charsets.US_ASCII))
+
+        // P2 = 0x02: Next occurrence, return FCI template
+        val p2_02 = "00A4040206F04D43540001".hexToByteArray()
+        val resp02 = dispatcher.process(p2_02)
+        assertTrue(resp02.toHexString().endsWith("9000"))
+        assertEquals("MCT-HCE-TEST-1.0", String(resp02.copyOfRange(0, resp02.size - 2), Charsets.US_ASCII))
+
+        // P2 = 0x0C: No FCI template / response data requested (Return pure 90 00)
+        val p2_0C = "00A4040C06F04D43540001".hexToByteArray()
+        val resp0C = dispatcher.process(p2_0C)
+        assertArrayEquals(ApduStatus.SUCCESS, resp0C)
+        assertEquals("9000", resp0C.toHexString())
+        assertTrue(dispatcher.isSelected)
+
+        // P2 = 0x04: Invalid P2 for SELECT by DF name (Not recognized as SELECT AID)
+        val p2_invalid = "00A4040406F04D43540001".hexToByteArray()
+        val respInvalid = dispatcher.process(p2_invalid)
+        // Treated as general unsupported command, returns INS_NOT_SUPPORTED
+        assertArrayEquals(ApduStatus.INS_NOT_SUPPORTED, respInvalid)
+    }
+
+    // =========================================================================
+    // 14. Extended APDU Format (ISO/IEC 7816-4 Section 5.3)
+    // =========================================================================
+
+    @Test
+    fun testExtendedApduSelectAid() {
+        // Extended APDU SELECT AID:
+        // CLA=00, INS=A4, P1=04, P2=00, B1=00, Lc=0006 (2 bytes), Data=F04D43540001
+        val extendedSelect = "00A40400000006F04D43540001".hexToByteArray()
+        val response = dispatcher.process(extendedSelect)
+
+        assertTrue(response.toHexString().endsWith("9000"))
+        assertTrue(dispatcher.isSelected)
+        val text = String(response.copyOfRange(0, response.size - 2), Charsets.US_ASCII)
+        assertEquals("MCT-HCE-TEST-1.0", text)
+    }
+
+    @Test
+    fun testExtendedApduEchoLargePayload() {
+        dispatcher.process("00A4040006F04D43540001".hexToByteArray())
+
+        // 300-byte payload (exceeds 255-byte short APDU limit)
+        val payload300 = ByteArray(300) { (it and 0xFF).toByte() }
+        val header = byteArrayOf(0x80.toByte(), 0x00, 0x00, 0x00, 0x00, 0x01, 0x2C.toByte()) // 0x012C = 300
+        val extendedEcho = header + payload300
+
+        val response = dispatcher.process(extendedEcho)
+        assertTrue(response.toHexString().endsWith("9000"))
+        assertEquals(302, response.size) // 300 bytes payload + 2 bytes SW
+        assertArrayEquals(payload300, response.copyOfRange(0, 300))
+    }
+
+    @Test
+    fun testExtendedApduMalformedLc() {
+        // Extended APDU declaring Lc = 0x0064 (100 bytes), but only 4 bytes provided
+        val malformedExtended = byteArrayOf(0x80.toByte(), 0x00, 0x00, 0x00, 0x00, 0x00, 0x64.toByte(), 0x01, 0x02, 0x03, 0x04)
+        val response = dispatcher.process(malformedExtended)
+        assertArrayEquals(ApduStatus.WRONG_LENGTH, response)
+        assertEquals("6700", response.toHexString())
+    }
+
+    @Test
+    fun testExtendedApduCase2EAnd4E() {
+        // Case 2E: Header + 0x00 + 2-byte Le (size 7)
+        val raw2E = byteArrayOf(0x00, 0xCA.toByte(), 0x00, 0x01, 0x00, 0x00, 0x10)
+        val cmd2E = CommandApdu.parse(raw2E)
+        assertNotNull(cmd2E)
+        assertEquals(16, cmd2E!!.le)
+        assertEquals(0, cmd2E.data.size)
+
+        // Case 4E: Header + 0x00 + 2-byte Lc + Data + 2-byte Le
+        val raw4E = byteArrayOf(0x80.toByte(), 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xAA.toByte(), 0xBB.toByte(), 0x00, 0x20)
+        val cmd4E = CommandApdu.parse(raw4E)
+        assertNotNull(cmd4E)
+        assertEquals(2, cmd4E!!.data.size)
+        assertEquals(32, cmd4E.le)
+    }
+
+    // =========================================================================
+    // 15. Short APDU Case 4S & Trailing Bytes Malformed Checks
+    // =========================================================================
+
+    @Test
+    fun testShortApduCase4S() {
+        // Short Case 4S: Header (4B) + Lc (1B = 2) + Data (2B) + Le (1B = 0x10)
+        val raw4S = byteArrayOf(0x80.toByte(), 0x00, 0x00, 0x00, 0x02, 0x01, 0x02, 0x10)
+        val cmd4S = CommandApdu.parse(raw4S)
+        assertNotNull(cmd4S)
+        assertEquals(2, cmd4S!!.data.size)
+        assertEquals(16, cmd4S.le)
+    }
+
+    @Test
+    fun testMalformedTrailingBytesInShortApdu() {
+        // Declared Short Lc = 1, but followed by 4 bytes (2 extra bytes)
+        val invalidTrailing = byteArrayOf(0x00, 0xA4.toByte(), 0x04, 0x00, 0x01, 0xAA.toByte(), 0xBB.toByte(), 0xCC.toByte())
+        val response = dispatcher.process(invalidTrailing)
+        assertArrayEquals(ApduStatus.WRONG_LENGTH, response)
+        assertEquals("6700", response.toHexString())
+    }
+
+    // =========================================================================
+    // 16. CPLC Tag (9F 7F) Query Test
+    // =========================================================================
+
+    @Test
+    fun testGetDataCplcTag() {
+        dispatcher.process("00A4040006F04D43540001".hexToByteArray())
+
+        // GET DATA CPLC Tag 9F 7F: 00 CA 9F 7F 1C
+        val cplcApdu = "00CA9F7F1C".hexToByteArray()
+        val response = dispatcher.process(cplcApdu)
+
+        assertTrue(response.toHexString().endsWith("9000"))
+        val cplcText = String(response.copyOfRange(0, response.size - 2), Charsets.US_ASCII)
+        assertTrue(cplcText.startsWith("MCT-CPLC-SYNTHETIC"))
+    }
+
+    // =========================================================================
+    // 17. In-Memory Loopback Self-Test
+    // =========================================================================
+
+    @Test
+    fun testHceManagerLoopbackSelfTest() {
+        HceManager.clearLogs()
+
+        val selfTestLogs = HceManager.runLoopbackSelfTest()
+        assertEquals(5, selfTestLogs.size)
+
+        // 1. SELECT AID
+        assertTrue(selfTestLogs[0].commandHex.startsWith("00A40400"))
+        assertTrue(selfTestLogs[0].isSuccess)
+
+        // 2. GET DATA Block 2
+        assertTrue(selfTestLogs[1].commandHex.startsWith("00CA0002"))
+        assertTrue(selfTestLogs[1].isSuccess)
+
+        // 3. ECHO DEADBEEF
+        assertTrue(selfTestLogs[2].commandHex.contains("DEADBEEF"))
+        assertTrue(selfTestLogs[2].isSuccess)
+
+        // 4. GET DATA CPLC
+        assertTrue(selfTestLogs[3].commandHex.contains("9F7F"))
+        assertTrue(selfTestLogs[3].isSuccess)
+
+        // 5. Unsupported INS
+        assertTrue(selfTestLogs[4].commandHex.startsWith("00B00000"))
+        assertFalse(selfTestLogs[4].isSuccess)
+        assertEquals("6D00", selfTestLogs[4].responseHex)
+
+        // Verify recent results updated
+        assertNotNull(HceManager.lastSelectResult.value)
+        assertNotNull(HceManager.lastGetDataResult.value)
+        assertNotNull(HceManager.lastEchoResult.value)
+    }
+
+    // =========================================================================
+    // 18. Lifecycle Toggle & State Coherence
+    // =========================================================================
+
+    @Test
+    fun testRepeatedEnableDisableLifecycle() {
+        HceManager.isEmulationEnabled.value = false
+        val selectApdu = "00A4040006F04D43540001".hexToByteArray()
+
+        for (i in 1..10) {
+            // Enable
+            HceManager.isEmulationEnabled.value = true
+            val respEnabled = HceManager.processApdu(selectApdu)
+            assertTrue(respEnabled.toHexString().endsWith("9000"))
+            assertTrue(HceManager.mDispatcher.isSelected)
+
+            // Disable
+            HceManager.isEmulationEnabled.value = false
+            HceManager.mDispatcher.resetSession()
+            val respDisabled = HceManager.processApdu(selectApdu)
+            assertEquals("6A82", respDisabled.toHexString())
+            assertFalse(HceManager.mDispatcher.isSelected)
+        }
+    }
 }

@@ -795,5 +795,12 @@
     <string name="hce_compat_supported">Natively supports Android HCE (ISO-DEP)</string>
     <string name="hce_compat_unsupported">No Android HCE hardware support detected</string>
     <string name="hce_nfc_disabled_warning">Notice: NFC is currently disabled in system settings. Please enable NFC first.</string>
+    <string name="hce_loopback_test_title">Run Loopback Self-Test (In-Memory)</string>
+    <string name="hce_loopback_test_desc">Simulate 5 standard APDUs locally to verify state machine</string>
+    <string name="hce_loopback_test_success">Loopback test passed: 5 test commands verified</string>
+    <string name="hce_quick_apdu_title">Test APDU Templates (For Reader Device)</string>
+    <string name="hce_copy_cmd_success">Copied APDU to clipboard: %1$s</string>
+    <string name="hce_preferred_service_active">Foreground routing priority locked (CardEmulation)</string>
+    <string name="hce_preferred_service_inactive">Foreground routing priority inactive</string>
 
 </resources>

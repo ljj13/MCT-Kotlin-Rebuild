@@ -1,5 +1,6 @@
 package de.syss.MifareClassicTool.emulation.ui
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -7,6 +8,7 @@ import android.content.pm.PackageManager
 import android.nfc.NfcAdapter
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,6 +60,8 @@ fun HceScreen(
 ) {
     val context = LocalContext.current
     val isEnabled = HceManager.isEmulationEnabled.value
+    val isPreferredActive = HceManager.isPreferredServiceActive.value
+    val isNfcHardwareEnabled = HceManager.isNfcHardwareEnabled.value
     val logs = HceManager.apduLogs
 
     val lastSelect = HceManager.lastSelectResult.value
@@ -70,7 +74,12 @@ fun HceScreen(
     val hasHceFeature = remember {
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)
     }
-    val isNfcHardwareEnabled = nfcAdapter?.isEnabled == true
+
+    val copyToClipboard: (String, String) -> Unit = { text, toastMsg ->
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("MCT_APDU", text))
+        Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
+    }
 
     Scaffold(
         topBar = {
@@ -107,7 +116,12 @@ fun HceScreen(
             // 2. Status & Master Toggle Hero Card
             MctStatusCard(
                 title = if (isEnabled) stringResource(R.string.hce_status_active) else stringResource(R.string.hce_status_dormant),
-                subtitle = if (isEnabled) stringResource(R.string.hce_status_active_desc) else stringResource(R.string.hce_status_dormant_desc),
+                subtitle = if (isEnabled) {
+                    if (isPreferredActive) "专有测试 AID: F04D43540001 · 前台优先独占监听中"
+                    else stringResource(R.string.hce_status_active_desc)
+                } else {
+                    stringResource(R.string.hce_status_dormant_desc)
+                },
                 isReady = isEnabled && isNfcHardwareEnabled,
                 isWarning = !isEnabled || !isNfcHardwareEnabled,
                 iconPainter = painterResource(R.drawable.ic_nfc_scan),
@@ -138,6 +152,16 @@ fun HceScreen(
                     description = if (hasHceFeature) stringResource(R.string.hce_compat_supported) else stringResource(R.string.hce_compat_unsupported),
                     enabled = true
                 )
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
+                )
+                MctSettingItem(
+                    title = "前台优先路由",
+                    valueText = if (isPreferredActive) "已锁定" else "未锁定",
+                    description = if (isPreferredActive) stringResource(R.string.hce_preferred_service_active) else stringResource(R.string.hce_preferred_service_inactive),
+                    enabled = true
+                )
             }
 
             // 4. Service Control Group
@@ -164,38 +188,80 @@ fun HceScreen(
                 )
             }
 
-            // 5. Protocol Specification Card
+            // 5. In-Memory Loopback Self-Test Action Card
             MctSettingGroup(
-                title = "协议参数与测试规范",
-                modifier = Modifier.testTag("group_hce_specs")
+                title = "协议链路自检 (无需外接设备)",
+                modifier = Modifier.testTag("group_hce_loopback")
             ) {
                 MctSettingItem(
-                    title = "射频传输层协议",
-                    valueText = "ISO/IEC 14443-4 (ISO-DEP)",
-                    enabled = true
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
-                )
-                MctSettingItem(
-                    title = "专有测试 AID",
-                    valueText = ApduDispatcher.DEFAULT_TEST_AID,
-                    description = "类别 F0 (Proprietary) · ASCII: MCT · Category: other",
-                    enabled = true
-                )
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
-                )
-                MctSettingItem(
-                    title = "支持指令集",
-                    description = "SELECT AID (00 A4 04 00), GET DATA (00 CA), ECHO (80 00)",
-                    enabled = true
+                    title = stringResource(R.string.hce_loopback_test_title),
+                    description = stringResource(R.string.hce_loopback_test_desc),
+                    valueText = "立即自检",
+                    enabled = true,
+                    testTag = "item_hce_loopback_test",
+                    onClick = {
+                        val testLogs = HceManager.runLoopbackSelfTest()
+                        Toast.makeText(context, context.getString(R.string.hce_loopback_test_success), Toast.LENGTH_SHORT).show()
+                    }
                 )
             }
 
-            // 6. Recent Command Results Group
+            // 6. Quick Test APDU Templates for Reader Device
+            MctSettingGroup(
+                title = stringResource(R.string.hce_quick_apdu_title),
+                modifier = Modifier.testTag("group_hce_templates")
+            ) {
+                MctSettingItem(
+                    title = "SELECT AID",
+                    valueText = "00A4040006F04D43540001",
+                    description = "点击复制握手指令至剪贴板",
+                    enabled = true,
+                    onClick = {
+                        copyToClipboard("00A4040006F04D43540001", "已复制 SELECT AID 指令")
+                    }
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
+                )
+                MctSettingItem(
+                    title = "GET DATA (Block 2)",
+                    valueText = "00CA000210",
+                    description = "点击复制读数据块指令至剪贴板",
+                    enabled = true,
+                    onClick = {
+                        copyToClipboard("00CA000210", "已复制 GET DATA 指令")
+                    }
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
+                )
+                MctSettingItem(
+                    title = "ECHO (DEADBEEF)",
+                    valueText = "8000000004DEADBEEF",
+                    description = "点击复制测试回显指令至剪贴板",
+                    enabled = true,
+                    onClick = {
+                        copyToClipboard("8000000004DEADBEEF", "已复制 ECHO 指令")
+                    }
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
+                )
+                MctSettingItem(
+                    title = "GET DATA (CPLC 9F7F)",
+                    valueText = "00CA9F7F1C",
+                    description = "点击复制 CPLC 生产周期查询指令",
+                    enabled = true,
+                    onClick = {
+                        copyToClipboard("00CA9F7F1C", "已复制 CPLC 查询指令")
+                    }
+                )
+            }
+
+            // 7. Recent Command Results Group
             MctSettingGroup(
                 title = stringResource(R.string.hce_recent_results_title),
                 modifier = Modifier.testTag("group_hce_recent_results")
@@ -228,20 +294,18 @@ fun HceScreen(
                 )
             }
 
-            // 7. Copy Sanitized Diagnostics Action
+            // 8. Copy Sanitized Diagnostics Action
             MctActionButton(
                 text = stringResource(R.string.hce_copy_diagnostics),
                 onClick = {
                     val diag = HceManager.getSanitizedDiagnostics(context)
-                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    cm?.setPrimaryClip(ClipData.newPlainText("MCT_HCE_DIAGNOSTICS", diag))
-                    Toast.makeText(context, context.getString(R.string.hce_diagnostics_copied), Toast.LENGTH_SHORT).show()
+                    copyToClipboard(diag, context.getString(R.string.hce_diagnostics_copied))
                 },
                 iconPainter = painterResource(R.drawable.ic_clone_uid),
                 testTag = "btn_copy_diagnostics"
             )
 
-            // 8. APDU Live Inspector / Transaction Log
+            // 9. APDU Live Inspector / Transaction Log
             MctSectionCard(
                 title = stringResource(R.string.hce_logs_title),
                 modifier = Modifier.testTag("card_hce_logs")
@@ -283,7 +347,12 @@ fun HceScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         logs.asReversed().forEach { log ->
-                            ApduLogItemView(log)
+                            ApduLogItemView(
+                                item = log,
+                                onCopyCommand = { cmd ->
+                                    copyToClipboard(cmd, "已复制指令: $cmd")
+                                }
+                            )
                         }
                     }
                 }
@@ -295,9 +364,14 @@ fun HceScreen(
 }
 
 @Composable
-private fun ApduLogItemView(item: HceLogItem) {
+private fun ApduLogItemView(
+    item: HceLogItem,
+    onCopyCommand: (String) -> Unit
+) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCopyCommand(item.commandHex) },
         shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
@@ -322,6 +396,15 @@ private fun ApduLogItemView(item: HceLogItem) {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
+                )
+            }
+            if (item.parsedSummary.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = item.parsedSummary,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))

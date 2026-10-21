@@ -570,5 +570,12 @@
     <string name="hce_compat_supported">系统原生支持 HCE (ISO-DEP)</string>
     <string name="hce_compat_unsupported">系统不支持或未声明 HCE 特性</string>
     <string name="hce_nfc_disabled_warning">注意：当前系统 NFC 处于关闭状态，请先在手机系统设置中开启 NFC。</string>
+    <string name="hce_loopback_test_title">执行协议链路自检 (单设备模拟)</string>
+    <string name="hce_loopback_test_desc">单机模拟发送 SELECT、GET DATA、ECHO 等 5 条指令自检状态机</string>
+    <string name="hce_loopback_test_success">链路自检完成：5 条测试指令全部握手成功</string>
+    <string name="hce_quick_apdu_title">常用测试 APDU 快捷复制 (用于读卡端)</string>
+    <string name="hce_copy_cmd_success">已复制 APDU 指令至剪贴板: %1$s</string>
+    <string name="hce_preferred_service_active">前台优先路由已锁定 (CardEmulation)</string>
+    <string name="hce_preferred_service_inactive">前台优先路由未锁定</string>
 
 </resources>

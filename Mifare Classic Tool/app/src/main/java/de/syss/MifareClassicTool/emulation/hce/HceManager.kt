@@ -1,15 +1,18 @@
 package de.syss.MifareClassicTool.emulation.hce
 
+import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.nfc.NfcAdapter
+import android.nfc.cardemulation.CardEmulation
 import android.nfc.cardemulation.HostApduService
 import android.os.Build
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import de.syss.MifareClassicTool.Common
 import de.syss.MifareClassicTool.emulation.protocol.ApduDispatcher
+import de.syss.MifareClassicTool.emulation.protocol.ApduDispatcher.Companion.hexToByteArray
 import de.syss.MifareClassicTool.emulation.protocol.ApduDispatcher.Companion.toHexString
 import de.syss.MifareClassicTool.emulation.protocol.ApduStatus
 import de.syss.MifareClassicTool.emulation.protocol.CommandApdu
@@ -23,7 +26,8 @@ data class HceLogItem(
     val commandHex: String,
     val responseHex: String,
     val latencyMs: Long,
-    val isSuccess: Boolean
+    val isSuccess: Boolean,
+    val parsedSummary: String = ""
 )
 
 data class LastCommandResult(
@@ -45,7 +49,9 @@ data class LastCommandResult(
  *    within 1ms instead of returning null (which causes reader RF timeout).
  * 4. State Persistence & Reboot Consistency: Synchronizes SharedPreferences and PackageManager
  *    component state so that rebooted status and UI display remain strictly aligned.
- * 5. Sanitized Diagnostics: Provides exportable, zero-credential diagnostic logs.
+ * 5. CardEmulation Preferred Service: Sets foreground priority when HceActivity is active,
+ *    eliminating AID routing ambiguity on multi-HCE devices.
+ * 6. Sanitized Diagnostics: Provides exportable, zero-credential diagnostic logs.
  */
 object HceManager {
 
@@ -56,6 +62,9 @@ object HceManager {
     private var mLogIdCounter = 0L
 
     val isEmulationEnabled = mutableStateOf(false)
+    val isPreferredServiceActive = mutableStateOf(false)
+    val isNfcHardwareEnabled = mutableStateOf(false)
+
     val apduLogs = mutableStateListOf<HceLogItem>()
 
     val lastSelectResult = mutableStateOf<LastCommandResult?>(null)
@@ -68,6 +77,7 @@ object HceManager {
      */
     @Synchronized
     fun init(context: Context) {
+        updateNfcHardwareState(context)
         val prefs = try { Common.getPreferences() } catch (_: Exception) { null }
         val hasPref = prefs?.contains(PREF_HCE_ENABLED) == true
         val enabled = if (hasPref) {
@@ -86,6 +96,11 @@ object HceManager {
         syncComponentState(context, enabled)
     }
 
+    fun updateNfcHardwareState(context: Context) {
+        val adapter = try { NfcAdapter.getDefaultAdapter(context) } catch (_: Exception) { null }
+        isNfcHardwareEnabled.value = adapter?.isEnabled == true
+    }
+
     @Synchronized
     fun setEnabled(context: Context, enabled: Boolean) {
         isEmulationEnabled.value = enabled
@@ -94,8 +109,38 @@ object HceManager {
             Common.getPreferences().edit().putBoolean(PREF_HCE_ENABLED, enabled).apply()
         } catch (_: Exception) {}
 
-        if (!enabled) {
+        if (enabled) {
+            if (context is Activity) {
+                enablePreferredService(context)
+            }
+        } else {
+            if (context is Activity) {
+                disablePreferredService(context)
+            }
             mDispatcher.resetSession()
+        }
+    }
+
+    fun enablePreferredService(activity: Activity) {
+        try {
+            val adapter = NfcAdapter.getDefaultAdapter(activity) ?: return
+            val cardEmulation = CardEmulation.getInstance(adapter)
+            val componentName = ComponentName(activity, HceEmulationService::class.java)
+            val success = cardEmulation.setPreferredService(activity, componentName)
+            isPreferredServiceActive.value = success
+        } catch (_: Exception) {
+            isPreferredServiceActive.value = false
+        }
+    }
+
+    fun disablePreferredService(activity: Activity) {
+        try {
+            val adapter = NfcAdapter.getDefaultAdapter(activity) ?: return
+            val cardEmulation = CardEmulation.getInstance(adapter)
+            cardEmulation.unsetPreferredService(activity)
+            isPreferredServiceActive.value = false
+        } catch (_: Exception) {
+            isPreferredServiceActive.value = false
         }
     }
 
@@ -137,22 +182,20 @@ object HceManager {
         val isSuccess = responseHex.endsWith("9000")
 
         val timeStr = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault()).format(Date())
-        val item = HceLogItem(
-            id = ++mLogIdCounter,
-            timeFormatted = timeStr,
-            commandHex = commandHex,
-            responseHex = responseHex,
-            latencyMs = latency,
-            isSuccess = isSuccess
-        )
 
         // Track last result for each supported command type
         val cmd = CommandApdu.parse(rawApdu)
+        val parsedSummary: String
         if (cmd != null) {
             val sw = if (responseHex.length >= 4) responseHex.takeLast(4) else "--"
             if (cmd.isSelectAid) {
                 val isTargetAid = cmd.data.toHexString().equals(mDispatcher.testAidHex, ignoreCase = true)
-                val detail = if (isTargetAid && isSuccess) "AID: ${cmd.data.toHexString()} (匹配成功)" else "AID: ${cmd.data.toHexString()} (未匹配)"
+                val detail = if (isTargetAid && isSuccess) {
+                    if (cmd.p2 == 0x0C) "AID: ${cmd.data.toHexString()} (匹配成功, 无FCI)"
+                    else "AID: ${cmd.data.toHexString()} (匹配成功)"
+                } else {
+                    "AID: ${cmd.data.toHexString()} (未匹配)"
+                }
                 lastSelectResult.value = LastCommandResult(
                     commandName = "SELECT AID",
                     timeFormatted = timeStr,
@@ -160,9 +203,15 @@ object HceManager {
                     statusWord = sw,
                     detail = detail
                 )
+                parsedSummary = "SELECT AID: ${cmd.data.toHexString()}"
             } else if (cmd.cla == 0x00 && cmd.ins == 0xCA) {
-                val block = cmd.p2
-                val detail = if (isSuccess) "块 $block (0x${String.format("%02X", block)}), 长度: ${response.size - 2}B" else "块 $block 异常"
+                val detail = if (cmd.p1 == 0x9F && cmd.p2 == 0x7F) {
+                    "CPLC 生产周期查询, 长度: ${response.size - 2}B"
+                } else if (isSuccess) {
+                    "块 ${cmd.p2} (0x${String.format("%02X", cmd.p2)}), 长度: ${response.size - 2}B"
+                } else {
+                    "块 ${cmd.p2} 异常"
+                }
                 lastGetDataResult.value = LastCommandResult(
                     commandName = "GET DATA",
                     timeFormatted = timeStr,
@@ -170,6 +219,7 @@ object HceManager {
                     statusWord = sw,
                     detail = detail
                 )
+                parsedSummary = if (cmd.p1 == 0x9F && cmd.p2 == 0x7F) "GET DATA (CPLC 9F7F)" else "GET DATA (Block ${cmd.p2})"
             } else if (cmd.cla == 0x80 && cmd.ins == 0x00) {
                 val detail = if (isSuccess) "回显 ${cmd.data.size} 字节 (${cmd.data.toHexString()})" else "回显异常"
                 lastEchoResult.value = LastCommandResult(
@@ -179,8 +229,23 @@ object HceManager {
                     statusWord = sw,
                     detail = detail
                 )
+                parsedSummary = "ECHO (${cmd.data.size}B)"
+            } else {
+                parsedSummary = "CLA: 0x${String.format("%02X", cmd.cla)} INS: 0x${String.format("%02X", cmd.ins)}"
             }
+        } else {
+            parsedSummary = "MALFORMED APDU (${rawApdu?.size ?: 0}B)"
         }
+
+        val item = HceLogItem(
+            id = ++mLogIdCounter,
+            timeFormatted = timeStr,
+            commandHex = commandHex,
+            responseHex = responseHex,
+            latencyMs = latency,
+            isSuccess = isSuccess,
+            parsedSummary = parsedSummary
+        )
 
         // Keep strictly within MAX_LOG_CAPACITY entries
         while (apduLogs.size >= MAX_LOG_CAPACITY) {
@@ -206,7 +271,8 @@ object HceManager {
             commandHex = "[DEACTIVATED: $reasonStr]",
             responseHex = "--",
             latencyMs = 0,
-            isSuccess = true
+            isSuccess = true,
+            parsedSummary = "RF 射频失活 ($reasonStr)"
         )
         while (apduLogs.size >= MAX_LOG_CAPACITY) {
             apduLogs.removeAt(0)
@@ -220,6 +286,34 @@ object HceManager {
         lastSelectResult.value = null
         lastGetDataResult.value = null
         lastEchoResult.value = null
+    }
+
+    /**
+     * Executes an in-memory loopback self-test sequence.
+     * Dispatches SELECT AID, GET DATA, ECHO, CPLC query, and an unsupported instruction test.
+     * Allows the user to verify full state machine operation on a single device without an external reader.
+     */
+    @Synchronized
+    fun runLoopbackSelfTest(): List<HceLogItem> {
+        val wasEnabled = isEmulationEnabled.value
+        isEmulationEnabled.value = true
+        try {
+            // 1. SELECT AID
+            processApdu("00A4040006F04D43540001".hexToByteArray())
+            // 2. GET DATA Block 2
+            processApdu("00CA000210".hexToByteArray())
+            // 3. ECHO Test
+            processApdu("8000000004DEADBEEF".hexToByteArray())
+            // 4. GET DATA CPLC
+            processApdu("00CA9F7F1C".hexToByteArray())
+            // 5. Unsupported INS
+            processApdu("00B0000004".hexToByteArray())
+        } finally {
+            if (!wasEnabled) {
+                isEmulationEnabled.value = wasEnabled
+            }
+        }
+        return apduLogs.takeLast(5)
     }
 
     /**
@@ -242,6 +336,7 @@ object HceManager {
 
         sb.append("NFC 硬件状态: ").append(if (nfcAdapter == null) "不支持 NFC" else if (isNfcEnabled) "已开启" else "已关闭").append("\n")
         sb.append("Android HCE 支持: ").append(if (hasHce) "系统原生支持 (FEATURE_NFC_HOST_CARD_EMULATION)" else "不支持/未检测到").append("\n")
+        sb.append("前台优先服务: ").append(if (isPreferredServiceActive.value) "已锁定优先路由 (CardEmulation.setPreferredService)" else "未激活前台优先").append("\n")
         sb.append("HCE 实验开关: ").append(if (isEmulationEnabled.value) "已激活 (ENABLED)" else "已休眠 (DISABLED)").append("\n")
 
         val compState = try {
@@ -256,6 +351,7 @@ object HceManager {
         sb.append("组件路由状态: ").append(compState).append("\n")
         sb.append("测试专有 AID: ").append(ApduDispatcher.DEFAULT_TEST_AID).append(" (Category: other)\n")
         sb.append("卡片应答报头: ").append(ApduDispatcher.CARD_HEADER).append("\n")
+        sb.append("APDU 规范支持: ISO/IEC 7816-4 Short & Extended APDU, CPLC Tag 9F7F\n")
         sb.append("\n--- 最近一次核心指令执行摘要 ---\n")
         sb.append("· SELECT: ").append(lastSelectResult.value?.let { "[${it.statusWord}] ${it.detail} @ ${it.timeFormatted}" } ?: "无记录").append("\n")
         sb.append("· GET DATA: ").append(lastGetDataResult.value?.let { "[${it.statusWord}] ${it.detail} @ ${it.timeFormatted}" } ?: "无记录").append("\n")
@@ -268,6 +364,7 @@ object HceManager {
                 sb.append("[")
                     .append(item.timeFormatted)
                     .append("] ")
+                    .append(if (item.parsedSummary.isNotEmpty()) "${item.parsedSummary} | " else "")
                     .append(">> ")
                     .append(item.commandHex)
                     .append(" | << ")
