@@ -546,4 +546,18 @@
     <string name="text_key_files">密钥文件</string>
     <string name="text_choose_file_type">选择文件格式</string>
 
+    <!-- P18: HCE Emulation Strings (Chinese) -->
+    <string name="title_activity_hce">HCE 实验室 (实验性)</string>
+    <string name="hce_service_description">MCT HCE 实验室 (自定义 ISO-DEP 模拟)</string>
+    <string name="hce_aid_group_description">MCT ISO-DEP 测试 AID</string>
+    <string name="hce_notice_text">注意：标准 Android HCE 仅工作在 ISO-DEP (ISO 14443-4) APDU 协议层。受 Android 系统及 NFC 控制器硬件限制，本功能无法模拟 MIFARE Classic 物理卡片或加密门禁扇区，仅供自有兼容读卡器测试。</string>
+    <string name="hce_toggle_title">启用 HCE 测试服务</string>
+    <string name="hce_status_active">HCE 服务已激活 (监听中)</string>
+    <string name="hce_status_active_desc">测试 AID: F04D43540001 · 正在等待外部读卡器 APDU 指令</string>
+    <string name="hce_status_dormant">HCE 服务已休眠 (关闭中)</string>
+    <string name="hce_status_dormant_desc">服务处于休眠状态，开启后可响应外部实验读卡器</string>
+    <string name="hce_logs_title">APDU 实时通信日志</string>
+    <string name="hce_clear_logs">清空日志</string>
+    <string name="hce_logs_empty">尚未接收到 APDU 指令。贴近兼容的 ISO-DEP 读卡器并发送 SELECT AID 进行测试。</string>
+
 </resources>

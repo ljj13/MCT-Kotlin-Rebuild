@@ -51,6 +51,7 @@ import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.text.HtmlCompat
 import de.syss.MifareClassicTool.Common
 import de.syss.MifareClassicTool.R
+import de.syss.MifareClassicTool.emulation.ui.HceActivity
 import de.syss.MifareClassicTool.ui.main.MainMenuScreen
 import de.syss.MifareClassicTool.ui.main.MctAboutDialog
 import de.syss.MifareClassicTool.ui.main.MctNfcEnableDialog
@@ -147,7 +148,8 @@ class MainMenu : AppCompatActivity() {
                     onBccToolClick = { startActivity(Intent(this, BccTool::class.java)) },
                     onDataConversionToolClick = { startActivity(Intent(this, DataConversionTool::class.java)) },
                     onUidLogToolClick = { startActivity(Intent(this, UidLogTool::class.java)) },
-                    onImportExportToolClick = { startActivity(Intent(this, ImportExportTool::class.java)) }
+                    onImportExportToolClick = { startActivity(Intent(this, ImportExportTool::class.java)) },
+                    onHceClick = { startActivity(Intent(this, HceActivity::class.java)) }
                 )
 
                 if (mShowNfcEnableDialogState.value) {

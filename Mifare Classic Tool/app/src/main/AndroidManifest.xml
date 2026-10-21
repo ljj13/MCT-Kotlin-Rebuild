@@ -90,6 +90,19 @@
                 android:value="true" />
         </service>
 
+        <!-- P18: Android HCE Custom ISO-DEP Emulation Service -->
+        <service
+            android:name=".emulation.hce.HceEmulationService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NFC_SERVICE">
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.nfc.cardemulation.host_apdu_service"
+                android:resource="@xml/hce_apdu_service" />
+        </service>
+
         <!-- Other Activities -->
         <activity
             android:name=".Activities.KeyMapCreator"
@@ -210,6 +223,13 @@
             android:configChanges="orientation|screenSize"
             android:icon="@drawable/hex_to_ascii"
             android:label="@string/title_activity_data_conversion_tool" >
+        </activity>
+        <activity
+            android:name=".emulation.ui.HceActivity"
+            android:configChanges="orientation|screenSize"
+            android:icon="@drawable/ic_nfc_scan"
+            android:label="@string/title_activity_hce"
+            android:exported="false" >
         </activity>
 
     </application>

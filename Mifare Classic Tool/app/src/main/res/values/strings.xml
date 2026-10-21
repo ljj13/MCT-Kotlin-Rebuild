@@ -771,4 +771,18 @@
     <string name="text_key_files">Key Files</string>
     <string name="text_choose_file_type">Choose File Format</string>
 
+    <!-- P18: HCE Emulation Strings -->
+    <string name="title_activity_hce">HCE Sandbox (Experimental)</string>
+    <string name="hce_service_description">MCT HCE Lab (Custom ISO-DEP Emulation)</string>
+    <string name="hce_aid_group_description">MCT ISO-DEP Test AID</string>
+    <string name="hce_notice_text">Notice: Standard Android HCE only emulates ISO-DEP (ISO 14443-4) APDU commands. Due to Android OS and NFC chip hardware limits, this service CANNOT emulate physical MIFARE Classic tags or encrypted access control sectors. Intended for testing with custom compatible readers only.</string>
+    <string name="hce_toggle_title">Enable HCE Test Service</string>
+    <string name="hce_status_active">HCE Service Active (Listening)</string>
+    <string name="hce_status_active_desc">Test AID: F04D43540001 · Waiting for reader APDU commands</string>
+    <string name="hce_status_dormant">HCE Service Dormant (Disabled)</string>
+    <string name="hce_status_dormant_desc">Service is dormant. Toggle on to respond to external test readers</string>
+    <string name="hce_logs_title">APDU Live Inspector</string>
+    <string name="hce_clear_logs">Clear Logs</string>
+    <string name="hce_logs_empty">No APDU transactions recorded yet. Tap device near a compatible ISO-DEP reader to test.</string>
+
 </resources>
