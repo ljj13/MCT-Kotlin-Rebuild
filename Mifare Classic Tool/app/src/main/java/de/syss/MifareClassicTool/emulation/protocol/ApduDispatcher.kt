@@ -20,6 +20,7 @@ class ApduDispatcher(
     /**
      * Resets current active session (e.g. on deactivation, link loss, or deselect).
      */
+    @Synchronized
     fun resetSession() {
         isSelected = false
     }
@@ -27,6 +28,7 @@ class ApduDispatcher(
     /**
      * Processes a raw APDU byte array and returns the response bytes (Payload + SW1/SW2).
      */
+    @Synchronized
     fun process(rawApdu: ByteArray?): ByteArray {
         if (rawApdu == null || rawApdu.size < 4) {
             return ApduStatus.UNKNOWN_ERROR
@@ -67,7 +69,7 @@ class ApduDispatcher(
         return if (command.data.contentEquals(testAidBytes)) {
             isSelected = true
             // Returns synthetic test card header and 90 00
-            val cardHeader = "MCT-HCE-TEST-v4.0".toByteArray(Charsets.US_ASCII)
+            val cardHeader = CARD_HEADER.toByteArray(Charsets.US_ASCII)
             cardHeader + ApduStatus.SUCCESS
         } else {
             isSelected = false
@@ -93,6 +95,7 @@ class ApduDispatcher(
 
     companion object {
         const val DEFAULT_TEST_AID = "F04D43540001"
+        const val CARD_HEADER = "MCT-HCE-TEST-1.0"
 
         fun ByteArray.toHexString(): String {
             val sb = java.lang.StringBuilder(size * 2)

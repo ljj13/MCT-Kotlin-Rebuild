@@ -775,7 +775,7 @@
     <string name="title_activity_hce">HCE Sandbox (Experimental)</string>
     <string name="hce_service_description">MCT HCE Lab (Custom ISO-DEP Emulation)</string>
     <string name="hce_aid_group_description">MCT ISO-DEP Test AID</string>
-    <string name="hce_notice_text">Notice: Standard Android HCE only emulates ISO-DEP (ISO 14443-4) APDU commands. Due to Android OS and NFC chip hardware limits, this service CANNOT emulate physical MIFARE Classic tags or encrypted access control sectors. Intended for testing with custom compatible readers only.</string>
+    <string name="hce_notice_text">ISO-DEP experimental feature, does not support direct simulation of MIFARE Classic. Standard Android HCE only emulates ISO-DEP (ISO 14443-4) APDU commands. Due to Android OS and NFC chip hardware limits, this service CANNOT emulate physical MIFARE Classic tags or encrypted access control sectors. Intended for testing with custom compatible readers only.</string>
     <string name="hce_toggle_title">Enable HCE Test Service</string>
     <string name="hce_status_active">HCE Service Active (Listening)</string>
     <string name="hce_status_active_desc">Test AID: F04D43540001 · Waiting for reader APDU commands</string>
@@ -784,5 +784,16 @@
     <string name="hce_logs_title">APDU Live Inspector</string>
     <string name="hce_clear_logs">Clear Logs</string>
     <string name="hce_logs_empty">No APDU transactions recorded yet. Tap device near a compatible ISO-DEP reader to test.</string>
+    <string name="hce_recent_results_title">Recent Command Results</string>
+    <string name="hce_last_select">Last SELECT AID</string>
+    <string name="hce_last_get_data">Last GET DATA</string>
+    <string name="hce_last_echo">Last ECHO</string>
+    <string name="hce_no_record">No record</string>
+    <string name="hce_copy_diagnostics">Copy Sanitized Diagnostics</string>
+    <string name="hce_diagnostics_copied">Sanitized diagnostics copied to clipboard</string>
+    <string name="hce_compat_title">Android HCE Compatibility &amp; Hardware</string>
+    <string name="hce_compat_supported">Natively supports Android HCE (ISO-DEP)</string>
+    <string name="hce_compat_unsupported">No Android HCE hardware support detected</string>
+    <string name="hce_nfc_disabled_warning">Notice: NFC is currently disabled in system settings. Please enable NFC first.</string>
 
 </resources>

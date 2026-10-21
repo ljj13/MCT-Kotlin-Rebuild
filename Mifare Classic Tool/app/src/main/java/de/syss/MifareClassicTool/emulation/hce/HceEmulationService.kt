@@ -11,6 +11,12 @@ import android.util.Log
  */
 class HceEmulationService : HostApduService() {
 
+    override fun onCreate() {
+        super.onCreate()
+        Log.d(TAG, "HceEmulationService onCreate: initializing HceManager")
+        HceManager.init(this)
+    }
+
     override fun processCommandApdu(commandApdu: ByteArray?, extras: Bundle?): ByteArray? {
         Log.d(TAG, "processCommandApdu received: ${commandApdu?.size ?: 0} bytes")
         return HceManager.processApdu(commandApdu)
@@ -24,6 +30,11 @@ class HceEmulationService : HostApduService() {
         }
         Log.d(TAG, "onDeactivated: $reasonStr")
         HceManager.onDeactivated(reason)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        Log.d(TAG, "HceEmulationService onDestroy")
     }
 
     companion object {
