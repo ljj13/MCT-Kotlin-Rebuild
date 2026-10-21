@@ -855,6 +855,22 @@ P14 的 `DumpEditorPrototypeComposeTest` 不能记为通过。它在 `pnq47xf689
   - 生成实验包 `MCT-HCE-P18.1-debug.apk`（12,999,035 字节，SHA-256: `D8C2E2A04B2E8168772049B178B1B9931244F11DD1BEC44ECB38CEC10BAF2CE7`，Debug 签名）；
   - 产出双设备实机射频测试指南 `P18_1_HCE_VALIDATION_READY.md`，状态定级为 **`READY_FOR_HCE_DEVICE_TEST`**。
 
+## 34. P18.2 MCT HCE 实验室自主研发与稳定性收口结论 (`READY_FOR_HCE_DEVICE_TEST`)
+
+- **深层缺陷治理与契约对齐**：
+  - 修复 SELECT AID P2 变种未识别缺陷，完备支持 `P2=0x00`、`P2=0x02` 及 `P2=0x0C` (无 FCI 模板纯返回 9000)；
+  - 重构 `CommandApdu.parse`，支持 ISO/IEC 7816-4 Short APDU 与 Extended APDU (2 字节 Lc/Le，支持超过 255 字节的长载荷传输)；
+  - 引入 `CardEmulation.setPreferredService(Activity, ComponentName)` 前台优先锁定机制，在 `HceActivity.onResume()` 自动申请前台独占路由，消除多 HCE 应用时的 AID 路由歧义；
+  - 在 `HceActivity` 注册 `NfcAdapter.ACTION_ADAPTER_STATE_CHANGED` 动态广播监听，联动 `HceManager.isNfcHardwareEnabled` 实现系统 NFC 开关毫秒级实时响应；
+  - 支持标准 CPLC (Tag 9F7F) 芯片生命周期合成查询；
+  - 增加单机 `runLoopbackSelfTest()` 纯内存协议闭环自测，允许用户无需第二台读卡设备一键验证状态机与日志流。
+- **自动化测试扩充**：
+  - JVM 单元测试扩充至 **54/54 PASS**（`ApduDispatcherTest` 扩充至 30 项，全覆盖 P2 变种、Extended APDU、300B 长载荷、Case 2E/4E/4S、脏尾拦截、CPLC 查询与 10 次启停压力）；
+  - AndroidTest 编译通过（`compileDebugAndroidTestKotlin` SUCCESS）。
+- **实验产物与交付**：
+  - 生成独立实验包 `MCT-HCE-P18.2-debug.apk`（14,176,250 字节，SHA-256: `336B2399F06B57CE0A16DEC4F4838E96A2D497C0B70942FA178FF4126799583B`，Debug 签名）；
+  - 输出完整报告 `P18_2_REPORT.md`，状态定级为 **`READY_FOR_HCE_DEVICE_TEST`**。
+
 
 
 

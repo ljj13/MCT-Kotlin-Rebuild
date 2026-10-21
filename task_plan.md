@@ -255,3 +255,11 @@
 - [x] **自动化测试套件扩充与全量执行**：补充边界、错误指令、重复选择、未选请求、断连重选、启停一致性、日志容量限制（50条上限）与并发测试，JVM 单元测试 44/44 PASS，AndroidTest 编译成功
 - [x] **独立实验 APK 构建与校验**：配置独立 `applicationIdSuffix ".debug"`（包名 `de.syss.MifareClassicTool.debug`），Debug 签名生成 `MCT-HCE-P18.1-debug.apk`（SHA-256: `D8C2E2A04B2E8168772049B178B1B9931244F11DD1BEC44ECB38CEC10BAF2CE7`），确保不覆盖正式版
 - [x] **双设备实机验收指南与交付输出**：产出完整技术报告与操作指南 `P18_1_HCE_VALIDATION_READY.md`，定级状态为 `READY_FOR_HCE_DEVICE_TEST`
+
+### 阶段 27：P18.2 MCT HCE 实验室自主研发与稳定性收口 [complete]
+- [x] **深层交互契约复核与缺陷修复**：修复 SELECT AID P2 变种未识别（00/02/0C）、重构 Extended APDU 长报文解析（支持 >255 字节载荷）、补充 CPLC Tag 9F7F 支持
+- [x] **系统路由与前台独占加固**：引入 `CardEmulation.setPreferredService` 前台优先锁定机制，解决多 HCE 应用时的路由歧义；动态广播监听系统 NFC 开关状态变动
+- [x] **UI 2.0 与单机链路自检增强**：增加单机一键协议链路自检功能（`runLoopbackSelfTest`），增加读卡端常用 APDU 模板一键复制，日志增加结构化摘要
+- [x] **自动化测试全量扩充**：JVM 单元测试扩充至 54/54 PASS，全覆盖 P2 变种、Extended APDU、300B 载荷、Case 2E/4E/4S、脏尾拦截与 10 次反复启停
+- [x] **独立实验 APK 构建与校验**：构建生成 `MCT-HCE-P18.2-debug.apk`（14,176,250 字节，SHA-256: `336B2399F06B57CE0A16DEC4F4838E96A2D497C0B70942FA178FF4126799583B`，Debug 签名）
+- [x] **完整技术报告交付**：输出 `P18_2_REPORT.md`，定级状态为 `READY_FOR_HCE_DEVICE_TEST`，等待用户双设备物理射频验收
