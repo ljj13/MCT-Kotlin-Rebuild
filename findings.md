@@ -809,6 +809,14 @@ P14 的 `DumpEditorPrototypeComposeTest` 不能记为通过。它在 `pnq47xf689
   - 编写 `ApduDispatcherTest` 9 项全覆盖用例全部通过，全工程 JVM 单元测试扩充至 33/33 PASS，AndroidTest 静态编译通过；
   - 产出 `docs/p18/P18_HCE_POC_REPORT.md`，明确与 MIFARE Classic 物理卡片在协议、硬件和 UID 层面的本质区别。
 
+## 30. P18 HCE 安全加固与超时规避审计结论
+
+- **彻底消除读卡器挂起超时**：废止返回 `null` 引发的异步挂起与读卡器 FWT 超时，未激活时立即响应 `6A 82`；
+- **组件级默认禁用**：在 Manifest 声明 `android:enabled="false"`，结合 `PackageManager.setComponentEnabledSetting` 动态刷新硬件 NFC 路由表（NCI Routing Table），实现系统级零唤醒；
+- **会话状态机加固**：建立 `isSelected` 会话管理，正确处理重复 `SELECT AID` 会话重置、未选定即发送指令拦截（`69 82`）、异常长度（`67 00`）及服务失活（`LINK_LOSS`/`DESELECTED`）事件；
+- **全量测试与状态**：`ApduDispatcherTest` 增至 14 项全绿，全工程 JVM 单元测试总数达到 **38/38 PASS**。HCE 保持“代码 PoC 完成、射频通信待验证”状态，所有改动完全隔离在 `feature/nfc-emulation` 分支。
+
+
 
 
 

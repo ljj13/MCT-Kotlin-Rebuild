@@ -53,6 +53,7 @@ import de.syss.MifareClassicTool.ui.components.MctTopAppBar
 fun HceScreen(
     onBackClick: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val isEnabled = HceManager.isEmulationEnabled.value
     val logs = HceManager.apduLogs
 
@@ -99,11 +100,11 @@ fun HceScreen(
                     description = if (isEnabled) "服务已在后台运行并监听射频 APDU" else "点击开启标准 ISO-DEP 卡模拟服务",
                     enabled = true,
                     testTag = "switch_hce_toggle",
-                    onClick = { HceManager.setEnabled(!isEnabled) },
+                    onClick = { HceManager.setEnabled(context, !isEnabled) },
                     trailingContent = {
                         Switch(
                             checked = isEnabled,
-                            onCheckedChange = { HceManager.setEnabled(it) },
+                            onCheckedChange = { HceManager.setEnabled(context, it) },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = MaterialTheme.colorScheme.primary,
                                 checkedTrackColor = MaterialTheme.colorScheme.primaryContainer

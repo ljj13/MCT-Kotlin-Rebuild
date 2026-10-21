@@ -90,9 +90,10 @@
                 android:value="true" />
         </service>
 
-        <!-- P18: Android HCE Custom ISO-DEP Emulation Service -->
+        <!-- P18: Android HCE Custom ISO-DEP Emulation Service (Default Disabled at Component Level) -->
         <service
             android:name=".emulation.hce.HceEmulationService"
+            android:enabled="false"
             android:exported="true"
             android:permission="android.permission.BIND_NFC_SERVICE">
             <intent-filter>

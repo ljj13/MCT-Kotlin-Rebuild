@@ -23,6 +23,7 @@ class HceEmulationService : HostApduService() {
             else -> "UNKNOWN ($reason)"
         }
         Log.d(TAG, "onDeactivated: $reasonStr")
+        HceManager.onDeactivated(reason)
     }
 
     companion object {

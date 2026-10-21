@@ -222,3 +222,9 @@
 - [x] **独立分支隔离**：创建独立研发分支 `feature/nfc-emulation`，确保 v4.0.0 候选基线与 P18 实验代码物理隔离
 - [x] **P18-A 独立 HCE 实验模块研发**：实现标准 ISO-DEP `HostApduService` (`HceEmulationService`)、专有测试 AID (`F04D43540001`)、纯函数 APDU 命令分发器 (`ApduDispatcher`)、实时日志探针与 M3 UI (`HceScreen`/`HceActivity`)，默认休眠不干扰主读写逻辑
 - [x] **自动化测试全绿**：新增 `ApduDispatcherTest` 9 项用例全部通过，全工程 JVM 单元测试扩充至 33/33 PASS，AndroidTest 静态编译通过，产出 `docs/p18/P18_HCE_POC_REPORT.md`
+
+### 阶段 23：P18 HCE 安全加固与读卡器超时规避审计 [complete]
+- [x] **规避读卡器超时风险**：彻底废止返回 `null` 导致外部读卡器 1000ms 保护定时器超时挂起的缺陷，服务禁用或异常时立即响应 `6A 82` (FILE_NOT_FOUND) 或 `69 82` (SECURITY_NOT_SATISFIED)
+- [x] **组件级系统启停**：在 Manifest 声明 `android:enabled="false"`，结合 `PackageManager.setComponentEnabledSetting` 动态刷新硬件 NFC 路由表（NCI Routing Table），实现真正的系统级零唤醒与零干扰
+- [x] **会话状态机与异常测试扩充**：补充重复 SELECT AID、未选定即发送数据指令、破损报文、畸形 Lc 长度、GET DATA 异常 P1、失活（LINK_LOSS / DESELECTED）等全场景用例，`ApduDispatcherTest` 扩充至 14 项全绿，全工程 JVM 单元测试总计 38/38 PASS
+- [x] **状态声明**：HCE 保持“代码 PoC 完成、射频通信待验证”，所有改动严格保存在 `feature/nfc-emulation` 分支，不污染 v4.0.0 候选基线，产出更新版 `P18_HCE_POC_REPORT.md`

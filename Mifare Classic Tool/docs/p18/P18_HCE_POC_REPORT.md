@@ -1,69 +1,83 @@
-# P18-A 独立 Android HCE 实验模块实施与验证报告 (P18_HCE_POC_REPORT.md)
+# P18-A 独立 Android HCE 实验模块实施与安全加固报告 (P18_HCE_POC_REPORT.md)
 
 > 分支：`feature/nfc-emulation`（从 v4.0.0 候选基线创建的独立研发分支）
 > 性质：P18 卡模拟演进第一阶段——标准 ISO-DEP 独立 HCE 实验室原型 (Proof of Concept)
 > 隔离原则：完全隔离于 MCT 核心读写逻辑 (`MCReader`)，不导入真实门禁密钥，默认处于休眠关闭状态。
+> 验证状态：**代码 PoC 完成、单元测试全绿、射频通信待验证**（未连接外部实体 ISO-DEP 读卡器进行双设备射频握手）。
 
 ---
 
-## 一、已实现的 HCE 能力与架构设计
+## 一、已实现的 HCE 能力与加固架构设计
 
 ### 1. 模块化工程架构 (`de.syss.MifareClassicTool.emulation`)
 ```
 emulation/
 ├── protocol/
-│   ├── ApduStatus.kt          # ISO/IEC 7816-4 状态字规范 (9000, 6A82, 6D00, 6E00, 6700, 6F00)
+│   ├── ApduStatus.kt          # ISO/IEC 7816-4 状态字规范 (9000, 6A82, 6D00, 6E00, 6700, 6982, 6F00)
 │   ├── CommandApdu.kt         # 命令 APDU 二进制解析器 (Header, Lc, Data, Le)
-│   └── ApduDispatcher.kt      # 专有测试 AID 匹配、GET DATA、ECHO 指令分发器
+│   └── ApduDispatcher.kt      # 专有测试 AID 匹配、会话管理、GET DATA、ECHO 指令分发器
 ├── hce/
-│   ├── HceManager.kt          # 单例状态管控（默认休眠开关、50 条环形日志捕获队列）
+│   ├── HceManager.kt          # 单例状态管控（PackageManager 组件启停、环形日志捕获队列）
 │   └── HceEmulationService.kt # 继承 HostApduService 的标准 Android 射频监听服务
 └── ui/
     ├── HceScreen.kt           # 基于 MctTheme 的 HCE 实验室界面、状态开关与实时 APDU 探针
     └── HceActivity.kt         # 独立实验 Activity (由工具箱安全调起)
 ```
 
-### 2. 核心技术特性
-1. **专有测试 AID (Application Identifier)**：
-   采用 `F04D43540001`（`F0` 为 ISO 7816-5 专有未注册类前缀，`4D4354` 为 ASCII "MCT"，`0001` 为测试子应用 v1）。严格规避任何金融银联、交通联合卡或第三方商业门禁的 AID 冲突；
-2. **纯函数 APDU 命令分发体系**：
-   - `SELECT AID (00 A4 04 00 06 F04D43540001)`：比对 AID，成功时返回合成标签元数据 `"MCT-HCE-TEST-v4.0"` + `90 00`；非本 AID 返回 `6A 82` (FILE_NOT_FOUND)；
-   - `GET DATA (00 CA 00 [Block] 10)`：返回 16 字节合成测试数据块 + `90 00`；
-   - `ECHO / PING (80 00 00 00 [Lc] [Data])`：原样回传测试载荷 + `90 00`；
-   - 异常指令过滤：不支持指令返回 `6D 00`，不支持类返回 `6E 00`，畸形包返回 `6F 00`；
-3. **默认休眠与零污染保护**：
-   - `HceManager.isEmulationEnabled` 默认为 `false`；
-   - 当开关关闭时，`HceEmulationService.processCommandApdu` 立即返回 `null`，完全忽略任何外部读卡器流量，绝不干扰 MCT 既有的标签读取与读写器生命周期；
-4. **实时 APDU 探针与通信监视器**：
-   - 包含实时日志捕获列表，高亮展示毫秒级延迟、接收指令（`>> HEX`）与回传状态（`<< HEX 9000`），支持一键清空日志。
+### 2. 深度安全加固与默认关闭机制
+针对 Android `HostApduService` 的底层路由与超时风险，实施双重防护设计：
+
+1. **第一重防护：系统级组件启停 (PackageManager Component Enablement)**：
+   - `AndroidManifest.xml` 中服务显式声明 `android:enabled="false"`，应用安装或重启默认处于系统级禁用状态；
+   - Android `NfcService` 的 `RegisteredServicesCache` 在组件禁用时，**根本不会将专有测试 AID (`F04D43540001`) 注册进硬件 NFC 控制器的底层路由表 (NCI Routing Table)**；
+   - 彻底避免在日常使用或正常读取实体卡时唤醒 HCE 服务，实现零 CPU 唤醒、零异常耗电与零射频干扰；
+   - 仅当用户在“HCE 实验室”界面主动打开开关时，调用 `PackageManager.setComponentEnabledSetting` 动态启用组件。
+2. **第二重防护：消除返回 null 引发的读卡器超时风险**：
+   - **风险原理**：在 AOSP `HostApduService` 规范中，若 `processCommandApdu` 返回 `null`，系统会认为该服务进入异步挂起处理状态并等待后续调用 `sendResponseApdu`，导致底层射频链路不发送任何应答，外部读卡器的 ISO 14443-4 保护定时器（FWT 500ms~1000ms）超时挂起；
+   - **加固实现**：在服务未激活或被意外唤醒时，**坚决不返回 null**，而是立即返回 `6A 82` (FILE_NOT_FOUND) 或 `69 82` (SECURITY_NOT_SATISFIED)；
+   - 读卡器在 1ms 内收到标准 ISO 7816-4 错误响应，立即干净利落终止或回退，彻底杜绝读卡器端挂起超时。
+3. **会话生命周期与异常状态管理**：
+   - 建立 `isSelected` 状态机：所有数据交互指令（`GET DATA`、`ECHO`）必须在成功执行 `SELECT AID` 之后方可处理；未选定前发送直接拒绝（`69 82`）；
+   - 支持**重复 SELECT AID**：在同一连接内连续发送 SELECT AID 时，优雅重置会话并重新建立连接；
+   - 异常指令过滤：支持长度不匹配校验（`67 00` WRONG_LENGTH）、不支持指令（`6D 00` INS_NOT_SUPPORTED）与非法类校验（`6E 00` CLA_NOT_SUPPORTED）；
+   - 服务失活处理：`onDeactivated()` 监听连接丢失 (`LINK_LOSS`) 与被其他应用抢占 (`DESELECTED`)，实时重置会话并捕获日志。
 
 ---
 
-## 二、测试验证与代码质量
+## 二、测试验证与全量 JVM 统计
 
-### 1. JVM 纯单元测试验证 (`ApduDispatcherTest.kt`)
-针对协议解析与分发器编写了 9 项全覆盖单元测试：
-- `testSelectAidSuccess`: SELECT 测试 AID 成功返回卡信息与 9000；
-- `testSelectAidUnknownReturns6A82`: 模拟收到 Visa/外部 AID 时正确拒绝返回 6A82；
-- `testGetDataReturnsSyntheticBlock`: 成功返回 16 字节合成数据块；
-- `testEchoCommand`: 成功回显任意二进制测试载荷；
-- `testUnsupportedInsReturns6D00`: 遇到未注册 INS 返回 6D00；
-- `testUnsupportedClaReturns6E00`: 遇到非法 CLA 返回 6E00；
-- `testMalformedShortApduReturns6F00`: 遇到长度不足 4 字节的破损包返回 6F00；
-- `testCommandApduParser`: 验证 ISO 7816-4 协议各种 Lc/Le 变长结构解析；
-- `testHceManagerDormantWhenDisabled`: 验证休眠状态下绝对返回 null 且不记日志，激活后正常记录。
+### 1. JVM 纯单元测试全量通过 (`ApduDispatcherTest.kt`)
+针对加固逻辑编写了 14 项全覆盖测试用例：
+1. `testSelectAidSuccess`: SELECT 测试 AID 成功返回卡信息并进入选定状态（9000）；
+2. `testSelectAidUnknownReturns6A82`: 收到未知/其他 AID 时干净拒绝（6A82）；
+3. `testRepeatedSelectAidResetsSessionGracefully`: 重复 SELECT 时优雅重置会话；
+4. `testCommandBeforeSelectAidRejectedWithSecurityNotSatisfied`: 未执行 SELECT 前发送指令被安全拒绝（6982）；
+5. `testGetDataReturnsSyntheticBlock`: 选定状态下 GET DATA 正确返回 16 字节合成数据块；
+6. `testGetDataWrongP1ReturnsWrongLength`: GET DATA 异常 P1 参数正确报错（6700）；
+7. `testEchoCommand`: ECHO 指令正确回显二进制测试载荷；
+8. `testUnsupportedInsReturns6D00`: 未支持的 INS 正确响应 6D00；
+9. `testUnsupportedClaReturns6E00`: 非法 CLA 正确响应 6E00；
+10. `testMalformedShortApduReturns6F00`: 长度不足 4 字节的破损包返回 6F00；
+11. `testMalformedWrongLcLengthReturns6700`: Lc 长度与实际载荷不匹配返回 6700；
+12. `testCommandApduParser`: 验证 ISO 7816-4 命令 APDU 变长二进制解析；
+13. `testHceManagerHardenedAgainstReaderTimeoutWhenDisabled`: 验证禁用状态下立即返回 6A82 杜绝超时，开启后正常记录；
+14. `testHceManagerDeactivationClearsSessionAndLogs`: 验证 LINK_LOSS 与 DESELECTED 失活时正确清除会话并记录事件。
 
-**测试结果**：**9/9 PASS**，全工程 JVM 单元测试总数扩充至 **33 项全部通过 (failures=0, errors=0, skipped=0)**。
+### 2. 工程全量 JVM 测试统计
+- `ApduDispatcherTest` (HCE 协议与加固测试)：**14 项 PASS**
+- `BaselineTest` (MCT 核心算法与数据结构保真)：**18 项 PASS**
+- `LanguageHelperTest` (多语言与旧版偏好兼容)：**6 项 PASS**
+- **全工程 JVM 单元测试总计**：**38/38 全部通过 (0 失败, 0 错误, 0 跳过)**。
 
-### 2. 构建与 AndroidTest 编译验证
+### 3. 构建与 AndroidTest 编译验证
 - `assembleDebug`：**BUILD SUCCESSFUL**，Debug APK 编译打包完全正常；
-- `assembleDebugAndroidTest`：**BUILD SUCCESSFUL**，包含主页、设置页与 HCE 声明在内的全量 57 项仪器测试静态编译通过。
+- `assembleDebugAndroidTest`：**BUILD SUCCESSFUL**，全量 57 项仪器测试静态编译通过。
 
 ---
 
 ## 三、与 MIFARE Classic 原生模拟的本质区别
 
-本实验模块的成功实施，进一步以代码事实证实了 Android HCE 与 MIFARE Classic 的不可逾越鸿沟：
+本实验模块的成功加固，再次以代码事实证明了普通 Android 应用无法模拟物理 MIFARE Classic：
 
 | 维度 | 本 HCE 实验模块 (已实现) | MIFARE Classic 物理门禁 (技术限制) |
 | :--- | :--- | :--- |
@@ -75,22 +89,11 @@ emulation/
 
 ---
 
-## 四、硬件限制与后续投资价值评估
+## 四、验证状态与结论声明
 
-### 1. 硬件时序硬性壁垒
-物理卡片在被读卡器场强激活后，必须在微秒级严苛时序内完成 Crypto1 位级状态移位。非实时 Linux/Android 系统上层应用受调度抖动影响，硬件射频前端不开放位级调制控制，**纯软件机身实现 MIFARE Classic 物理卡片模拟在技术层面上已被物理锁死**。
-
-### 2. 投资价值与技术路线决策
-- **对原生 HCE 模块的评估**：
-  已完成的标准 ISO-DEP HCE 原型（P18-A）已证明了在 Android 上进行安全无害卡模拟实验的可行性。建议保留此 HCE 实验室作为独立技术探索功能，供极客与开发者测试自定义读卡器；
-- **对门禁刷卡实际诉求的最佳投资方向**：
-  若要真正满足用户“随身携带卡片、直接刷开各类型实体门禁”的诉求，**最优工程投资路线是采纳路线 B（MCT 作为外设模拟器管理前端）**：
-  后续大版本通过 BLE 协议对接 **ChameleonUltra (变色龙 Ultra)**，由便携硬件负责射频级 Crypto1 硬件模拟，由手机端 MCT 负责高效率的转储读取、卡包存储与蓝牙下发。既合规安全，又具备极高的现场刷卡成功率。
-
----
-
-## 五、当前 Git 状态声明
-
-- **当前分支**: `feature/nfc-emulation`
-- **基线 Commit**: `7b6538d`（P17-B 候选基线）
-- **代码隔离保障**: 所有 HCE 代码、资源与单元测试仅存在于 `feature/nfc-emulation`，未向 `master` 合并，亦未污染 `feature/compose-modernization`，版本边界清晰受控。
+- **当前验证状态**：**代码 PoC 完成、射频通信待验证**；
+  - 逻辑层、协议层、会话状态机、异常防护与组件启闭均通过全量自动化单元测试；
+  - 由于当前缺少配套的第二个外部物理 ISO-DEP 读卡器设备，射频端对端交互暂未采集空中抓包数据，保持客观诚实。
+- **Git 隔离保障**：
+  - 本报告及所有 HCE 代码、资源与测试严格留在 **`feature/nfc-emulation`** 独立分支上；
+  - 核心分支 `feature/compose-modernization` 与主干绝对不混入任何实验代码，v4.0.0 发布候选保持 100% 纯净。

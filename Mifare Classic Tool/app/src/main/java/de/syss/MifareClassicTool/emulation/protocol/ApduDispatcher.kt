@@ -3,6 +3,7 @@ package de.syss.MifareClassicTool.emulation.protocol
 /**
  * Dispatches and processes ISO/IEC 7816-4 APDU commands for the MCT HCE PoC.
  * Strict testing sandbox: only responds to custom test AID and test commands.
+ * Maintains session state across commands and handles repeated SELECT gracefully.
  */
 class ApduDispatcher(
     val testAidHex: String = DEFAULT_TEST_AID
@@ -10,47 +11,75 @@ class ApduDispatcher(
     private val testAidBytes: ByteArray = testAidHex.hexToByteArray()
 
     /**
+     * Session selection state. In ISO/IEC 7816-4, an application must be selected
+     * before application-specific data commands (GET DATA, ECHO) are processed.
+     */
+    var isSelected: Boolean = false
+        private set
+
+    /**
+     * Resets current active session (e.g. on deactivation, link loss, or deselect).
+     */
+    fun resetSession() {
+        isSelected = false
+    }
+
+    /**
      * Processes a raw APDU byte array and returns the response bytes (Payload + SW1/SW2).
      */
     fun process(rawApdu: ByteArray?): ByteArray {
-        val command = CommandApdu.parse(rawApdu) ?: return ApduStatus.UNKNOWN_ERROR
+        if (rawApdu == null || rawApdu.size < 4) {
+            return ApduStatus.UNKNOWN_ERROR
+        }
 
-        // 1. Validate CLA (only 0x00 standard and 0x80 proprietary test class accepted)
+        val command = CommandApdu.parse(rawApdu) ?: return ApduStatus.WRONG_LENGTH
+
+        // 1. Validate CLA (only 0x00 standard ISO and 0x80 proprietary test class accepted)
         if (command.cla != 0x00 && command.cla != 0x80) {
             return ApduStatus.CLA_NOT_SUPPORTED
         }
 
-        // 2. Handle SELECT AID
+        // 2. Handle SELECT AID (Can be invoked initially or repeatedly to reset/re-select)
         if (command.isSelectAid) {
             return handleSelectAid(command)
         }
 
-        // 3. Handle GET DATA (INS = 0xCA)
+        // 3. For any non-SELECT command: require active selection first (ISO 7816-4 rule)
+        if (!isSelected) {
+            return ApduStatus.SECURITY_NOT_SATISFIED
+        }
+
+        // 4. Handle GET DATA (INS = 0xCA)
         if (command.cla == 0x00 && command.ins == 0xCA) {
             return handleGetData(command)
         }
 
-        // 4. Handle ECHO / PING (CLA = 0x80, INS = 0x00)
+        // 5. Handle ECHO / PING (CLA = 0x80, INS = 0x00)
         if (command.cla == 0x80 && command.ins == 0x00) {
             return handleEcho(command)
         }
 
-        // 5. Instruction not supported
+        // 6. Instruction not supported
         return ApduStatus.INS_NOT_SUPPORTED
     }
 
     private fun handleSelectAid(command: CommandApdu): ByteArray {
         return if (command.data.contentEquals(testAidBytes)) {
+            isSelected = true
             // Returns synthetic test card header and 90 00
             val cardHeader = "MCT-HCE-TEST-v4.0".toByteArray(Charsets.US_ASCII)
             cardHeader + ApduStatus.SUCCESS
         } else {
+            isSelected = false
             ApduStatus.FILE_NOT_FOUND
         }
     }
 
     private fun handleGetData(command: CommandApdu): ByteArray {
-        // Returns a 16-byte synthetic test block payload + 90 00
+        // P1 should be 0x00, P2 represents block index (0x00..0x3F)
+        if (command.p1 != 0x00) {
+            return ApduStatus.WRONG_LENGTH
+        }
         val blockNumber = command.p2.toByte()
         val syntheticPayload = ByteArray(16) { i ->
             ((blockNumber.toInt() shl 4) or (i and 0x0F)).toByte()
@@ -59,17 +88,10 @@ class ApduDispatcher(
     }
 
     private fun handleEcho(command: CommandApdu): ByteArray {
-        // Echoes received test data payload + 90 00
         return command.data + ApduStatus.SUCCESS
     }
 
     companion object {
-        /**
-         * Dedicated proprietary test AID for MCT HCE Lab (F04D43540001).
-         * F0: Category for proprietary/unregistered AIDs (ISO 7816-5).
-         * 4D4354: ASCII for "MCT".
-         * 0001: Sub-application identifier v1.
-         */
         const val DEFAULT_TEST_AID = "F04D43540001"
 
         fun ByteArray.toHexString(): String {

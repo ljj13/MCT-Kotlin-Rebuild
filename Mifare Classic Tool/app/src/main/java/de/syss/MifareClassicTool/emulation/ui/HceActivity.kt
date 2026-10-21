@@ -15,6 +15,8 @@ class HceActivity : BasicActivity() {
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
 
+        de.syss.MifareClassicTool.emulation.hce.HceManager.init(this)
+
         setContent {
             MctTheme {
                 HceScreen(onBackClick = { finish() })
