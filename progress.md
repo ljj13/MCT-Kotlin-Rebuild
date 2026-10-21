@@ -65,3 +65,4 @@
 | 2026-10-22 | P18 HCE 加固 | 消除读卡器挂起超时(返回6A82) + 组件级默认禁用 + 会话状态机加固 | 完成 | 避免读卡器超时挂起; 覆盖重复SELECT/异常/失活场景; 单元测试38/38 PASS; 代码PoC完成射频待验 |
 | 2026-10-22 | v1.0.0(4.3.1) | 废弃4.0.0，定名MCT Kotlin 1.0.0(4.3.1)；构建与隔离核验；准备安全签名脚本 | 完成 | 设定versionCode 71/versionName 1.0.0；单元测试24/24 PASS；交付未签名/Debug APK |
 | 2026-10-22 | v1.0.0 正式发布 | 用户本地安全签名成功；合并 master (--no-ff)；打 Tag v1.0.0；推送 origin；发布 GitHub Pre-release | 完成 | 证书指纹严格匹配；上传已签名 APK 与 SHA256SUMS；判定 V1_RELEASED；P18 保持隔离 |
+| 2026-10-22 | P18.1 HCE 验收准备 | 安全合并v1.0.0基线 + 核心审计加固 + UI2.0完善 + 44/44测试通过 + 独立实验APK | 完成 | versionCode 71; 独立包名 de.syss.MifareClassicTool.debug; 交付 MCT-HCE-P18.1-debug.apk; 判定 READY_FOR_HCE_DEVICE_TEST |

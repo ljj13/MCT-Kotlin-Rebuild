@@ -248,10 +248,10 @@
 - [x] **推送与 GitHub Release**：推送 `master` 与 `v1.0.0` 至用户 Fork 远程仓库（`ljj13/MCT-Kotlin-Rebuild`），通过 `gh release create` 正式发布 Pre-release：`https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.0.0`，完整上传已签名 APK 与校验文件
 - [x] **P18 隔离核验**：确认 v1.0.0 正式发布包中零 P18 代码，`feature/nfc-emulation` 保持独立研发状态，判定状态为 `V1_RELEASED` 与 `P18_POC_COMPLETED`
 
-### 阶段 26：P18.1 MCT HCE 实验室功能完善与实机验收准备 [in_progress]
-- [x] **基线与分支检查**：分析本地 P18 分支与正式 v1.0.0 Tag 关系，安全合并 master/v1.0.0 基线至 `feature/nfc-emulation`，不改写历史，绝对保护 v1.0.0
-- [ ] **HCE 核心功能审计与状态机加固**：审计 HostApduService、ApduDispatcher、HceManager、生命周期与脱敏日志，完善重启状态一致性与并发安全
-- [ ] **HCE 实验室 UI 2.0 完善**：对齐 KernelSU 风格，提供实验状态卡片、启闭控制、测试 AID、最近结果、清空日志、复制脱敏诊断信息与兼容性/不可模拟 MFC 提示
-- [ ] **自动化测试套件扩充与全量执行**：补充边界、错误指令、重复选择、未选请求、断连重选、启停一致性、日志容量限制测试，执行 JVM 测试与编译
-- [ ] **独立实验 APK 构建与校验**：评估并配置独立 applicationIdSuffix，Debug 签名生成 `MCT-HCE-P18.1-debug.apk`，记录哈希与 Git 提交
-- [ ] **双设备实机验收指南与交付输出**：产出 `P18_1_HCE_VALIDATION_READY.md`，定级状态为 `READY_FOR_HCE_DEVICE_TEST`
+### 阶段 26：P18.1 MCT HCE 实验室功能完善与实机验收准备 [complete]
+- [x] **基线与分支检查**：分析本地 P18 分支与正式 v1.0.0 Tag 关系，安全合并 master/v1.0.0 基线（提交 `fd9c24c`）至 `feature/nfc-emulation`，不改写历史，绝对保护 v1.0.0
+- [x] **HCE 核心功能审计与状态机加固**：深度审计 HostApduService、ApduDispatcher、HceManager、生命周期与脱敏日志，在 `HceEmulationService.onCreate()` 注入 `init` 确保重启状态一致，核心方法加 `@Synchronized` 确保线程安全
+- [x] **HCE 实验室 UI 2.0 完善**：对齐 KernelSU 风格，提供实验状态卡片、启闭控制、测试 AID、最近核心指令结果、清空日志、一键复制脱敏诊断信息与不可模拟 MFC 提示
+- [x] **自动化测试套件扩充与全量执行**：补充边界、错误指令、重复选择、未选请求、断连重选、启停一致性、日志容量限制（50条上限）与并发测试，JVM 单元测试 44/44 PASS，AndroidTest 编译成功
+- [x] **独立实验 APK 构建与校验**：配置独立 `applicationIdSuffix ".debug"`（包名 `de.syss.MifareClassicTool.debug`），Debug 签名生成 `MCT-HCE-P18.1-debug.apk`（SHA-256: `D8C2E2A04B2E8168772049B178B1B9931244F11DD1BEC44ECB38CEC10BAF2CE7`），确保不覆盖正式版
+- [x] **双设备实机验收指南与交付输出**：产出完整技术报告与操作指南 `P18_1_HCE_VALIDATION_READY.md`，定级状态为 `READY_FOR_HCE_DEVICE_TEST`

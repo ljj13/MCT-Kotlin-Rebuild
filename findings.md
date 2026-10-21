@@ -834,22 +834,26 @@ P14 的 `DumpEditorPrototypeComposeTest` 不能记为通过。它在 `pnq47xf689
   - 准确报告 `V1_RELEASE_BLOCKED_SIGNING`，提供本地生成正式签名的安全交互指引；
   - `feature/nfc-emulation` 分支保持物理独立，master 与历史基线 Tag `v4.3.1-kotlin-migration-baseline` 绝对未修改。
 
-## 32. MCT Kotlin v1.0.0（4.3.1）GitHub 正式发布结果 (`V1_RELEASED`)
+## 33. P18.1 MCT HCE 实验室功能完善与实机验收准备结论 (`READY_FOR_HCE_DEVICE_TEST`)
 
-- **正式签名与指纹验证**：
-  - 用户在本地终端安全运行 `sign_release.ps1`，成功使用正式 Keystore（`MCT-Kotlin-release.p12`）完成 V1+V2 签名；
-  - 经 `apksigner verify --verbose --print-certs` 校验，证书 SHA-256 严格匹配：`1B:5D:A7:2B:57:85:97:71:A7:51:75:E6:4D:82:54:72:07:5F:C6:01:6A:E6:C1:8F:1B:A5:CE:DE:A4:76:91:04`；
-  - 产出最终签名 APK `MCT-Kotlin-v1.0.0.apk`（大小 `9,175,311` 字节，SHA-256: `F409477C895443685B8A491AF3A49B634EE4A3ADCD71EA94D29267C162B9431B`）。
-- **合并 master 与创建 Tag**：
-  - 在 `master` 上显式执行 `git merge --no-ff feature/compose-modernization`，生成合并提交 `100fb8c`；
-  - 创建不可变 annotated Tag `v1.0.0`，包含完整的版本说明与上游基线致敬；
-  - 成功将 `master` 与 `v1.0.0` 推送至用户 Fork 远程仓库（`https://github.com/ljj13/MCT-Kotlin-Rebuild.git`）。
-- **GitHub Release 发布成功**：
-  - 成功创建 GitHub Pre-release：`https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.0.0`；
-  - 完整上传附件 `MCT-Kotlin-v1.0.0.apk` 与 `SHA256SUMS.txt`；
-  - 最终状态判定为 **`V1_RELEASED`**。
-- **P18 研发状态**：
-  - `feature/nfc-emulation` 严格隔离未混入 master，状态为 **`P18_POC_COMPLETED`**。
+- **基线检查与分支同步**：
+  - 确认 `v1.0.0` Tag 指向提交 `100fb8c`，master 与正式发布版本绝对未改写；
+  - 在 `feature/nfc-emulation` 分支上通过显式合并 `master` 生成提交 `fd9c24c`，安全同步 1.0.0 发布基线配置与多语言元数据，原有实验提交完全保留。
+- **HCE 核心功能加固与调用链审计**：
+  - **默认禁用与动态路由**：Manifest 声明 `android:enabled="false"`，`PackageManager.setComponentEnabledSetting` 动态刷新 NCI 路由表；禁用时 1ms 响应 `6A 82` 彻底规避读卡器超时挂起；
+  - **重启状态一致性**：在 `HceEmulationService.onCreate()` 中调用 `HceManager.init(this)`，对齐偏好与系统组件真实状态；
+  - **状态机与会话完备性**：严格按照 ISO/IEC 7816-4 规范，未选择即发送数据指令拦截返回 `69 82`，错误 CLA 返回 `6E 00`，错误 INS 返回 `6D 00`，异常长度返回 `67 00`，短帧返回 `6F 00`；`onDeactivated` 自动复位 `isSelected = false`；
+  - **并发与生命周期安全**：核心方法均加 `@Synchronized` 保护，日志上限锁定 50 条；实现 `getSanitizedDiagnostics(context)`，零敏感密钥与真实凭据记录。
+- **KernelSU 风格 UI 2.0 完善**：
+  - 明确警示标注：**“ISO-DEP 实验功能，不支持直接模拟 MIFARE Classic”**；
+  - 补齐 Android HCE 兼容性与 NFC 硬件检测、服务动态启闭卡片、专有测试 AID (`F04D43540001`) 与协议参数卡片、最近一次 SELECT/GET DATA/ECHO 执行结果监控、APDU 实时通信检查器与清空日志功能；
+  - 提供“复制脱敏诊断信息”功能，一键将结构化诊断信息复制至剪贴板。
+- **全量自动化测试与构建**：
+  - 全工程 JVM 单元测试扩充至 **44/44 PASS**（`ApduDispatcherTest` 扩至 20 项，覆盖边界、状态机、启停、容量限制与 8 线程并发）；
+  - `compileDebugAndroidTestKotlin` 静态编译 100% 通过；
+  - 采用独立 `applicationIdSuffix ".debug"`（包名 `de.syss.MifareClassicTool.debug`），避免覆盖已发布的正式版；
+  - 生成实验包 `MCT-HCE-P18.1-debug.apk`（12,999,035 字节，SHA-256: `D8C2E2A04B2E8168772049B178B1B9931244F11DD1BEC44ECB38CEC10BAF2CE7`，Debug 签名）；
+  - 产出双设备实机射频测试指南 `P18_1_HCE_VALIDATION_READY.md`，状态定级为 **`READY_FOR_HCE_DEVICE_TEST`**。
 
 
 
