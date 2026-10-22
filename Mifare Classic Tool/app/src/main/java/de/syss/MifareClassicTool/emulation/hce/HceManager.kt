@@ -336,7 +336,7 @@ object HceManager {
 
         sb.append("NFC 硬件状态: ").append(if (nfcAdapter == null) "不支持 NFC" else if (isNfcEnabled) "已开启" else "已关闭").append("\n")
         sb.append("Android HCE 支持: ").append(if (hasHce) "系统原生支持 (FEATURE_NFC_HOST_CARD_EMULATION)" else "不支持/未检测到").append("\n")
-        sb.append("前台优先服务: ").append(if (isPreferredServiceActive.value) "已锁定优先路由 (CardEmulation.setPreferredService)" else "未激活前台优先").append("\n")
+        sb.append("前台优先服务: ").append(if (isPreferredServiceActive.value) "已接受前台优先偏好注册 (CardEmulation.setPreferredService)" else "未激活前台优先 (或系统未支持)").append("\n")
         sb.append("HCE 实验开关: ").append(if (isEmulationEnabled.value) "已激活 (ENABLED)" else "已休眠 (DISABLED)").append("\n")
 
         val compState = try {
@@ -352,6 +352,7 @@ object HceManager {
         sb.append("测试专有 AID: ").append(ApduDispatcher.DEFAULT_TEST_AID).append(" (Category: other)\n")
         sb.append("卡片应答报头: ").append(ApduDispatcher.CARD_HEADER).append("\n")
         sb.append("APDU 规范支持: ISO/IEC 7816-4 Short & Extended APDU, CPLC Tag 9F7F\n")
+        sb.append("硬件限制提示: 软件支持最大 65536B Extended APDU，但多数手机 NFC 控制器射频帧缓冲限制在 261~512 字节\n")
         sb.append("\n--- 最近一次核心指令执行摘要 ---\n")
         sb.append("· SELECT: ").append(lastSelectResult.value?.let { "[${it.statusWord}] ${it.detail} @ ${it.timeFormatted}" } ?: "无记录").append("\n")
         sb.append("· GET DATA: ").append(lastGetDataResult.value?.let { "[${it.statusWord}] ${it.detail} @ ${it.timeFormatted}" } ?: "无记录").append("\n")
@@ -376,6 +377,7 @@ object HceManager {
         }
         sb.append("\n=========================================\n")
         sb.append("安全提示: 本日志已脱敏。此环境为 ISO-DEP 纯合成测试沙箱，不支持亦不记录任何真实 MIFARE Classic 物理密钥或凭据。\n")
+        sb.append("物理射频提示: 内存自检仅验证本地纯函数状态机与解析逻辑，不产生真实射频，物理射频通信必须通过双设备实机验证。\n")
         return sb.toString()
     }
 }

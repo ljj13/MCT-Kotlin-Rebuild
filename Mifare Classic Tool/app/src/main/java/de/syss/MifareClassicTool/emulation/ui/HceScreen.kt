@@ -117,7 +117,7 @@ fun HceScreen(
             MctStatusCard(
                 title = if (isEnabled) stringResource(R.string.hce_status_active) else stringResource(R.string.hce_status_dormant),
                 subtitle = if (isEnabled) {
-                    if (isPreferredActive) "专有测试 AID: F04D43540001 · 前台优先独占监听中"
+                    if (isPreferredActive) "专有测试 AID: F04D43540001 · 前台优先偏好已激活"
                     else stringResource(R.string.hce_status_active_desc)
                 } else {
                     stringResource(R.string.hce_status_dormant_desc)
@@ -188,9 +188,9 @@ fun HceScreen(
                 )
             }
 
-            // 5. In-Memory Loopback Self-Test Action Card
+            // 5. In-Memory Protocol Self-Test Action Card
             MctSettingGroup(
-                title = "协议链路自检 (无需外接设备)",
+                title = "内存协议状态机自检 (非射频测试)",
                 modifier = Modifier.testTag("group_hce_loopback")
             ) {
                 MctSettingItem(
