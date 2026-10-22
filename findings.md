@@ -871,6 +871,24 @@ P14 的 `DumpEditorPrototypeComposeTest` 不能记为通过。它在 `pnq47xf689
   - 生成独立实验包 `MCT-HCE-P18.2-debug.apk`（14,176,250 字节，SHA-256: `336B2399F06B57CE0A16DEC4F4838E96A2D497C0B70942FA178FF4126799583B`，Debug 签名）；
   - 输出完整报告 `P18_2_REPORT.md`，状态定级为 **`READY_FOR_HCE_DEVICE_TEST`**。
 
+## 35. P18.3 MCT HCE 双设备射频测试工具开发与验收准备结论 (`READY_FOR_DUAL_DEVICE_RF_TEST`)
+
+- **独立 NFC Reader 测试端工程落地 (`:reader`)**：
+  - 在项目中建立独立子模块 `:reader`（包名 `de.syss.mct.hce.reader`），基于 `NfcAdapter.enableReaderMode`（`FLAG_READER_NFC_A | FLAG_READER_SKIP_NDEF_CHECK`）与 `IsoDep` 实现高灵敏度主动读卡引擎；
+  - 自动执行 4 步测试流水线：SELECT AID (`00A4040006F04D43540001`) -> GET DATA Block 2 (`00CA000210`) -> ECHO (`8000000004DEADBEEF`) -> CPLC (`00CA9F7F1C`)；
+  - 实现 6 类故障精准细分诊断模型（`NO_TAG_DISCOVERED`、`NOT_ISO_DEP`、`CONNECT_FAILED`、`SELECT_AID_FAILED`、`GET_DATA_FAILED`/`ECHO_FAILED`、`TIMEOUT_OR_DISCONNECTED`），支持一键复制完整脱敏 Markdown 报告；
+  - 采用 KernelSU 风格 UI 2.0，提供动态读卡开关、目标动态 UID 与最大载荷检测、APDU 交互毫秒耗时与状态字展示。
+- **HCE 模拟端复核与表述严谨化修正**：
+  - 纠正绝对化表述：将“前台独占路由”修正为“前台优先偏好已注册 (CardEmulation.setPreferredService)”；将“单机自检证明射频正常”修正为“内存协议状态机自检 (非射频测试)”，明确提示内存自检不产生射频信号；
+  - 明确 Extended APDU 在真实硬件下的物理限制（硬件射频帧缓冲区普遍为 261~512 字节），实机测试以短报文为基准。
+- **全量自动化测试与构建**：
+  - JVM 单元测试总数扩充至 **62/62 PASS**（`:reader` 8/8 PASS，`:app` 54/54 PASS）；
+  - AndroidTest 静态编译通过。
+- **双 APK 交付材料**：
+  - HCE 模拟端：`MCT-HCE-P18.3-debug.apk`（14,117,838 字节，SHA-256: `BB1D62A8719F4A742472387D71A996CC47C9E7BE20CC6A0C12675432D694A5B0`，包名 `de.syss.MifareClassicTool.debug`）；
+  - Reader 读卡端：`MCT-HCE-Reader-P18.3-debug.apk`（10,667,290 字节，SHA-256: `EA2875A8A27E34DEE5637FB5C62B51ECABD0F4E4319C1A4FB327D3481E034438`，包名 `de.syss.mct.hce.reader`）；
+  - 均采用 Android Debug 签名，不覆盖正式版，产出 `P18_3_RF_VALIDATION_READY.md`，状态定级为 **`READY_FOR_DUAL_DEVICE_RF_TEST`**。
+
 
 
 

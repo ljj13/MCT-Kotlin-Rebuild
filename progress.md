@@ -67,3 +67,4 @@
 | 2026-10-22 | v1.0.0 正式发布 | 用户本地安全签名成功；合并 master (--no-ff)；打 Tag v1.0.0；推送 origin；发布 GitHub Pre-release | 完成 | 证书指纹严格匹配；上传已签名 APK 与 SHA256SUMS；判定 V1_RELEASED；P18 保持隔离 |
 | 2026-10-22 | P18.1 HCE 验收准备 | 安全合并v1.0.0基线 + 核心审计加固 + UI2.0完善 + 44/44测试通过 + 独立实验APK | 完成 | versionCode 71; 独立包名 de.syss.MifareClassicTool.debug; 交付 MCT-HCE-P18.1-debug.apk; 判定 READY_FOR_HCE_DEVICE_TEST |
 | 2026-10-22 | P18.2 HCE 稳定性收口 | 修复SELECT P2/Extended APDU缺陷 + CardEmulation前台优先 + 广播联动 + 54/54测试 | 完成 | 修复5项缺陷; 54/54 PASS; 交付 MCT-HCE-P18.2-debug.apk; 产出 P18_2_REPORT.md; 保持 READY_FOR_HCE_DEVICE_TEST |
+| 2026-10-22 | P18.3 双设备测试端 | 独立 Reader 端模块开发 + 4步APDU流水线 + 6类故障细分 + 纠正绝对化表述 + 双APK交付 | 完成 | 新建:reader模块(de.syss.mct.hce.reader); 62/62 PASS; 交付双APK; 产出 P18_3_RF_VALIDATION_READY.md; 判定 READY_FOR_DUAL_DEVICE_RF_TEST |

@@ -263,3 +263,11 @@
 - [x] **自动化测试全量扩充**：JVM 单元测试扩充至 54/54 PASS，全覆盖 P2 变种、Extended APDU、300B 载荷、Case 2E/4E/4S、脏尾拦截与 10 次反复启停
 - [x] **独立实验 APK 构建与校验**：构建生成 `MCT-HCE-P18.2-debug.apk`（14,176,250 字节，SHA-256: `336B2399F06B57CE0A16DEC4F4838E96A2D497C0B70942FA178FF4126799583B`，Debug 签名）
 - [x] **完整技术报告交付**：输出 `P18_2_REPORT.md`，定级状态为 `READY_FOR_HCE_DEVICE_TEST`，等待用户双设备物理射频验收
+
+### 阶段 28：P18.3 MCT HCE 双设备射频测试工具开发与验收准备 [complete]
+- [x] **独立 NFC Reader 测试端工程落地**：新建独立模块 `:reader`（包名 `de.syss.mct.hce.reader`），基于 `enableReaderMode` 与 `IsoDep.transceive` 建立主动测试引擎与 KernelSU 风格 UI 2.0
+- [x] **4步APDU流水线与6类故障细分**：自动化执行 SELECT AID -> GET DATA -> ECHO -> CPLC 链路，精准诊断识别 NO_TAG / NOT_ISO_DEP / CONNECT_FAILED / SELECT_FAILED / APDU_FAILED / TIMEOUT
+- [x] **HCE 模拟端复核与描述修正**：纠正“前台独占路由”与“单机自检证明射频正常”绝对化表述，明确内存自检不产生射频，阐明 Extended APDU 硬件帧物理限制
+- [x] **双模块自动化测试全绿**：全工程 JVM 单元测试扩充至 62/62 PASS（`:reader` 8/8 PASS，`:app` 54/54 PASS），AndroidTest 编译成功
+- [x] **双 APK 独立打包与校验**：生成 `MCT-HCE-P18.3-debug.apk`（14,117,838 字节）与 `MCT-HCE-Reader-P18.3-debug.apk`（10,667,290 字节），Debug 签名校验通过
+- [x] **完整双机射频验收指南交付**：输出结项报告 `P18_3_RF_VALIDATION_READY.md`，定级状态为 `READY_FOR_DUAL_DEVICE_RF_TEST`
