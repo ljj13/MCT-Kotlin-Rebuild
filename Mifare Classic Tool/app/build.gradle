@@ -26,10 +26,15 @@ android {
 
     signingConfigs {
         release {
-            def ksPath = System.getenv("MCT_KEYSTORE_PATH") ?: project.findProperty("mct.keystore.path") ?: "G:/Environments/Signing/MCT-Kotlin-release.p12"
-            def ksPass = System.getenv("MCT_KEYSTORE_PASSWORD") ?: project.findProperty("mct.keystore.password")
-            def kAlias = System.getenv("MCT_KEY_ALIAS") ?: project.findProperty("mct.key.alias") ?: "mct-kotlin"
+            def ksPath = System.getenv("MCT_KEYSTORE_PATH") ?: "G:/Environments/Signing/MCT-Kotlin-release.p12"
+            def ksPass = System.getenv("MCT_KEYSTORE_PASSWORD")
+            def kAlias = System.getenv("MCT_KEY_ALIAS") ?: "mct-kotlin"
             def kPass = System.getenv("MCT_KEY_PASSWORD") ?: ksPass
+
+            // Strict safety assertion: if signing is explicitly required, fail loudly if credentials missing
+            if (System.getenv("MCT_REQUIRE_SIGNING") == "true" && (!ksPass || !new File(ksPath).exists())) {
+                throw new GradleException("Release signing is strictly required (MCT_REQUIRE_SIGNING=true), but keystore or password is missing. Aborting.")
+            }
 
             if (ksPath && new File(ksPath).exists() && ksPass) {
                 storeFile file(ksPath)

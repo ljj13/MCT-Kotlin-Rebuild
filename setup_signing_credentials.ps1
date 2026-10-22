@@ -6,11 +6,12 @@
     将 MCT Release Keystore 访问密码通过 Windows Data Protection API (DPAPI)
     安全加密存储至当前 Windows 用户私有目录 (%LOCALAPPDATA%\MCT-Signing\keystore_secret.dat)。
     
-    安全准则：
-    1. 交互式隐式录入 (-AsSecureString)，终端不显示明文。
-    2. 加密密钥由 Windows 操作系统与当前用户登录凭据绑定，其他用户及网络无法解密。
-    3. 绝不将密码写入 Git 仓库、代码源文件、环境变量或配置文件。
-    4. 录入时自动校验密码与 G:\Environments\Signing\MCT-Kotlin-release.p12 是否匹配，防止错录。
+    安全准则与客观威胁模型复核：
+    1. 交互式隐式录入 (-AsSecureString)，终端不显示明文，不经过任何命令行参数或临时文件。
+    2. 加密密钥由 Windows 操作系统与当前用户登录凭据绑定，能防范离线硬盘窃取、跨账户未授权访问及代码库泄密。
+    3. [重要安全边界] DPAPI CurrentUser 范围提供静态防窃取与跨账户隔离，但不能防范在“当前同一 Windows 登录会话/账户”下运行的其他恶意进程调用 Unprotect 解密。本机应保持系统卫生，避免运行不可信程序。
+    4. 绝不将密码写入 Git 仓库、代码源文件、普通环境变量或构建日志。
+    5. 录入时自动在内存中校验密码与 G:\Environments\Signing\MCT-Kotlin-release.p12 是否匹配，防止错录。
 #>
 
 [CmdletBinding()]
@@ -106,10 +107,14 @@ try {
     $plainPass = $null
 
     Write-Host ""
-    Write-Host "============================================================" -ForegroundColor Green
+    Write-Host "================================================================================" -ForegroundColor Green
     Write-Host "  凭据安全配置完成！" -ForegroundColor Green
-    Write-Host "  以后只需运行 .\build_all.ps1 即可自动签名，无需反复输入密码。" -ForegroundColor Green
-    Write-Host "============================================================" -ForegroundColor Green
+    Write-Host "  存储路径: $secretFile" -ForegroundColor Green
+    Write-Host "  安全说明: 凭据由 Windows DPAPI 加密保护，仅限当前 Windows 登录账户解密。" -ForegroundColor Green
+    Write-Host "  后续构建验证命令:" -ForegroundColor Green
+    Write-Host "      .\build_all.ps1 -Target TestSign    (在当前分支验证自动签名完整链路)" -ForegroundColor Yellow
+    Write-Host "      .\build_all.ps1                     (日常开发默认安全构建 P18 实验端)" -ForegroundColor Yellow
+    Write-Host "================================================================================" -ForegroundColor Green
 } catch {
     Write-Error "DPAPI 加密存储失败: $_"
     exit 1
