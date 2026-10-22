@@ -1,0 +1,28 @@
+plugins {
+    id 'com.android.application' version '9.2.0'
+}
+
+android {
+    compileSdk 35
+    namespace "de.syss.mct.signing.verifier"
+
+    defaultConfig {
+        applicationId "de.syss.mct.signing.verifier"
+        minSdk 21
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0-verifier'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}

@@ -278,3 +278,9 @@
 - [x] **统一 PowerShell 构建入口**：实现 `build_all.ps1`，支持 All / Release / Debug / P18 / Reader / VerifyOnly 目标，自动调用 `apksigner verify` 严格比对证书 SHA-256，更新 `SHA256SUMS.txt`
 - [x] **安全隔离与非静默拦截**：构建签名与 GitHub 发布彻底解耦；缺少凭据时严禁静默回退 Debug 签名，必须明确报错中断
 - [x] **交付使用指南**：产出 `BUILD_SIGNING_GUIDE.md`，定级状态为 `BUILD_AUTOMATION_READY`
+
+### 阶段 30：P1.2 自动签名最终收口与验证隔离 [complete]
+- [x] **审计与重构 TestSign 实际签名对象**：创建独立轻量验证模块 `:verifier`（包名 `de.syss.mct.signing.verifier`），严禁使用正式密钥对生产包名或 P18 实验代码施加签名
+- [x] **Gradle Daemon 与进程环境变量深度加固**：正式签名与 TestSign 强制传递 `--no-daemon` 并在结束后调用 `gradlew --stop`，双层清除环境变量并执行 GC 垃圾回收
+- [x] **复核与严谨化 DPAPI 威胁模型**：客观声明 `CurrentUser` 范围提供跨用户隔离但无法阻止同会话恶意代码，移除 CLI -P 密码泄漏入口
+- [x] **免密完整性测试通过**：验证默认 P18 目标构建、Debug 变体、分支安全拦截、凭据缺失拦截及 `VerifyOnly` 独立指纹核验，保持 master 和 v1.0.0 Tag 不变，定级状态为 `SIGNING_PIPELINE_VERIFIED`

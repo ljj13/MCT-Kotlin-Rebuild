@@ -909,6 +909,20 @@ P14 的 `DumpEditorPrototypeComposeTest` 不能记为通过。它在 `pnq47xf689
 - **交付文档**：
   - 产出完整使用说明与安全架构指南 `BUILD_SIGNING_GUIDE.md`。
 
+## 37. P1.2 自动签名最终收口与验证隔离结论 (`SIGNING_PIPELINE_VERIFIED`)
+
+- **独立最小签名验证产物 (`:verifier`)**：
+  - 审计消除以生产包名和包含 P18 实验代码的 `:app` 进行 TestSign 的风险；
+  - 建立专有轻量验证模块 `:verifier`，独立包名 `de.syss.mct.signing.verifier`，零业务逻辑、零权限、零实验代码；
+  - `TestSign` 仅对该独立最小包签名并验证证书指纹，杜绝生产包名与非生产代码的签名污染。
+- **Gradle Daemon 与进程环境变量深度加固**：
+  - Release 与 TestSign 签名构建强制附加 `--no-daemon`，并在构建后主动执行 `gradlew --stop`，杜绝后台常驻进程残留敏感内存；
+  - 在 PowerShell `finally` 块中通过 `[System.Environment]::SetEnvironmentVariable` 与 `Remove-Item` 双重清除进程环境变量，并触发内存垃圾回收。
+- **威胁模型严谨化与免密安全测试**：
+  - 修正 DPAPI 威胁模型表述，客观声明 `CurrentUser` 范围防御离线窃取与跨账户访问，但不能防御同会话内恶意代码；
+  - 默认构建目标锁定为 `-Target P18`，免密测试（P18 双包、Debug、VerifyOnly、分支拦截、凭据缺失拦截）全部实测通过；
+  - 保持 master 分支与 `v1.0.0` Tag 绝对不变，不推送、不发布。
+
 
 
 

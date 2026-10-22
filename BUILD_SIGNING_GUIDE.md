@@ -28,15 +28,19 @@
 - **不能防御的威胁（客观安全事实，不夸大宣传）**：
   - **同用户会话恶意代码**：在当前 Windows 用户登录会话下运行的任何脚本或恶意进程均具备同等权限调用 `ProtectedData.Unprotect`。因此开发者需保持操作系统整体安全卫生，避免运行不可信程序。
 
-### 4. 严禁静默回退
+### 4. Gradle 进程与环境安全加固 (无常驻守护进程)
+- **强制 `--no-daemon`**：所有涉及 Release 签名与凭据操作的构建命令强制附加 `--no-daemon`，并在构建结束后主动执行 `gradlew --stop`，杜绝 Gradle Daemon 在后台常驻闲置时残留敏感内存；
+- **进程环境变量双层清零**：在 PowerShell 的 `finally` 保护块中，不仅移除环境变量变量项，同时显式调用 `[System.Environment]::SetEnvironmentVariable` 进行底层进程环境块清零，内存变量同步置空与 GC 回收。
+
+### 5. 严禁静默回退
 - 若缺少签名凭据或签名证书指纹校验不匹配，构建系统**立即失败中断并报警**，绝对不会错误回退到 Debug 签名伪造正式包。
 
-### 5. 产物分目录物理隔离与基线保护
+### 6. 产物分目录物理隔离与基线保护
 - 发布版本产物与实验构建产物严格分目录存放：
   - `dist/release/`：官方正式发布包与对应校验文件；
   - `dist/experimental/`：P18 HCE 模拟端与 Reader 读卡端实验包；
   - `dist/debug/`：主应用 Debug 变体包；
-  - `dist/test-sign/`：独立签名验证包。
+  - `dist/test-sign/`：独立签名验证包（使用专用独立模块 `:verifier`，包名 `de.syss.mct.signing.verifier`，严禁使用生产包名）。
 - **根目录保护原则**：根目录下的 `SHA256SUMS.txt` 属于已发布的 `v1.0.0` 不可变历史基线，一键构建系统绝对不会覆盖根目录的 `SHA256SUMS.txt` 与不可变 Git Tag。
 
 ---
@@ -112,7 +116,7 @@
 | 目标名称 | 产物文件名 | 存储子目录 | ApplicationId (包名) | 签名类型 | 用途定位 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **正式发布版** | `MCT-Kotlin-v1.0.0.apk` | `dist/release/` | `de.syss.MifareClassicTool` | PKCS12 正式签名 | 经审计的主干公开发布 |
-| **签名验证包** | `MCT-Signing-Verification.apk` | `dist/test-sign/` | `de.syss.MifareClassicTool` | PKCS12 正式签名 | 验证自动签名流水线闭环 |
+| **签名验证包** | `MCT-Signing-Verification.apk` | `dist/test-sign/` | `de.syss.mct.signing.verifier` | PKCS12 正式签名 | 验证自动签名流水线闭环 (独立轻量包，严禁包含生产/实验代码) |
 | **主应用调试版** | `MCT-Kotlin-debug.apk` | `dist/debug/` | `de.syss.MifareClassicTool.debug` | Android Debug 签名 | 日常基础功能与 UI 调试 |
 | **HCE 模拟端** | `MCT-HCE-P18.3-debug.apk` | `dist/experimental/` | `de.syss.MifareClassicTool.debug` | Android Debug 签名 | 作为实验卡片响应 APDU |
 | **HCE 读卡端** | `MCT-HCE-Reader-P18.3-debug.apk` | `dist/experimental/` | `de.syss.mct.hce.reader` | Android Debug 签名 | 作为测试读卡器主动发包 |

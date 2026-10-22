@@ -215,14 +215,14 @@ try {
     # 5.1 生产 Release 正式包构建与签名 (受分支安全门禁保护)
     # -------------------------------------------------------------------------
     if ($Target -in @("Release", "All")) {
-        Write-Host ">>> 构建正式版 Release APK 并自动签名..." -ForegroundColor Yellow
+        Write-Host ">>> 构建正式版 Release APK 并自动签名 (使用 --no-daemon)..." -ForegroundColor Yellow
         $env:MCT_KEYSTORE_PATH = $keystorePath
         $env:MCT_KEYSTORE_PASSWORD = $releasePassword
         $env:MCT_KEY_ALIAS = $keyAlias
         $env:MCT_REQUIRE_SIGNING = "true"
 
         try {
-            & $gradlew :app:assembleRelease
+            & $gradlew :app:assembleRelease --no-daemon
             if ($LASTEXITCODE -ne 0) {
                 Write-Error ":app:assembleRelease 构建失败！"
                 exit 1
@@ -230,6 +230,9 @@ try {
         } finally {
             Remove-Item env:MCT_KEYSTORE_PASSWORD -ErrorAction SilentlyContinue
             Remove-Item env:MCT_REQUIRE_SIGNING -ErrorAction SilentlyContinue
+            [System.Environment]::SetEnvironmentVariable("MCT_KEYSTORE_PASSWORD", $null, "Process")
+            [System.Environment]::SetEnvironmentVariable("MCT_REQUIRE_SIGNING", $null, "Process")
+            & $gradlew --stop | Out-Null
         }
 
         $gradleReleaseApk = Join-Path $mctDir "app\build\outputs\apk\release\app-release.apk"
@@ -262,38 +265,44 @@ try {
     }
 
     # -------------------------------------------------------------------------
-    # 5.2 TestSign: 独立验证自动签名完整链路 (不污染正式发布，产出独立测试包)
+    # 5.2 TestSign: 独立验证自动签名完整链路 (使用独立轻量验证模块 :verifier)
     # -------------------------------------------------------------------------
     if ($Target -eq "TestSign") {
-        Write-Host ">>> 执行自动签名流水线端到端验证 (TestSign)..." -ForegroundColor Yellow
-        $env:MCT_KEYSTORE_PATH = $keystorePath
-        $env:MCT_KEYSTORE_PASSWORD = $releasePassword
-        $env:MCT_KEY_ALIAS = $keyAlias
-        $env:MCT_REQUIRE_SIGNING = "true"
-
+        Write-Host ">>> 构建独立签名验证产物 (:verifier, 严禁触碰生产包名与实验代码)..." -ForegroundColor Yellow
+        
         try {
-            & $gradlew :app:assembleRelease
+            & $gradlew :verifier:assembleRelease --no-daemon
             if ($LASTEXITCODE -ne 0) {
-                Write-Error "编译 Release 变体失败！"
+                Write-Error ":verifier:assembleRelease 编译失败！"
                 exit 1
             }
         } finally {
-            Remove-Item env:MCT_KEYSTORE_PASSWORD -ErrorAction SilentlyContinue
-            Remove-Item env:MCT_REQUIRE_SIGNING -ErrorAction SilentlyContinue
+            & $gradlew --stop | Out-Null
         }
 
-        $gradleReleaseApk = Join-Path $mctDir "app\build\outputs\apk\release\app-release.apk"
+        $unsignedVerifierApk = Join-Path $mctDir "verifier\build\outputs\apk\release\verifier-release-unsigned.apk"
         $verificationApk = Join-Path $distTestSignDir "MCT-Signing-Verification.apk"
 
-        if (-not (Test-Path $gradleReleaseApk)) {
-            Write-Error "未能找到待验证的 Release APK！"
+        if (-not (Test-Path $unsignedVerifierApk)) {
+            Write-Error "未能找到 verifier 产出的待签名验证包！"
             exit 1
         }
 
-        Copy-Item $gradleReleaseApk -Destination $verificationApk -Force
+        Write-Host ">>> 使用 Release 密钥执行独立验证包 V1+V2 签名 (apksigner)..." -ForegroundColor Yellow
+        $env:MCT_SIGNING_PASS = $releasePassword
+        try {
+            & $apksigner sign --ks "$keystorePath" --ks-type "PKCS12" --ks-key-alias "$keyAlias" --ks-pass env:MCT_SIGNING_PASS --in "$unsignedVerifierApk" --out "$verificationApk" --v1-signing-enabled true --v2-signing-enabled true
+            if ($LASTEXITCODE -ne 0) {
+                Write-Error "apksigner 独立签名失败！"
+                exit 1
+            }
+        } finally {
+            Remove-Item env:MCT_SIGNING_PASS -ErrorAction SilentlyContinue
+            [System.Environment]::SetEnvironmentVariable("MCT_SIGNING_PASS", $null, "Process")
+        }
 
         # 严格验证 apksigner 指纹
-        Write-Host ">>> 调用 apksigner 严格校验测试验证包证书指纹..." -ForegroundColor Yellow
+        Write-Host ">>> 调用 apksigner 严格校验独立验证包证书指纹..." -ForegroundColor Yellow
         $verifyOut = & $apksigner verify --verbose --print-certs "$verificationApk" 2>&1
         $matchFp = [regex]::Match($verifyOut -join "`n", "Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F]+)")
         if (-not $matchFp.Success -or $matchFp.Groups[1].Value.Trim().ToUpper() -ne $expectedCertSha256) {
@@ -301,12 +310,12 @@ try {
             Write-Error "TestSign 签名指纹不匹配！预期: $expectedCertSha256"
             exit 1
         }
-        Write-Host "[验证成功] DPAPI 解锁、PKCS12 自动挂载、V1+V2 签名与证书指纹校验全链路验证通过！" -ForegroundColor Green
+        Write-Host "[验证成功] 独立验证包 (de.syss.mct.signing.verifier) 成功完成 DPAPI 解锁、Release 签名与指纹比对！" -ForegroundColor Green
 
         $builtArtifacts += @{
             Name = "MCT-Signing-Verification.apk"
             Path = $verificationApk
-            Type = "Signing Verification (PKCS12 Signed - Non-Production)"
+            Type = "Signing Verification (PKCS12 Signed - Isolated de.syss.mct.signing.verifier)"
             TargetDir = $distTestSignDir
         }
     }

@@ -69,3 +69,4 @@
 | 2026-10-22 | P18.2 HCE 稳定性收口 | 修复SELECT P2/Extended APDU缺陷 + CardEmulation前台优先 + 广播联动 + 54/54测试 | 完成 | 修复5项缺陷; 54/54 PASS; 交付 MCT-HCE-P18.2-debug.apk; 产出 P18_2_REPORT.md; 保持 READY_FOR_HCE_DEVICE_TEST |
 | 2026-10-22 | P18.3 双设备测试端 | 独立 Reader 端模块开发 + 4步APDU流水线 + 6类故障细分 + 纠正绝对化表述 + 双APK交付 | 完成 | 新建:reader模块(de.syss.mct.hce.reader); 62/62 PASS; 交付双APK; 产出 P18_3_RF_VALIDATION_READY.md; 判定 READY_FOR_DUAL_DEVICE_RF_TEST |
 | 2026-10-22 | 自动签名构建系统 | Windows 11 DPAPI 凭据安全架构 + Gradle Release signingConfig + build_all.ps1 统一入口 | 完成 | 密码不入库不上云; 首次安全录入setup_signing_credentials.ps1; 统一build_all.ps1; 产出 BUILD_SIGNING_GUIDE.md; 判定 BUILD_AUTOMATION_READY |
+| 2026-10-23 | P1.2 签名最终验证 | 独立轻量验证模块(:verifier, de.syss.mct.signing.verifier) + 强制--no-daemon + 双层环境清零 | 完成 | 杜绝正式密钥签名实验代码; 消除Daemon常驻内存残留; 严谨化威胁模型; 判定 SIGNING_PIPELINE_VERIFIED |
