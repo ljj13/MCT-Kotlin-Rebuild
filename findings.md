@@ -889,6 +889,26 @@ P14 的 `DumpEditorPrototypeComposeTest` 不能记为通过。它在 `pnq47xf689
   - Reader 读卡端：`MCT-HCE-Reader-P18.3-debug.apk`（10,667,290 字节，SHA-256: `EA2875A8A27E34DEE5637FB5C62B51ECABD0F4E4319C1A4FB327D3481E034438`，包名 `de.syss.mct.hce.reader`）；
   - 均采用 Android Debug 签名，不覆盖正式版，产出 `P18_3_RF_VALIDATION_READY.md`，状态定级为 **`READY_FOR_DUAL_DEVICE_RF_TEST`**。
 
+## 36. MCT Gradle 自动签名与一键构建系统结论 (`BUILD_AUTOMATION_READY`)
+
+- **Windows 11 DPAPI 本地凭据安全架构**：
+  - 确立以 Windows Data Protection API (DPAPI, `CurrentUser` 范围) 为基础的本地凭据方案，创建 `setup_signing_credentials.ps1`；
+  - 用户只需在本地 PowerShell 交互式录入一次密码，自动校验并存入 `%LOCALAPPDATA%\MCT-Signing\keystore_secret.dat`；
+  - 密码绝不明文落地，不进入 Git 仓库、代码源文件、日志、报告或 GitHub Actions；
+  - 保持普通 Debug 构建与测试完全不依赖 Release 私钥。
+- **Gradle Release signingConfig 自动集成**：
+  - 在 `app/build.gradle` 配置动态 `signingConfigs.release`，仅在注入有效凭据且文件存在时激活；
+  - 复用已有长期签名文件 `G:\Environments\Signing\MCT-Kotlin-release.p12`（alias: `mct-kotlin`，PKCS12）；
+  - 缺少凭据时严禁静默回退到 Debug 签名发布，必须明确中断并引导用户录入。
+- **统一 PowerShell 构建入口 (`build_all.ps1`)**：
+  - 支持 `-Target All`、`-Target Release`、`-Target Debug`、`-Target P18`、`-Target Reader` 及 `-Target VerifyOnly`；
+  - 自动调度 `gradlew`，自动挂载与卸载 DPAPI 凭据；
+  - 构建完成后独立调用 `apksigner verify --verbose --print-certs` 严格匹配证书 SHA-256（`1B:5D:A7:2B:57:85:97:71:A7:51:75:E6:4D:82:54:72:07:5F:C6:01:6A:E6:C1:8F:1B:A5:CE:DE:A4:76:91:04`）；
+  - 自动更新 `SHA256SUMS.txt`，输出格式化汇总表格；
+  - 构建签名与 GitHub 发布彻底解耦，绝不自动打 Tag 或推送远程。
+- **交付文档**：
+  - 产出完整使用说明与安全架构指南 `BUILD_SIGNING_GUIDE.md`。
+
 
 
 

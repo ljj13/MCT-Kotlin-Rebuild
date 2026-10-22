@@ -24,6 +24,25 @@ android {
         generateLocaleConfig true
     }
 
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("MCT_KEYSTORE_PATH") ?: project.findProperty("mct.keystore.path") ?: "G:/Environments/Signing/MCT-Kotlin-release.p12"
+            def ksPass = System.getenv("MCT_KEYSTORE_PASSWORD") ?: project.findProperty("mct.keystore.password")
+            def kAlias = System.getenv("MCT_KEY_ALIAS") ?: project.findProperty("mct.key.alias") ?: "mct-kotlin"
+            def kPass = System.getenv("MCT_KEY_PASSWORD") ?: ksPass
+
+            if (ksPath && new File(ksPath).exists() && ksPass) {
+                storeFile file(ksPath)
+                storeType "PKCS12"
+                storePassword ksPass
+                keyAlias kAlias
+                keyPassword kPass
+                v1SigningEnabled true
+                v2SigningEnabled true
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix ".debug"
@@ -32,6 +51,9 @@ android {
             minifyEnabled false
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (signingConfigs.release.storeFile != null) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 

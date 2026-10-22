@@ -68,3 +68,4 @@
 | 2026-10-22 | P18.1 HCE 验收准备 | 安全合并v1.0.0基线 + 核心审计加固 + UI2.0完善 + 44/44测试通过 + 独立实验APK | 完成 | versionCode 71; 独立包名 de.syss.MifareClassicTool.debug; 交付 MCT-HCE-P18.1-debug.apk; 判定 READY_FOR_HCE_DEVICE_TEST |
 | 2026-10-22 | P18.2 HCE 稳定性收口 | 修复SELECT P2/Extended APDU缺陷 + CardEmulation前台优先 + 广播联动 + 54/54测试 | 完成 | 修复5项缺陷; 54/54 PASS; 交付 MCT-HCE-P18.2-debug.apk; 产出 P18_2_REPORT.md; 保持 READY_FOR_HCE_DEVICE_TEST |
 | 2026-10-22 | P18.3 双设备测试端 | 独立 Reader 端模块开发 + 4步APDU流水线 + 6类故障细分 + 纠正绝对化表述 + 双APK交付 | 完成 | 新建:reader模块(de.syss.mct.hce.reader); 62/62 PASS; 交付双APK; 产出 P18_3_RF_VALIDATION_READY.md; 判定 READY_FOR_DUAL_DEVICE_RF_TEST |
+| 2026-10-22 | 自动签名构建系统 | Windows 11 DPAPI 凭据安全架构 + Gradle Release signingConfig + build_all.ps1 统一入口 | 完成 | 密码不入库不上云; 首次安全录入setup_signing_credentials.ps1; 统一build_all.ps1; 产出 BUILD_SIGNING_GUIDE.md; 判定 BUILD_AUTOMATION_READY |

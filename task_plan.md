@@ -271,3 +271,10 @@
 - [x] **双模块自动化测试全绿**：全工程 JVM 单元测试扩充至 62/62 PASS（`:reader` 8/8 PASS，`:app` 54/54 PASS），AndroidTest 编译成功
 - [x] **双 APK 独立打包与校验**：生成 `MCT-HCE-P18.3-debug.apk`（14,117,838 字节）与 `MCT-HCE-Reader-P18.3-debug.apk`（10,667,290 字节），Debug 签名校验通过
 - [x] **完整双机射频验收指南交付**：输出结项报告 `P18_3_RF_VALIDATION_READY.md`，定级状态为 `READY_FOR_DUAL_DEVICE_RF_TEST`
+
+### 阶段 29：MCT Gradle 自动签名与一键构建系统 [complete]
+- [x] **Gradle Release signingConfig 自动集成**：在 `app/build.gradle` 配置 `signingConfigs.release`，复用已有长期签名文件 `G:\Environments\Signing\MCT-Kotlin-release.p12`，Debug 构建完全不依赖私钥
+- [x] **Windows 11 DPAPI 本地凭据方案**：实现 `setup_signing_credentials.ps1`，支持隐式交互录入并使用 Windows DPAPI 加密保存于 `%LOCALAPPDATA%\MCT-Signing\keystore_secret.dat`，密码零明文落地
+- [x] **统一 PowerShell 构建入口**：实现 `build_all.ps1`，支持 All / Release / Debug / P18 / Reader / VerifyOnly 目标，自动调用 `apksigner verify` 严格比对证书 SHA-256，更新 `SHA256SUMS.txt`
+- [x] **安全隔离与非静默拦截**：构建签名与 GitHub 发布彻底解耦；缺少凭据时严禁静默回退 Debug 签名，必须明确报错中断
+- [x] **交付使用指南**：产出 `BUILD_SIGNING_GUIDE.md`，定级状态为 `BUILD_AUTOMATION_READY`
