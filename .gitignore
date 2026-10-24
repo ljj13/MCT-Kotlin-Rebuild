@@ -17,6 +17,14 @@ Mifare Classic Tool/app/release
 sign_release.ps1
 publish_release.ps1
 
+# Keystore & private credentials
+*.p12
+*.jks
+*.keystore
+
+# Build distribution directory
+dist/
+
 # built application files
 *.apk
 *.ap_
