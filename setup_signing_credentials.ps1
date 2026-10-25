@@ -90,6 +90,7 @@ try {
 
 # 3. 通过 Windows DPAPI 进行加密并持久化
 try {
+    Add-Type -AssemblyName System.Security
     if (-not (Test-Path $secretDir)) {
         New-Item -ItemType Directory -Path $secretDir -Force | Out-Null
     }
