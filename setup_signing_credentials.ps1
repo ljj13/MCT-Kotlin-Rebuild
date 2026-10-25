@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     MCT-Kotlin-Rebuild 自动化签名系统：首次安全凭据录入工具 (Windows 11 DPAPI)
 
@@ -90,6 +90,8 @@ try {
 
 # 3. 通过 Windows DPAPI 进行加密并持久化
 try {
+    # Windows PowerShell 5.1 默认不加载该程序集，pwsh 7 无需但重复加载无害
+    Add-Type -AssemblyName System.Security
     if (-not (Test-Path $secretDir)) {
         New-Item -ItemType Directory -Path $secretDir -Force | Out-Null
     }

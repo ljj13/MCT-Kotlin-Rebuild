@@ -1,4 +1,4 @@
-# MCT-Kotlin-Rebuild 自动化签名与一键构建系统指南 (P1.1 安全收口版)
+﻿# MCT-Kotlin-Rebuild 自动化签名与一键构建系统指南 (P1.1 安全收口版)
 
 本工程已建立长期可维护的自动化签名与一键构建流水线。通过 Windows 11 原生 DPAPI（数据保护接口）实现免交互安全解密，杜绝密码明文入库与硬编码，保证正式版、调试版与实验版严格隔离。
 
@@ -141,3 +141,20 @@
    .\build_all.ps1 -Target TestSign
    Remove-Item env:MCT_KEYSTORE_PASSWORD
    ```
+
+---
+
+## 六、最终验收状态 (2026-10-25, 自动签名系统研发收口)
+
+以下结论基于实际执行验证，严格区分"已验证"与"待验证"：
+
+**已实测通过 (PASS)：**
+- **TestSign 独立签名闭环**：在 master 主干真实执行（非模拟），DPAPI 解密 → `:verifier:assembleRelease --no-daemon` → apksigner V1+V2 签名 → 证书指纹严格匹配 `1B5DA72B...A4769104`（官方 Release 密钥）→ `apksigner verify --print-certs` 独立复核一致。产物 `dist/test-sign/MCT-Signing-Verification.apk`。
+- **签名门禁**：分支白名单（feature/nfc-emulation 上 `-Target Release` 双引擎均被拦截 exit 1）；无凭据时 TestSign 正确拒绝，绝不静默回退。
+- **PowerShell 双引擎兼容**：Windows PowerShell 5.1 与 PowerShell 7 下，脚本解析、默认构建（P18）、VerifyOnly 独立校验均通过。
+- **无凭据 Release 冒烟**（master）：正确产出 unsigned APK，signingConfigs 不挂接。
+
+**待验证 (PENDING，非 FAIL)：**
+- **正式 Release 端到端**（master 上 `.\build_all.ps1 -Target Release` 铸出正式签名 v1.0.0 APK）尚未执行——为避免生成新的正式签名产物而有意推迟，留待实际发版时进行。链路各环节（凭据、signingConfigs、门禁、指纹校验）已分别验证。
+
+**兼容性说明**：本分支构建脚本已同步 Windows PowerShell 5.1 兼容修复（`Add-Type -AssemblyName System.Security`、`[PSCustomObject]` 产物记录），与 master 主干 `e6303a2` 保持一致。

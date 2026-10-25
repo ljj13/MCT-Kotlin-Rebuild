@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     MCT-Kotlin-Rebuild 自动化构建、自动签名与安全校验系统 (P1.1 安全收口版)
 
@@ -155,6 +155,8 @@ if ($Target -in @("Release", "All")) {
 # 4. 获取签名凭据 (仅在需要私钥的 Target: Release, All, TestSign 时读取)
 $releasePassword = $null
 if ($Target -in @("Release", "All", "TestSign")) {
+    # Windows PowerShell 5.1 默认不加载该程序集，pwsh 7 无需但重复加载无害
+    Add-Type -AssemblyName System.Security
     if (Test-Path $secretFile) {
         try {
             $encBytes = [System.IO.File]::ReadAllBytes($secretFile)
@@ -256,7 +258,7 @@ try {
         }
         Write-Host "Release 官方证书指纹验证严格通过！" -ForegroundColor Green
 
-        $builtArtifacts += @{
+        $builtArtifacts += [PSCustomObject]@{
             Name = "MCT-Kotlin-v1.0.0.apk"
             Path = $targetReleaseApk
             Type = "Official Release (PKCS12 Signed)"
@@ -312,7 +314,7 @@ try {
         }
         Write-Host "[验证成功] 独立验证包 (de.syss.mct.signing.verifier) 成功完成 DPAPI 解锁、Release 签名与指纹比对！" -ForegroundColor Green
 
-        $builtArtifacts += @{
+        $builtArtifacts += [PSCustomObject]@{
             Name = "MCT-Signing-Verification.apk"
             Path = $verificationApk
             Type = "Signing Verification (PKCS12 Signed - Isolated de.syss.mct.signing.verifier)"
@@ -334,7 +336,7 @@ try {
         $targetDebugApk = Join-Path $distDebugDir "MCT-Kotlin-debug.apk"
         Copy-Item $appDebugApk -Destination $targetDebugApk -Force
 
-        $builtArtifacts += @{
+        $builtArtifacts += [PSCustomObject]@{
             Name = "MCT-Kotlin-debug.apk"
             Path = $targetDebugApk
             Type = "Debug Variant (Android Debug Key)"
@@ -366,13 +368,13 @@ try {
         Copy-Item $targetHceApk -Destination (Join-Path $rootDir "MCT-HCE-P18.3-debug.apk") -Force
         Copy-Item $targetReaderApk -Destination (Join-Path $rootDir "MCT-HCE-Reader-P18.3-debug.apk") -Force
 
-        $builtArtifacts += @{
+        $builtArtifacts += [PSCustomObject]@{
             Name = "MCT-HCE-P18.3-debug.apk"
             Path = $targetHceApk
             Type = "HCE Emulator (Android Debug Key)"
             TargetDir = $distExpDir
         }
-        $builtArtifacts += @{
+        $builtArtifacts += [PSCustomObject]@{
             Name = "MCT-HCE-Reader-P18.3-debug.apk"
             Path = $targetReaderApk
             Type = "HCE Reader (Android Debug Key)"
@@ -396,7 +398,7 @@ try {
         Copy-Item $readerDebugApk -Destination $targetReaderApk -Force
         Copy-Item $targetReaderApk -Destination (Join-Path $rootDir "MCT-HCE-Reader-P18.3-debug.apk") -Force
 
-        $builtArtifacts += @{
+        $builtArtifacts += [PSCustomObject]@{
             Name = "MCT-HCE-Reader-P18.3-debug.apk"
             Path = $targetReaderApk
             Type = "HCE Reader (Android Debug Key)"
@@ -416,6 +418,13 @@ Write-Host ">>> 更新构建产物分目录 SHA256SUMS.txt..." -ForegroundColor 
 $grouped = $builtArtifacts | Group-Object TargetDir
 foreach ($grp in $grouped) {
     $dirPath = $grp.Name
+    if (-not $dirPath) {
+        Write-Warning "跳过无法解析产物目录的分组 (空 TargetDir)。"
+        continue
+    }
+    if (-not (Test-Path $dirPath)) {
+        New-Item -ItemType Directory -Path $dirPath -Force | Out-Null
+    }
     $dirSumsFile = Join-Path $dirPath "SHA256SUMS.txt"
     $lines = @()
     $lines += "# MCT-Kotlin-Rebuild Artifacts Checksums"
