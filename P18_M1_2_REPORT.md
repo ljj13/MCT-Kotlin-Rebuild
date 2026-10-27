@@ -1,5 +1,15 @@
 # P18-M1.2 交付报告：M1 诊断语义纠错与真机验收
 
+> **补遗（46e1af7，最终纠错）**：§2.2–2.3 的 B-only 归因规则在最终审查中被推翻并已修复。
+> NXP MIFARE Classic EV1 数据手册明确：key B 能否从 trailer 读出 ≠ 读卡器是否持有 key B——
+> 可读出的 key B 在标准 Classic 卡上不能用于认证（卡拒绝已读出 key B 的认证）；
+> 不可读出的 key B 仍可能被读卡器预持有并认证成功（MCT 自身读 B-only 扇区正是这样工作的）。
+> 因此 `CONFIRMED_BY_AC` 现仅要求 never 行（111）；011/101 无论 keyBReadable 真假一律
+> `UNKNOWN_CAUSE`。回归测试 `testBOnlyRowWithUnreadableKeyBStaysUnknown`（旧
+> `...IsConfirmedByAc`）断言 UNKNOWN_CAUSE 且报告不含 ACCESS-RESTRICTED。
+> 92 tests 全绿；APK 14,120,654B SHA256 `3A8A2B0D...E9A50D3`。M1 诊断语义模块自此冻结。
+> 下文 §2.2–2.3 保留为修复过程记录（其中"B-only+keyB 不可读→CONFIRMED"已失效）。
+
 分支：`feature/nfc-emulation` @ `29d7ff7`（独立提交，未合并、未推送）。
 基线：P18-M1.1（`857eca7`）。日期：2026-10-28。
 
