@@ -116,13 +116,16 @@ class M1SemanticsV2Test {
     }
 
     @Test
-    fun testBOnlyRowWithUnreadableKeyBIsConfirmedByAc() {
-        // Data rows 011 (B-only) while key B is NOT readable -> the reader
-        // provably had no key B, so B-only blocks are AC-confirmed unread.
+    fun testBOnlyRowWithUnreadableKeyBStaysUnknown() {
+        // P18-M1.2 FINAL correction (NXP MF1S50/MF1S70 rule): data rows 011
+        // (B-only) with key B NOT readable from the trailer do NOT prove the
+        // reader had no key B - a reader may pre-hold key B in its key file
+        // and authenticate with it (this is exactly how MCT itself reads
+        // B-only sectors). The dump carries no authentication events, so the
+        // cause must stay UNKNOWN. (Regression: this used to be wrongly
+        // CONFIRMED_BY_AC.)
         val m = Array(3) { ByteArray(4) }
         for (g in 0..2) { m[0][g]=0; m[1][g]=1; m[2][g]=1 } // rows 011 data
-        m[0][3]=0; m[1][3]=0; m[2][3]=0                     // trailer 000 (keyB readable? no!)
-        // trailer 000 makes keyB readable -> weakens the proof. Use trailer 110
         m[0][3]=1; m[1][3]=1; m[2][3]=0                     // trailer 110: keyB NOT readable
         val acBytes = Common.acMatrixToACBytes(m)!!
         val acHex = Common.bytes2Hex(acBytes)
@@ -133,14 +136,20 @@ class M1SemanticsV2Test {
         val s = d.sectors[0]
         assertTrue(s.acValid)
         assertEquals(false, s.keyBReadable)
-        assertEquals(NotReadAttribution.CONFIRMED_BY_AC, s.notReadAttribution)
-        assertEquals(true, s.accessRestrictedByAc)
+        assertEquals(NotReadAttribution.UNKNOWN_CAUSE, s.notReadAttribution)
+        assertEquals(false, s.accessRestrictedByAc)
+        // report must not claim an AC-proven restriction for B-only rows
+        val report = M1Semantics.formatReportV2(d)
+        assertFalse(report.contains("ACCESS-RESTRICTED"))
+        assertTrue(report.contains("cause UNKNOWN"))
     }
 
     @Test
     fun testBOnlyRowWithReadableKeyBStaysUnknown() {
-        // B-only data rows (011) BUT trailer 000 -> key B readable, so the
-        // reader COULD have had key B; a failure is then not AC-provable.
+        // B-only data rows (011) with trailer 000 -> key B readable from the
+        // trailer. Per NXP (standard Classic cards), a read-out key B cannot
+        // be used for authentication at all - which again does NOT prove why
+        // the block could not be read. Cause stays UNKNOWN either way.
         val m = Array(3) { ByteArray(4) }
         for (g in 0..2) { m[0][g]=0; m[1][g]=1; m[2][g]=1 } // rows 011 data
         m[0][3]=0; m[1][3]=0; m[2][3]=0                     // trailer 000: keyB readable

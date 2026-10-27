@@ -37,34 +37,49 @@ enum class BlockReadStatus {
 }
 
 /**
- * P18-M1.2: evidence-based attribution of WHY data blocks could not be read.
+ * P18-M1.2 (final): evidence-based attribution of WHY data blocks could not
+ * be read.
  *
  * Authentication on MIFARE Classic is per SECTOR: one successful auth grants
  * access to every block whose access-condition row allows reading with the
  * authenticated key. A NO_DATA block therefore has a cause, and the AC bytes
- * can sometimes PROVE it - but only for a subset of configurations:
+ * can sometimes PROVE it - but only for one configuration:
  *
  *   - AC row 111 ("read: never"): NO key can ever read the block. A NO_DATA
  *     block under this row is fully explained by the AC bytes. CONFIRMED.
- *   - AC row 011/101 ("read: key B only") while key B is NOT readable from
- *     the trailer (isKeyBReadable == false): the reader provably had no key B
- *     from the card, and key A cannot read B-only rows -> the AC bytes fully
- *     explain the failure. CONFIRMED (assumes no transient RF error; MCT's
- *     own keyBReadable semantics carry the same assumption).
- *   - Everything else (read allowed for key A|B - rows 000/010/100/110/001 -
- *     or B-only rows while key B IS readable): a known key WOULD have been
- *     allowed to read the block, so the AC bytes do NOT explain the failure.
- *     The cause is something the dump cannot show (transient error, halt,
- *     timing). UNKNOWN_CAUSE - never claim "restricted".
+ *
+ *   - AC rows 011/101 ("read: key B only"): whether the reader COULD have
+ *     read the block depends on whether it held key B - and the dump cannot
+ *     show that. Key B being unreadable from the trailer does NOT prove the
+ *     reader lacked it (a reader may hold key B in its key file and
+ *     authenticate with it successfully; that is exactly how MCT itself
+ *     reads B-only sectors). Conversely, key B being READABLE from the
+ *     trailer means that (read-out) key B cannot be used for authentication
+ *     on standard MIFARE Classic cards (NXP MF1S50/MF1S70 datasheet: once
+ *     key B is read from the trailer, authentication attempts with it are
+ *     rejected), which again does not tell us what the reader held.
+ *     -> UNKNOWN_CAUSE in both cases; no guessing.
+ *
+ *   - Rows 000/010/100/110/001 ("read: key A|B"): a known key A alone would
+ *     have been allowed to read the block, so the AC bytes do NOT explain
+ *     the failure. The cause is something the dump cannot show (transient
+ *     error, halt, timing). UNKNOWN_CAUSE - never claim "restricted".
  */
 enum class NotReadAttribution {
     /** All data blocks were read - there is no failure to attribute. */
     NONE,
 
-    /** The AC bytes prove at least one unread block is unreadable with any key. */
+    /**
+     * The AC bytes prove at least one unread block is unreadable with ANY
+     * key (AC row 111). Currently only this single configuration qualifies.
+     */
     CONFIRMED_BY_AC,
 
-    /** Blocks are unread but the AC rows would allow reading with a known key. */
+    /**
+     * Blocks are unread but the dump carries no proof of the cause: the AC
+     * row would allow reading with key A|B, or with a key B the reader may
+     * or may not have held.
+     */
     UNKNOWN_CAUSE
 }
 
@@ -129,7 +144,17 @@ data class M1SectorV2(
     val accessBytes: String?,
     /** True only when AC matrix decoded successfully. */
     val acValid: Boolean,
-    /** keyBReadable verdict from AC bytes; null when no AC evidence. */
+    /**
+     * Whether key B is readable from the sector trailer per the AC bytes
+     * (verdict from [Common.isKeyBReadable]); null when no AC evidence.
+     *
+     * NXP MF1S50/MF1S70 caveat (standard MIFARE Classic cards): a key B that
+     * IS readable from the trailer cannot be used for authentication (the
+     * card rejects auth with a read-out key B), while a key B that is NOT
+     * readable may still be held by the reader and authenticate fine. So
+     * this flag describes CARD STORAGE, not reader knowledge - do not use it
+     * to infer whether the reader could read B-only blocks.
+     */
     val keyBReadable: Boolean?,
     /**
      * P18-M1.2 semantic projection of [notReadAttribution]:
@@ -328,8 +353,13 @@ object M1Semantics {
                         invalidAc++
                     }
 
-                    // P18-M1.2: attribute the unread data blocks using the AC
-                    // rows of THEIR AC GROUP (4K: 0..4/5..9/10..14/trailer).
+                    // P18-M1.2 (final): attribute the unread data blocks using
+                    // the AC rows of THEIR AC GROUP (4K: 0..4/5..9/10..14/
+                    // trailer). Only the never-row (111) PROVES the failure -
+                    // B-only rows stay UNKNOWN: key B unreadable from the
+                    // trailer does not prove the reader lacked it (it may
+                    // authenticate with a pre-held key B), and key B readable
+                    // would invalidate that key for authentication anyway.
                     val unread = blocksV2.filter {
                         it.status == BlockReadStatus.BLOCK_NOT_READ
                     }
@@ -337,14 +367,11 @@ object M1Semantics {
                         unread.isEmpty() -> NotReadAttribution.NONE
                         !acValid -> null // no AC evidence: no verdict at all
                         else -> {
-                            val kbReadable = keyBReadable == true
                             val confirmed = unread.any { blk ->
                                 val g = acGroupIndex(raw.index, blk.blockIndex)
-                                when (dataBlockReadPermission(ac!![0][g], ac[1][g], ac[2][g])) {
-                                    DataReadPermission.NEVER -> true
-                                    DataReadPermission.KEY_B_ONLY -> !kbReadable
-                                    DataReadPermission.KEY_A_OR_B -> false
-                                }
+                                dataBlockReadPermission(
+                                    ac!![0][g], ac[1][g], ac[2][g]
+                                ) == DataReadPermission.NEVER
                             }
                             if (confirmed) NotReadAttribution.CONFIRMED_BY_AC
                             else NotReadAttribution.UNKNOWN_CAUSE
@@ -418,9 +445,9 @@ object M1Semantics {
                     val verdict = when {
                         !s.acValid -> "TRAILER READ, AC BYTES INVALID"
                         s.notReadAttribution == NotReadAttribution.CONFIRMED_BY_AC ->
-                            "ACCESS-RESTRICTED (AC proves unread blocks need a key the reader could not have)"
+                            "ACCESS-RESTRICTED (AC row 111: unread blocks are readable by NO key)"
                         s.notReadAttribution == NotReadAttribution.UNKNOWN_CAUSE ->
-                            "NOT READ - cause UNKNOWN (AC would allow reading with a known key)"
+                            "NOT READ - cause UNKNOWN (AC rows would allow reading with key A|B, or with a key B the reader may have held)"
                         else -> "OK"
                     }
                     sb.appendLine("S%02d  AC=%s  keyBReadable=%s  %s".format(
