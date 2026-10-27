@@ -281,7 +281,8 @@
     <string name="action_m1_diagnostics">M1 Diagnostics (Semantic)</string>
     <string name="m1_diagnostics_title">M1 Diagnostics</string>
     <string name="m1_diagnostics_invalid_dump">This dump could not be parsed as a MIFARE Classic dump (no sectors found). Diagnostics is read-only and works on MIFARE Classic 1K/4K dumps only.</string>
-    <string name="m1_diagnostics_include_keys">Include key material in report (OFF = sanitized export)</string>
+    <string name="m1_diagnostics_include_keys">Detailed report with keys (local review only)</string>
+    <string name="m1_diagnostics_include_keys_warning">Keys are visible in the report and in anything you share while this is ON.</string>
     <string name="m1_diagnostics_share">Share report</string>
     <string name="action_show_value_blocks_as_int">Value Blocks as Int.</string>
     <string name="action_show_tag_info">Display Tag Info</string>

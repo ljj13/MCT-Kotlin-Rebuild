@@ -83,7 +83,13 @@ data class DiffToolUiState(
     val isDump1FromEditor: Boolean = false,
     val hideIdenticalSectors: Boolean = false,
     val diffPercentageText: String? = null,
-    val sectors: List<DiffSectorItem> = emptyList()
+    val sectors: List<DiffSectorItem> = emptyList(),
+    /**
+     * P18-M1.2: semantic diff report (M1Differ) - value blocks compared as
+     * numbers, AC verdict flips, three-state evidence semantics. Null when
+     * a semantic analysis is not possible for the given dumps.
+     */
+    val semanticDiffText: String? = null
 )
 
 @Composable
@@ -211,6 +217,38 @@ fun DiffToolScreen(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
+
+            // 1b. P18-M1.2: Semantic diff card (collapsible, hidden unless a
+            // semantic diff could be computed). Reuses the same screen - no
+            // parallel UI.
+            if (state.semanticDiffText != null) {
+                var semanticExpanded by remember { mutableStateOf(false) }
+                MctSectionCard(
+                    title = "语义对比 (M1 Semantic Diff)",
+                    modifier = Modifier.testTag("card_semantic_diff")
+                ) {
+                    Text(
+                        text = if (semanticExpanded) "收起" else "展开",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(vertical = 2.dp)
+                            .clickable { semanticExpanded = !semanticExpanded }
+                            .testTag("btn_toggle_semantic_diff")
+                    )
+                    AnimatedVisibility(visible = semanticExpanded) {
+                        Text(
+                            text = state.semanticDiffText,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .testTag("text_semantic_diff_report")
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
 
             // 2. Comparison Result List
             if (state.sectors.isEmpty()) {

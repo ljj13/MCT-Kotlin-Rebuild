@@ -36,6 +36,38 @@ enum class BlockReadStatus {
     SECTOR_NO_KEY
 }
 
+/**
+ * P18-M1.2: evidence-based attribution of WHY data blocks could not be read.
+ *
+ * Authentication on MIFARE Classic is per SECTOR: one successful auth grants
+ * access to every block whose access-condition row allows reading with the
+ * authenticated key. A NO_DATA block therefore has a cause, and the AC bytes
+ * can sometimes PROVE it - but only for a subset of configurations:
+ *
+ *   - AC row 111 ("read: never"): NO key can ever read the block. A NO_DATA
+ *     block under this row is fully explained by the AC bytes. CONFIRMED.
+ *   - AC row 011/101 ("read: key B only") while key B is NOT readable from
+ *     the trailer (isKeyBReadable == false): the reader provably had no key B
+ *     from the card, and key A cannot read B-only rows -> the AC bytes fully
+ *     explain the failure. CONFIRMED (assumes no transient RF error; MCT's
+ *     own keyBReadable semantics carry the same assumption).
+ *   - Everything else (read allowed for key A|B - rows 000/010/100/110/001 -
+ *     or B-only rows while key B IS readable): a known key WOULD have been
+ *     allowed to read the block, so the AC bytes do NOT explain the failure.
+ *     The cause is something the dump cannot show (transient error, halt,
+ *     timing). UNKNOWN_CAUSE - never claim "restricted".
+ */
+enum class NotReadAttribution {
+    /** All data blocks were read - there is no failure to attribute. */
+    NONE,
+
+    /** The AC bytes prove at least one unread block is unreadable with any key. */
+    CONFIRMED_BY_AC,
+
+    /** Blocks are unread but the AC rows would allow reading with a known key. */
+    UNKNOWN_CAUSE
+}
+
 /** One data block with its semantic status and (if parseable) value-block payload. */
 data class M1BlockV2(
     val blockIndex: Int,
@@ -100,11 +132,19 @@ data class M1SectorV2(
     /** keyBReadable verdict from AC bytes; null when no AC evidence. */
     val keyBReadable: Boolean?,
     /**
-     * Evidence-backed restriction flag: trailer READ + AC valid + at least one
-     * data block NOT readable. This is the ONLY case where "data is hidden by
-     * access conditions" is a defensible claim. null when trailer unreadable.
+     * P18-M1.2 semantic projection of [notReadAttribution]:
+     * true  only when the AC bytes CONFIRM the unread blocks are unreadable
+     *       with any key the reader could have had;
+     * false when all blocks are readable OR unread blocks have UNKNOWN cause;
+     * null  when there is no AC evidence (trailer unread / AC invalid) or no
+     *       failure at all (all read -> false, kept for "no restriction").
      */
     val accessRestrictedByAc: Boolean?,
+    /**
+     * P18-M1.2: full attribution verdict (see [NotReadAttribution]).
+     * null when no AC evidence exists (trailer unread or AC invalid).
+     */
+    val notReadAttribution: NotReadAttribution?,
     /** Sector carried "*No keys found or dead sector" or was entirely absent. */
     val noKeyAuthenticated: Boolean,
     /** Value blocks among READ data blocks as (blockIndex, value). */
@@ -135,6 +175,37 @@ object M1Semantics {
 
     /** Marker line produced by ReadTag.createTagDump for fully unread sectors. */
     const val NO_KEYS_MARKER = "*No keys found or dead sector"
+
+    /**
+     * NXP MF1S70 datasheet: 16-block sectors (4K, sector index >= 32) map
+     * their four AC groups onto block ranges:
+     *   group 0 -> blocks 0..4, group 1 -> blocks 5..9,
+     *   group 2 -> blocks 10..14, group 3 -> block 15 (trailer).
+     * For 4-block sectors the block index IS the AC group index.
+     */
+    fun acGroupIndex(sectorIndex: Int, blockIndex: Int): Int {
+        if (sectorIndex < 32) {
+            return blockIndex.coerceIn(0, 3)
+        }
+        return when (blockIndex) {
+            in 0..4 -> 0
+            in 5..9 -> 1
+            in 10..14 -> 2
+            else -> 3
+        }
+    }
+
+    /** Data-block "read" permission from an AC matrix row (NXP datasheet). */
+    private fun dataBlockReadPermission(c1: Byte, c2: Byte, c3: Byte): DataReadPermission {
+        val c = Triple(c1.toInt(), c2.toInt(), c3.toInt())
+        return when (c) {
+            Triple(1, 1, 1) -> DataReadPermission.NEVER
+            Triple(0, 1, 1), Triple(1, 0, 1) -> DataReadPermission.KEY_B_ONLY
+            else -> DataReadPermission.KEY_A_OR_B // 000/010/100/110/001
+        }
+    }
+
+    private enum class DataReadPermission { KEY_A_OR_B, KEY_B_ONLY, NEVER }
 
     /**
      * Build the v2 semantic diagnosis from raw dump lines.
@@ -225,6 +296,7 @@ object M1Semantics {
             var acValid = false
             var keyBReadable: Boolean? = null
             var restrictedByAc: Boolean? = null
+            var attribution: NotReadAttribution? = null
             if (raw.noKey) {
                 noKeySectors++
             } else {
@@ -255,12 +327,33 @@ object M1Semantics {
                     } else {
                         invalidAc++
                     }
-                    val dataNotRead = blocksV2.any {
+
+                    // P18-M1.2: attribute the unread data blocks using the AC
+                    // rows of THEIR AC GROUP (4K: 0..4/5..9/10..14/trailer).
+                    val unread = blocksV2.filter {
                         it.status == BlockReadStatus.BLOCK_NOT_READ
                     }
-                    // null when no AC evidence: without a valid AC matrix we
-                    // may NOT claim "restricted by AC" NOR "not restricted".
-                    restrictedByAc = if (acValid) dataNotRead else null
+                    attribution = when {
+                        unread.isEmpty() -> NotReadAttribution.NONE
+                        !acValid -> null // no AC evidence: no verdict at all
+                        else -> {
+                            val kbReadable = keyBReadable == true
+                            val confirmed = unread.any { blk ->
+                                val g = acGroupIndex(raw.index, blk.blockIndex)
+                                when (dataBlockReadPermission(ac!![0][g], ac[1][g], ac[2][g])) {
+                                    DataReadPermission.NEVER -> true
+                                    DataReadPermission.KEY_B_ONLY -> !kbReadable
+                                    DataReadPermission.KEY_A_OR_B -> false
+                                }
+                            }
+                            if (confirmed) NotReadAttribution.CONFIRMED_BY_AC
+                            else NotReadAttribution.UNKNOWN_CAUSE
+                        }
+                    }
+                    // Semantic projection: "restricted by AC" is only claimed
+                    // when the AC bytes PROVE the failure - not merely when a
+                    // failure coexists with any AC value.
+                    restrictedByAc = attribution == NotReadAttribution.CONFIRMED_BY_AC
                     if (restrictedByAc == true) restricted++
                 }
             }
@@ -275,6 +368,7 @@ object M1Semantics {
                     acValid = acValid,
                     keyBReadable = keyBReadable,
                     accessRestrictedByAc = restrictedByAc,
+                    notReadAttribution = attribution,
                     noKeyAuthenticated = raw.noKey,
                     valueBlocks = valueList
                 )
@@ -300,9 +394,9 @@ object M1Semantics {
      */
     fun formatReportV2(d: M1DiagnosisV2): String {
         val sb = StringBuilder()
-        sb.appendLine("=== MCT P18-M1.1 Read-Only Diagnosis (semantic) ===")
+        sb.appendLine("=== MCT P18-M1.2 Read-Only Diagnosis (semantic) ===")
         sb.appendLine("Blocks: ${d.readBlocks} read | ${d.notReadBlocks} NOT read | ${d.totalBlocks} total")
-        sb.appendLine("Sectors: ${d.sectors.size} | no-key (UNKNOWN): ${d.noKeySectors} | AC-restricted (evidence-backed): ${d.accessRestrictedSectors} | invalid AC: ${d.invalidAcSectors}")
+        sb.appendLine("Sectors: ${d.sectors.size} | no-key (UNKNOWN): ${d.noKeySectors} | AC-confirmed unread: ${d.accessRestrictedSectors} | invalid AC: ${d.invalidAcSectors}")
         sb.appendLine("Value blocks: ${d.valueBlocks}")
         sb.appendLine()
         sb.appendLine("Legend: UNKNOWN means no evidence - it is NOT a protection verdict.")
@@ -323,7 +417,10 @@ object M1Semantics {
                     val ac = s.accessBytes ?: "------"
                     val verdict = when {
                         !s.acValid -> "TRAILER READ, AC BYTES INVALID"
-                        s.accessRestrictedByAc == true -> "ACCESS-RESTRICTED (AC forbids reading some blocks with known keys)"
+                        s.notReadAttribution == NotReadAttribution.CONFIRMED_BY_AC ->
+                            "ACCESS-RESTRICTED (AC proves unread blocks need a key the reader could not have)"
+                        s.notReadAttribution == NotReadAttribution.UNKNOWN_CAUSE ->
+                            "NOT READ - cause UNKNOWN (AC would allow reading with a known key)"
                         else -> "OK"
                     }
                     sb.appendLine("S%02d  AC=%s  keyBReadable=%s  %s".format(

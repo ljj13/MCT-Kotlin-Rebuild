@@ -70,20 +70,91 @@ class M1SemanticsV2Test {
     }
 
     @Test
-    fun testPartiallyReadSectorIsAccessRestrictedNotEncrypted() {
-        // trailer readable, one data block NO_DATA -> evidence-backed restriction
+    fun testPartiallyReadSectorWithOpenAcIsUnknownCauseNotRestricted() {
+        // P18-M1.2 semantic fix: AC=FF0780 decodes to data-block rows c=000
+        // (read allowed for key A|B). A NO_DATA block under an OPEN AC row
+        // can NOT be attributed to the AC bytes - the failure must stay
+        // UNKNOWN, never "ACCESS-RESTRICTED" and never "encrypted".
         val d = M1Semantics.analyze(
             dump(listOf(zeroBlock, noData, zeroBlock, transportTrailer))
         )!!
         val s = d.sectors[0]
         assertEquals(BlockReadStatus.BLOCK_NOT_READ, s.blocks[1].status)
-        assertEquals(true, s.accessRestrictedByAc)
-        assertEquals(1, d.accessRestrictedSectors)
+        assertEquals(NotReadAttribution.UNKNOWN_CAUSE, s.notReadAttribution)
+        assertEquals(false, s.accessRestrictedByAc)
+        assertEquals(0, d.accessRestrictedSectors)
         assertEquals(1, d.notReadBlocks)
-        // report must NOT call it encrypted; must say access-restricted
+        // report must NOT call it encrypted; must state cause UNKNOWN
         val report = M1Semantics.formatReportV2(d)
         assertFalse(report.contains("encrypted", ignoreCase = true))
-        assertTrue(report.contains("ACCESS-RESTRICTED"))
+        assertFalse(report.contains("ACCESS-RESTRICTED"))
+        assertTrue(report.contains("cause UNKNOWN"))
+    }
+
+    @Test
+    fun testNeverRowBlockIsConfirmedByAc() {
+        // AC "630007" ... build a valid AC with data-block row 111 (never):
+        // C1=0111 C2=1111 C3=1111 -> byte6=~C2=0x0? compute: group rows
+        // all 111 -> C1 nibble=1111(0xF), C2 nibble=1111(0xF), C3 nibble=0xF.
+        // byte6=~0xF=0x0 high|0x0 low = 0x00, byte7=0x0F? Use verified bytes:
+        // "000780"? Rather than hand-derive, use acMatrixToACBytes round-trip.
+        val m = Array(3) { ByteArray(4) }
+        for (g in 0..2) { m[0][g]=1; m[1][g]=1; m[2][g]=1 } // rows 111 data
+        m[0][3]=0; m[1][3]=0; m[2][3]=1                     // trailer 001
+        val acBytes = Common.acMatrixToACBytes(m)!!
+        val acHex = Common.bytes2Hex(acBytes)
+        val neverTrailer = "A0A1A2A3A4A5" + acHex + "69" + "B0B1B2B3B4B5"
+        val d = M1Semantics.analyze(
+            dump(listOf(noData, zeroBlock, zeroBlock, neverTrailer))
+        )!!
+        val s = d.sectors[0]
+        assertTrue(s.acValid)
+        // data row 111 = read never for ANY key -> AC-confirmed restriction
+        assertEquals(NotReadAttribution.CONFIRMED_BY_AC, s.notReadAttribution)
+        assertEquals(true, s.accessRestrictedByAc)
+        assertEquals(1, d.accessRestrictedSectors)
+    }
+
+    @Test
+    fun testBOnlyRowWithUnreadableKeyBIsConfirmedByAc() {
+        // Data rows 011 (B-only) while key B is NOT readable -> the reader
+        // provably had no key B, so B-only blocks are AC-confirmed unread.
+        val m = Array(3) { ByteArray(4) }
+        for (g in 0..2) { m[0][g]=0; m[1][g]=1; m[2][g]=1 } // rows 011 data
+        m[0][3]=0; m[1][3]=0; m[2][3]=0                     // trailer 000 (keyB readable? no!)
+        // trailer 000 makes keyB readable -> weakens the proof. Use trailer 110
+        m[0][3]=1; m[1][3]=1; m[2][3]=0                     // trailer 110: keyB NOT readable
+        val acBytes = Common.acMatrixToACBytes(m)!!
+        val acHex = Common.bytes2Hex(acBytes)
+        val trailer = "A0A1A2A3A4A5" + acHex + "69" + "B0B1B2B3B4B5"
+        val d = M1Semantics.analyze(
+            dump(listOf(noData, noData, zeroBlock, trailer))
+        )!!
+        val s = d.sectors[0]
+        assertTrue(s.acValid)
+        assertEquals(false, s.keyBReadable)
+        assertEquals(NotReadAttribution.CONFIRMED_BY_AC, s.notReadAttribution)
+        assertEquals(true, s.accessRestrictedByAc)
+    }
+
+    @Test
+    fun testBOnlyRowWithReadableKeyBStaysUnknown() {
+        // B-only data rows (011) BUT trailer 000 -> key B readable, so the
+        // reader COULD have had key B; a failure is then not AC-provable.
+        val m = Array(3) { ByteArray(4) }
+        for (g in 0..2) { m[0][g]=0; m[1][g]=1; m[2][g]=1 } // rows 011 data
+        m[0][3]=0; m[1][3]=0; m[2][3]=0                     // trailer 000: keyB readable
+        val acBytes = Common.acMatrixToACBytes(m)!!
+        val acHex = Common.bytes2Hex(acBytes)
+        val trailer = "A0A1A2A3A4A5" + acHex + "69" + "B0B1B2B3B4B5"
+        val d = M1Semantics.analyze(
+            dump(listOf(noData, zeroBlock, zeroBlock, trailer))
+        )!!
+        val s = d.sectors[0]
+        assertTrue(s.acValid)
+        assertEquals(true, s.keyBReadable)
+        assertEquals(NotReadAttribution.UNKNOWN_CAUSE, s.notReadAttribution)
+        assertEquals(false, s.accessRestrictedByAc)
     }
 
     @Test
@@ -138,10 +209,78 @@ class M1SemanticsV2Test {
         val s = d.sectors[0]
         assertFalse(s.acValid)
         assertNull(s.keyBReadable)
-        assertNull(s.accessRestrictedByAc)
+        // All blocks read -> no failure to attribute (attribution = NONE
+        // even though AC bytes are invalid; "no failure" is a fact, and the
+        // invalid AC only blocks *causal* verdicts, not the trivial one).
+        assertEquals(NotReadAttribution.NONE, s.notReadAttribution)
+        assertEquals(false, s.accessRestrictedByAc)
     }
 
     // ---------------------------------------------------------- 4K / 16-block
+
+    @Test
+    fun test4KGroupMapping() {
+        // P18-M1.2: NXP MF1S70 group mapping 0..4->0, 5..9->1, 10..14->2, 15->3.
+        assertEquals(0, M1Semantics.acGroupIndex(0, 0))
+        assertEquals(3, M1Semantics.acGroupIndex(0, 3))
+        assertEquals(0, M1Semantics.acGroupIndex(36, 0))
+        assertEquals(0, M1Semantics.acGroupIndex(36, 4))
+        assertEquals(1, M1Semantics.acGroupIndex(36, 5))
+        assertEquals(1, M1Semantics.acGroupIndex(36, 9))
+        assertEquals(2, M1Semantics.acGroupIndex(36, 10))
+        assertEquals(2, M1Semantics.acGroupIndex(36, 14))
+        assertEquals(3, M1Semantics.acGroupIndex(36, 15))
+    }
+
+    @Test
+    fun test4KRestrictionAttributedPerGroup() {
+        // Sector 33: groups 0/1 readable rows (000), group 2 rows = 111 never.
+        // Blocks 10..14 unread -> CONFIRMED via group 2; blocks 5..9 read OK.
+        val m = Array(3) { ByteArray(4) }
+        m[0][0]=0; m[1][0]=0; m[2][0]=0   // group 0 (blocks 0..4): 000 open
+        m[0][1]=0; m[1][1]=0; m[2][1]=0   // group 1 (blocks 5..9): 000 open
+        m[0][2]=1; m[1][2]=1; m[2][2]=1   // group 2 (blocks 10..14): 111 never
+        m[0][3]=0; m[1][3]=0; m[2][3]=1   // trailer: 001 (keyB readable)
+        val acBytes = Common.acMatrixToACBytes(m)!!
+        val acHex = Common.bytes2Hex(acBytes)
+        val trailer = "A0A1A2A3A4A5" + acHex + "69" + "B0B1B2B3B4B5"
+        val lines = mutableListOf("+Sector: 33")
+        repeat(5) { lines.add(zeroBlock) }    // blocks 0..4 read (group 0)
+        repeat(5) { lines.add(zeroBlock) }    // blocks 5..9 read (group 1)
+        repeat(5) { lines.add(noData) }       // blocks 10..14 unread (group 2)
+        lines.add(trailer)
+        val d = M1Semantics.analyze(lines.toTypedArray())!!
+        val s = d.sectors[0]
+        assertTrue(s.acValid)
+        assertEquals(true, s.keyBReadable)
+        // group 2 is 111-never with unread blocks -> AC-confirmed
+        assertEquals(NotReadAttribution.CONFIRMED_BY_AC, s.notReadAttribution)
+        assertEquals(true, s.accessRestrictedByAc)
+        assertEquals(5, d.notReadBlocks)
+    }
+
+    @Test
+    fun test4KUnreadBlocksInOpenGroupsStayUnknown() {
+        // Same trailer shape but unread blocks ONLY in groups 0/1 (open rows):
+        // no confirmation possible -> UNKNOWN_CAUSE, not restricted.
+        val m = Array(3) { ByteArray(4) }
+        m[0][0]=0; m[1][0]=0; m[2][0]=0
+        m[0][1]=0; m[1][1]=0; m[2][1]=0
+        m[0][2]=1; m[1][2]=1; m[2][2]=1
+        m[0][3]=0; m[1][3]=0; m[2][3]=1
+        val acBytes = Common.acMatrixToACBytes(m)!!
+        val acHex = Common.bytes2Hex(acBytes)
+        val trailer = "A0A1A2A3A4A5" + acHex + "69" + "B0B1B2B3B4B5"
+        val lines = mutableListOf("+Sector: 33")
+        repeat(3) { lines.add(noData) }       // blocks 0..2 unread (group 0 open)
+        repeat(12) { lines.add(zeroBlock) }   // blocks 3..14 read
+        lines.add(trailer)
+        val d = M1Semantics.analyze(lines.toTypedArray())!!
+        val s = d.sectors[0]
+        assertTrue(s.acValid)
+        assertEquals(NotReadAttribution.UNKNOWN_CAUSE, s.notReadAttribution)
+        assertEquals(false, s.accessRestrictedByAc)
+    }
 
     @Test
     fun test4KLargeSectorTrailerAcCoversBlocks3To15() {
@@ -161,8 +300,14 @@ class M1SemanticsV2Test {
         val s = d.sectors[0]
         // 15 modeled data blocks
         assertEquals(15, s.blocks.size)
-        assertEquals(true, s.accessRestrictedByAc)
+        // AC 787788 decoded (computed from acBytesToACMatrix bit layout):
+        //   groups 0/1/2 rows c=(1,0,0) -> read A|B (open)
+        //   group 3 (trailer)  c=(0,1,1) -> keyBReadable=false
+        // Open rows everywhere + keyB unreadable does NOT let the AC bytes
+        // explain block 3..14 failures with key A -> cause stays UNKNOWN.
         assertEquals(false, s.keyBReadable)
+        assertEquals(NotReadAttribution.UNKNOWN_CAUSE, s.notReadAttribution)
+        assertEquals(false, s.accessRestrictedByAc)
     }
 
     @Test

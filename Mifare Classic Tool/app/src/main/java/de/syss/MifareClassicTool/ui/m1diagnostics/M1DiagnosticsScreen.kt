@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.syss.MifareClassicTool.Activities.BasicActivity
+import de.syss.MifareClassicTool.M1Diagnostics
 import de.syss.MifareClassicTool.M1Semantics
 import de.syss.MifareClassicTool.M1Sanitizer
 import de.syss.MifareClassicTool.R
@@ -74,11 +75,25 @@ fun M1DiagnosticsScreen(
     val context = LocalContext.current
     var includeKeys by remember { mutableStateOf(false) }
 
+    // v2 semantic diagnosis (always computed - drives the summary cards).
     val diagnosis = remember(dumpLines) { M1Semantics.analyze(dumpLines) }
-    val report = remember(diagnosis, includeKeys) {
-        diagnosis?.let {
-            val raw = M1Semantics.formatReportV2(it)
-            M1Sanitizer.sanitizeReport(raw, includeKeys)
+
+    // P18-M1.2 (goal item 3): the switch must DO what it says.
+    //  OFF (default) -> sanitized v2 semantic report: contains NO key
+    //                   material (formatReportV2 never prints keys).
+    //  ON            -> detailed v1 report (per-block permission strings),
+    //                   which DOES contain the stored keyA=/keyB= fields,
+    //                   passed through sanitizeReport(..., true) so the
+    //                   behavior is explicit and testable.
+    val report = remember(diagnosis, includeKeys, dumpLines) {
+        when {
+            diagnosis == null -> null
+            !includeKeys -> M1Semantics.formatReportV2(diagnosis)
+            else -> {
+                val v1 = M1Diagnostics.analyzeDump(dumpLines)
+                v1?.let { M1Sanitizer.sanitizeReport(M1Diagnostics.formatReport(it), true) }
+                    ?: M1Semantics.formatReportV2(diagnosis)
+            }
         }
     }
 
@@ -122,22 +137,37 @@ fun M1DiagnosticsScreen(
 
             // --- sanitization switch -------------------------------------
             Card(modifier = Modifier.fillMaxWidth()) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.m1_diagnostics_include_keys),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Switch(
-                        checked = includeKeys,
-                        onCheckedChange = { includeKeys = it },
-                        modifier = Modifier.testTag("m1_include_keys_switch")
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.m1_diagnostics_include_keys),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Switch(
+                            checked = includeKeys,
+                            onCheckedChange = { includeKeys = it },
+                            modifier = Modifier.testTag("m1_include_keys_switch")
+                        )
+                    }
+                    // P18-M1.2: honest warning exactly when keys are visible.
+                    if (includeKeys) {
+                        Text(
+                            text = stringResource(R.string.m1_diagnostics_include_keys_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .testTag("m1_include_keys_warning")
+                        )
+                    }
                 }
             }
 

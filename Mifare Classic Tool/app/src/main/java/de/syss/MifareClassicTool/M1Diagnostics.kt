@@ -157,14 +157,13 @@ object M1Diagnostics {
             val ac = Common.acBytesToACMatrix(Common.hex2Bytes(accessBytes))
             acMatrix = ac
             if (ac != null) {
-                // MCT's AC matrix is fixed 3x4 (4-block sectors). For 16-block
-                // sectors (4K, sector index >= 32) the MF1S50 spec applies the
-                // access bits of "block 3" to all blocks 3..15.
+                // P18-M1.2: use the NXP MF1S70 4K AC group mapping
+                // (0..4 / 5..9 / 10..14 / trailer=3) via M1Semantics helper.
                 val lastIdx = blocks.size - 1
-                val trailerAcIdx = if (lastIdx > 3) 3 else lastIdx
+                val trailerAcIdx = M1Semantics.acGroupIndex(sectorIndex, lastIdx)
                 keyBReadable = Common.isKeyBReadable(ac[0][trailerAcIdx], ac[1][trailerAcIdx], ac[2][trailerAcIdx])
                 perms = (0 until lastIdx).map { b ->
-                    val acIdx = if (b > 3) 3 else b
+                    val acIdx = M1Semantics.acGroupIndex(sectorIndex, b)
                     describeDataBlockPermissions(ac[0][acIdx], ac[1][acIdx], ac[2][acIdx])
                 }
             }
@@ -193,22 +192,23 @@ object M1Diagnostics {
 
     /**
      * Human-readable permission summary for a DATA block (not the trailer),
-     * from resolved C1/C2/C3. Follows NXP MF1S50 datasheet Table 8.
+     * from resolved C1/C2/C3. P18-M1.2: corrected to the NXP MF1S50 datasheet
+     * Table 8 exactly (R = read, W = write, I = increment, D = decrement/
+     * transfer/restore; A = key A, B = key B).
      */
     fun describeDataBlockPermissions(c1: Byte, c2: Byte, c3: Byte): String {
         val c1i = c1.toInt()
         val c2i = c2.toInt()
         val c3i = c3.toInt()
         return when (Triple(c1i, c2i, c3i)) {
-            Triple(0, 0, 0) -> "R:AB W:AB D:AB I:AB (transport)"
-            Triple(0, 1, 0) -> "R:AB W:- D:- I:AB (read/write A|B, dec only AB)"
-            Triple(1, 0, 0) -> "R:AB W:- D:- I:- (read-only)"
-            Triple(1, 1, 0) -> "R:A W:B D:AB I:AB (value block, key B restricted)"
-            Triple(1, 0, 1) -> "R:A W:- D:- I:- (read-only key A)"
-            Triple(0, 0, 1) -> "R:AB W:B D:- I:- (write B, dec B)"
-            Triple(1, 1, 1) -> "R:AB W:B D:- I:- (never transport value)"
-            Triple(0, 1, 1) -> "R:AB W:- D:- I:- (read-only AB)"
-            Triple(1, 0, 0) -> "R:AB W:- D:- I:- (read-only)" // never hit, kept for exhaustiveness
+            Triple(0, 0, 0) -> "R:AB W:AB I:AB D:AB (transport)"
+            Triple(0, 1, 0) -> "R:AB W:- I:- D:- (read-only)"
+            Triple(1, 0, 0) -> "R:AB W:B I:- D:-"
+            Triple(1, 1, 0) -> "R:AB W:B I:AB D:AB (value block)"
+            Triple(0, 0, 1) -> "R:AB W:- I:- D:AB (value block)"
+            Triple(0, 1, 1) -> "R:B W:B I:- D:- (key B only)"
+            Triple(1, 0, 1) -> "R:B W:- I:- D:- (key B read-only)"
+            Triple(1, 1, 1) -> "R:- W:- I:- D:- (never)"
             else -> "C1C2C3=${c1i}${c2i}${c3i} (see datasheet)"
         }
     }
