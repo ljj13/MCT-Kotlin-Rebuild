@@ -28,6 +28,8 @@
         tools:ignore="AppCompatResource" />
     <item android:id="@+id/menuDumpEditorAscii"
         android:title="@string/action_data_as_ascii" />
+    <item android:id="@+id/menuDumpEditorM1Diagnostics"
+        android:title="@string/action_m1_diagnostics" />
     <item android:id="@+id/menuDumpEditorAccessConditions"
         android:title="@string/action_decode_ac" />
     <item android:id="@+id/menuDumpEditorValueBlocksAsInt"
