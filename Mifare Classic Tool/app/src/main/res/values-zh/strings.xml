@@ -577,5 +577,23 @@
     <string name="hce_copy_cmd_success">已复制 APDU 指令至剪贴板: %1$s</string>
     <string name="hce_preferred_service_active">前台优先偏好已注册 (CardEmulation.setPreferredService)</string>
     <string name="hce_preferred_service_inactive">前台优先偏好未注册或申请未通过</string>
+    <!-- P18-M1.4 M1 诊断界面 -->
+    <string name="m1_diagnostics_card_overview">卡片概览</string>
+    <string name="m1_diagnostics_uid">UID（已遮罩）</string>
+    <string name="m1_diagnostics_capacity">容量</string>
+    <string name="m1_diagnostics_guessed_from_dump">依据 dump 推测</string>
+    <string name="m1_diagnostics_sectors_blocks">扇区 / 块数量</string>
+    <string name="m1_diagnostics_read_not_read">已读 / 未读（块）</string>
+    <string name="m1_diagnostics_ac_restricted">AC 证实受限扇区</string>
+    <string name="m1_diagnostics_invalid_ac">非法 AC 扇区</string>
+    <string name="m1_diagnostics_unknown_sectors">无密钥扇区</string>
+    <string name="m1_diagnostics_value_blocks">值块数量</string>
+    <string name="m1_diagnostics_sector_details">扇区详情（点击展开）</string>
+    <string name="m1_diagnostics_sector_unknown">未知 - 无认证成功证据，无法下结论</string>
+    <string name="m1_diagnostics_sector_partial">部分读取 - trailer 不可读</string>
+    <string name="m1_diagnostics_sector_invalid_ac">trailer 已读，但访问条件字节非法</string>
+    <string name="m1_diagnostics_sector_restricted">访问受限（AC 行 111：任何密钥均不可读）</string>
+    <string name="m1_diagnostics_sector_cause_unknown">未读取 - 原因未知（已知密钥或预持有密钥仍可能读取）</string>
+    <string name="m1_diagnostics_sector_ok">正常 - 全部块已读取</string>
 
 </resources>
