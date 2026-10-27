@@ -60,6 +60,42 @@ import de.syss.MifareClassicTool.ui.components.MctTopAppBar
 const val EXTRA_M1_DIAG_DUMP = "de.syss.MifareClassicTool.M1_DIAG_DUMP"
 
 /**
+ * P18-M1.7 offline acceptance entry: set to a synthetic 1K/4K dump to open
+ * the diagnostics screen without any NFC hardware. Nothing in the app ever
+ * sends this extra, so production surfaces are unaffected; it exists for
+ * manual/emulator instrumentation and the instrumentation tests.
+ */
+const val EXTRA_M1_DIAG_TEST_SAMPLE = "de.syss.MifareClassicTool.extra_test_sample"
+
+/**
+ * Synthetic 1K dump used with [EXTRA_M1_DIAG_TEST_SAMPLE]: transport
+ * sector, one B-only sector, one never sector, one value-block sector.
+ * All data is fabricated - no real card material.
+ */
+private fun buildSyntheticSample(): Array<String> = arrayOf(
+    "+Sector: 0",
+    "01020304AABBCCDDEEFF001122334455",
+    "00000000000000000000000000000000",
+    "00000000000000000000000000000000",
+    "A1A1A1A1A1A1FF078069B2B2B2B2B2B2",
+    "+Sector: 1",
+    "00000000000000000000000000000000",
+    "--------------------------------",
+    "00000000000000000000000000000000",
+    "A1A1A1A1A1A10F00FF69B2B2B2B2B2B2",
+    "+Sector: 2",
+    "00000000000000000000000000000000",
+    "00000000000000000000000000000000",
+    "00000000000000000000000000000000",
+    "A1A1A1A1A1A100000069B2B2B2B2B2B2",
+    "+Sector: 3",
+    "640000009BFFFFFF6400000000FF00FF",
+    "00000000000000000000000000000000",
+    "00000000000000000000000000000000",
+    "A1A1A1A1A1A1FF078069B2B2B2B2B2B2"
+)
+
+/**
  * Self-contained Compose activity shell. Hosted as a plain Activity so the
  * DumpEditor menu can launch it without touching the navigation graph.
  */
@@ -68,6 +104,7 @@ class M1DiagnosticsActivity : BasicActivity() {
         super.onCreate(savedInstanceState)
         val dump = intent?.getStringArrayExtra(EXTRA_M1_DIAG_DUMP)
             ?: intent?.getStringArrayExtra("de.syss.MifareClassicTool.Activity.DUMP")
+            ?: intent?.getStringArrayExtra(EXTRA_M1_DIAG_TEST_SAMPLE)
         setContent {
             de.syss.MifareClassicTool.ui.theme.MctTheme {
                 M1DiagnosticsScreen(dumpLines = dump, onBackClick = { finish() })
