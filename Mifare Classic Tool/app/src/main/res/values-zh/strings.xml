@@ -595,5 +595,26 @@
     <string name="m1_diagnostics_sector_restricted">访问受限（AC 行 111：任何密钥均不可读）</string>
     <string name="m1_diagnostics_sector_cause_unknown">未读取 - 原因未知（已知密钥或预持有密钥仍可能读取）</string>
     <string name="m1_diagnostics_sector_ok">正常 - 全部块已读取</string>
+    <!-- P18-M1.5 DiffTool 语义对比与界面文案 -->
+    <string name="diff_expand_all">全部展开</string>
+    <string name="diff_collapse_all">全部折叠</string>
+    <string name="diff_semantic_title">语义对比 (M1)</string>
+    <string name="diff_semantic_expand">展开</string>
+    <string name="diff_semantic_collapse">收起</string>
+    <string name="diff_semantic_copy">复制报告</string>
+    <string name="diff_semantic_copied">语义对比报告已复制</string>
+    <string name="diff_empty_none">没有不同的扇区（或相同扇区已被隐藏）</string>
+    <string name="diff_empty_select">请选择两个转储文件进行对比</string>
+    <string name="diff_empty_hint">在上方选择 Dump 1 与 Dump 2。MCT 将逐扇区、逐字节比对，并给出基于证据的语义对比（值块、访问条件）。</string>
+    <string name="diff_only_in_dump1">仅在 Dump 1</string>
+    <string name="diff_only_in_dump2">仅在 Dump 2</string>
+    <string name="diff_identical">完全一致</string>
+    <string name="diff_n_changes">%1 个块不同</string>
+    <string name="diff_stat_changed">变化</string>
+    <string name="diff_stat_unknown">未知</string>
+    <string name="diff_stat_same">相同</string>
+    <string name="diff_stat_one_sided">单侧</string>
+    <string name="diff_stat_value_changes">值块变化</string>
+    <string name="diff_stat_ac_changes">AC 变化</string>
 
 </resources>

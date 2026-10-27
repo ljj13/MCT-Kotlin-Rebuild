@@ -301,6 +301,27 @@
     <string name="m1_diagnostics_sector_restricted">ACCESS-RESTRICTED (AC row 111: unreadable by any key)</string>
     <string name="m1_diagnostics_sector_cause_unknown">NOT READ - cause UNKNOWN (a known or pre-held key may still read it)</string>
     <string name="m1_diagnostics_sector_ok">OK - all blocks read</string>
+    <!-- P18-M1.5: DiffTool semantic card & UI strings -->
+    <string name="diff_expand_all">Expand all</string>
+    <string name="diff_collapse_all">Collapse all</string>
+    <string name="diff_semantic_title">Semantic diff (M1)</string>
+    <string name="diff_semantic_expand">Show</string>
+    <string name="diff_semantic_collapse">Hide</string>
+    <string name="diff_semantic_copy">Copy report</string>
+    <string name="diff_semantic_copied">Semantic diff report copied</string>
+    <string name="diff_empty_none">No different sectors (or identical sectors are hidden)</string>
+    <string name="diff_empty_select">Choose two dump files to compare</string>
+    <string name="diff_empty_hint">Pick Dump 1 and Dump 2 above. MCT compares sector by sector, byte by byte, and adds an evidence-based semantic diff (value blocks, access conditions).</string>
+    <string name="diff_only_in_dump1">Only in Dump 1</string>
+    <string name="diff_only_in_dump2">Only in Dump 2</string>
+    <string name="diff_identical">Identical</string>
+    <string name="diff_n_changes">%1$d differing blocks</string>
+    <string name="diff_stat_changed">Changed</string>
+    <string name="diff_stat_unknown">Unknown</string>
+    <string name="diff_stat_same">Same</string>
+    <string name="diff_stat_one_sided">One-sided</string>
+    <string name="diff_stat_value_changes">Value changes</string>
+    <string name="diff_stat_ac_changes">AC changes</string>
     <string name="action_show_value_blocks_as_int">Value Blocks as Int.</string>
     <string name="action_show_tag_info">Display Tag Info</string>
     <string name="action_show_vb_tool">Value Block De-/Encoder</string>

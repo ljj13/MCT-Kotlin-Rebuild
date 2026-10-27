@@ -32,6 +32,7 @@ import de.syss.MifareClassicTool.ui.diff.DiffBlockItem
 import de.syss.MifareClassicTool.ui.diff.DiffSectorItem
 import de.syss.MifareClassicTool.ui.diff.DiffToolScreen
 import de.syss.MifareClassicTool.ui.diff.DiffToolUiState
+import de.syss.MifareClassicTool.ui.diff.SemanticDiffStats
 import de.syss.MifareClassicTool.ui.theme.MctTheme
 import java.io.File
 import java.util.Locale
@@ -276,11 +277,24 @@ class DiffTool : BasicActivity() {
 
         // P18-M1.2: semantic diff (value blocks as numbers, AC verdict flips,
         // three-state evidence semantics) computed from the same dumps.
-        val semanticDiffText = try {
-            M1Differ.diff(sparseToRaw(dump1), sparseToRaw(dump2))
-                ?.let { M1Differ.formatDiffReport(it) }
+        // P18-M1.5: keep the structured result for the summary chips as well.
+        val (semanticDiffText, semanticStats) = try {
+            val semDiff = M1Differ.diff(sparseToRaw(dump1), sparseToRaw(dump2))
+            Pair(
+                semDiff?.let { M1Differ.formatDiffReport(it) },
+                semDiff?.let {
+                    SemanticDiffStats(
+                        changedBlocks = it.changedBlocks,
+                        unknownBlocks = it.unknownBlocks,
+                        sameBlocks = it.sameBlocks,
+                        oneSidedSectors = it.oneSidedSectors,
+                        changedValueBlocks = it.changedValueBlocks,
+                        changedAcSectors = it.changedAcSectors
+                    )
+                }
+            )
         } catch (_: Exception) {
-            null
+            Pair(null, null)
         }
 
         mUiState.value = DiffToolUiState(
@@ -290,7 +304,8 @@ class DiffTool : BasicActivity() {
             hideIdenticalSectors = mHideIdentical,
             diffPercentageText = diffPercentageText,
             sectors = sectorList,
-            semanticDiffText = semanticDiffText
+            semanticDiffText = semanticDiffText,
+            semanticStats = semanticStats
         )
     }
 
