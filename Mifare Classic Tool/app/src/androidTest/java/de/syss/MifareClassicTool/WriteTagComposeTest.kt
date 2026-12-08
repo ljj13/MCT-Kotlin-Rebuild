@@ -1,20 +1,20 @@
 package de.syss.MifareClassicTool
 
-import android.view.View
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.syss.MifareClassicTool.Activities.WriteTag
-import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Non-write UI test of the WriteTag hybrid screen. It verifies the M3 shell and
- * the six native write-mode selectors plus mode switching. It never clicks any
- * write/confirm/format button, so no NFC write path can be triggered.
+ * Non-write UI test of the WriteTag screen (fully Compose since P19).
+ * It verifies the M3 shell, the six write-mode selectors and mode switching.
+ * It never clicks any write/confirm/format button, so no NFC write path can
+ * be triggered.
  */
 @RunWith(AndroidJUnit4::class)
 class WriteTagComposeTest {
@@ -22,44 +22,40 @@ class WriteTagComposeTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<WriteTag>()
 
-    private fun visibility(id: Int): Int =
-        composeTestRule.activity.findViewById<View>(id).visibility
-
-    private fun click(id: Int) {
-        composeTestRule.activity.runOnUiThread {
-            composeTestRule.activity.findViewById<View>(id).performClick()
-        }
-        composeTestRule.waitForIdle()
-    }
+    private val modes = listOf(
+        "write_block",
+        "write_dump",
+        "clone_uid",
+        "factory_format",
+        "write_value_block",
+        "transfer_restore"
+    )
 
     @Test
     fun testShellAndSixModeSelectorsPresent() {
         composeTestRule.onNodeWithTag("write_tag_shell").assertIsDisplayed()
         composeTestRule.onNodeWithTag("write_tag_safety_notice").assertIsDisplayed()
 
-        assertEquals(View.VISIBLE, visibility(R.id.radioButtonWriteTagWriteBlock))
-        assertEquals(View.VISIBLE, visibility(R.id.radioButtonWriteTagWriteDump))
-        assertEquals(View.VISIBLE, visibility(R.id.radioButtonWriteTagCloneUid))
-        assertEquals(View.VISIBLE, visibility(R.id.radioButtonWriteTagFactoryFormat))
-        assertEquals(View.VISIBLE, visibility(R.id.radioButtonWriteTagWriteValueBlock))
-        assertEquals(View.VISIBLE, visibility(R.id.radioButtonWriteTagTransferRestore))
+        for (mode in modes) {
+            composeTestRule.onNodeWithTag("radio_write_tag_mode_$mode").assertExists()
+        }
     }
 
     @Test
     fun testDefaultModeIsWriteBlock() {
-        assertEquals(View.VISIBLE, visibility(R.id.relativeLayoutWriteTagWriteBlock))
-        assertEquals(View.GONE, visibility(R.id.linearLayoutWriteTagDump))
-        assertEquals(View.GONE, visibility(R.id.relativeLayoutWriteTagTransferRestore))
+        composeTestRule.onNodeWithTag("write_tag_content_write_block").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("write_tag_content_write_dump").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("write_tag_content_transfer_restore").assertDoesNotExist()
     }
 
     @Test
-    fun testModeSwitchRevealsOnlyTargetLayout() {
-        click(R.id.radioButtonWriteTagWriteDump)
-        assertEquals(View.VISIBLE, visibility(R.id.linearLayoutWriteTagDump))
-        assertEquals(View.GONE, visibility(R.id.relativeLayoutWriteTagWriteBlock))
+    fun testModeSwitchRevealsOnlyTargetContent() {
+        composeTestRule.onNodeWithTag("radio_write_tag_mode_write_dump").performClick()
+        composeTestRule.onNodeWithTag("write_tag_content_write_dump").assertExists()
+        composeTestRule.onNodeWithTag("write_tag_content_write_block").assertDoesNotExist()
 
-        click(R.id.radioButtonWriteTagTransferRestore)
-        assertEquals(View.VISIBLE, visibility(R.id.relativeLayoutWriteTagTransferRestore))
-        assertEquals(View.GONE, visibility(R.id.linearLayoutWriteTagDump))
+        composeTestRule.onNodeWithTag("radio_write_tag_mode_transfer_restore").performClick()
+        composeTestRule.onNodeWithTag("write_tag_content_transfer_restore").assertExists()
+        composeTestRule.onNodeWithTag("write_tag_content_write_dump").assertDoesNotExist()
     }
 }
