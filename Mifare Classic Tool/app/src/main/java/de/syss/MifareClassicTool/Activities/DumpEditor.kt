@@ -17,40 +17,30 @@
 
 package de.syss.MifareClassicTool.Activities
 
-import android.annotation.SuppressLint
-import android.app.AlertDialog
-import android.content.Context
 import android.content.Intent
-import android.graphics.Typeface
 import android.os.Bundle
-import android.text.Editable
-import android.text.InputFilter
-import android.text.InputType
-import android.text.SpannableString
-import android.text.TextUtils
-import android.text.TextWatcher
-import android.text.style.UnderlineSpan
-import android.util.Log
-import android.util.TypedValue
-import android.view.Menu
-import android.view.MenuItem
-import android.view.View
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.LinearLayout.LayoutParams
-import android.widget.TextView
-import android.widget.TextView.BufferType
 import android.widget.Toast
-import androidx.appcompat.widget.AppCompatEditText
-import androidx.core.content.ContextCompat
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
 import androidx.core.text.HtmlCompat
 import de.syss.MifareClassicTool.Common
 import de.syss.MifareClassicTool.MCReader
 import de.syss.MifareClassicTool.R
+import de.syss.MifareClassicTool.ui.components.SaveConflictAction
+import de.syss.MifareClassicTool.ui.components.SaveConflictRequest
+import de.syss.MifareClassicTool.ui.dumpeditor.DumpEditorAction
+import de.syss.MifareClassicTool.ui.dumpeditor.DumpEditorQuitAction
+import de.syss.MifareClassicTool.ui.dumpeditor.DumpEditorScreen
+import de.syss.MifareClassicTool.ui.dumpeditor.DumpEditorUiState
+import de.syss.MifareClassicTool.ui.dumpeditor.DumpLegendEntry
+import de.syss.MifareClassicTool.ui.dumpeditor.DumpSectorState
+import de.syss.MifareClassicTool.ui.dumpeditor.SaveDumpDialogState
+import de.syss.MifareClassicTool.ui.m1diagnostics.EXTRA_M1_DIAG_DUMP
 import de.syss.MifareClassicTool.ui.m1diagnostics.M1DiagnosticsActivity
+import de.syss.MifareClassicTool.ui.theme.MctTheme
 import java.io.File
 import java.text.SimpleDateFormat
-import java.util.ArrayList
 import java.util.Calendar
 import java.util.Date
 import java.util.GregorianCalendar
@@ -61,7 +51,7 @@ import java.util.Locale
  * A simple hex editor for showing and editing tag dumps.
  * @author Gerhard Klostermeier
  */
-class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
+class DumpEditor : BasicActivity() {
 
     companion object {
         /**
@@ -70,9 +60,15 @@ class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
         const val EXTRA_DUMP: String = "de.syss.MifareClassicTool.Activity.DUMP"
 
         private val LOG_TAG: String = DumpEditor::class.java.simpleName
+
+        /** 块角色着色（与旧版 res/values/colors.xml 对应）。 */
+        private val COLOR_MANUFACTURER = Color(0xFF9C27B0)
+        private val COLOR_KEY_A = Color(0xFF8BC34A)
+        private val COLOR_KEY_B = Color(0xFF1B5E20)
+        private val COLOR_AC = Color(0xFFFF9800)
+        private val COLOR_VALUE_BLOCK = Color(0xFFFFFF00)
     }
 
-    private lateinit var mLayout: LinearLayout
     private var mDumpName: String? = null
     private var mKeysName: String? = null
     private var mUID: String? = null
@@ -92,57 +88,25 @@ class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
      */
     private var mCloseAfterSuccessfulSave: Boolean = false
 
+    private var mBaseTitle: String = ""
+
+    private val mUiState = mutableStateOf(DumpEditorUiState())
+
+    /** 待保存内容（保存对话框与冲突对话框共用）。 */
+    private var mPendingLines: Array<String>? = null
+
     /**
      * Initialize editor on a dump file or new dump.
      */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_dump_editor)
-
-        mLayout = findViewById(R.id.linearLayoutDumpEditor)
-
-        // Color caption.
-        val keyA = Common.colorString(
-            getString(R.string.text_keya),
-            ContextCompat.getColor(this, R.color.light_green)
-        )
-        val keyB = Common.colorString(
-            getString(R.string.text_keyb),
-            ContextCompat.getColor(this, R.color.dark_green)
-        )
-        val ac = Common.colorString(
-            getString(R.string.text_ac),
-            ContextCompat.getColor(this, R.color.orange)
-        )
-        val uidAndManuf = Common.colorString(
-            getString(R.string.text_uid_and_manuf),
-            ContextCompat.getColor(this, R.color.purple)
-        )
-        val vb = Common.colorString(
-            getString(R.string.text_valueblock),
-            ContextCompat.getColor(this, R.color.yellow)
-        )
-
-        val caption = findViewById<TextView>(R.id.textViewDumpEditorCaption)
-        caption.setText(
-            TextUtils.concat(uidAndManuf, " | ", vb, " | ", keyA, " | ", keyB, " | ", ac),
-            BufferType.SPANNABLE
-        )
-        val captionTitle = findViewById<TextView>(R.id.textViewDumpEditorCaptionTitle)
-        val updateText = Common.colorString(
-            getString(R.string.text_update_colors), Common.getThemeAccentColor(this)
-        )
-        updateText.setSpan(UnderlineSpan(), 0, updateText.length, 0)
-        captionTitle.text = TextUtils.concat(
-            getString(R.string.text_caption_title), ": (", updateText, ")"
-        )
+        mBaseTitle = getString(R.string.title_activity_dump_editor)
 
         val currentIntent = intent
         if (currentIntent != null && currentIntent.hasExtra(EXTRA_DUMP)) {
             val dump = currentIntent.getStringArrayExtra(EXTRA_DUMP)
             if (Common.getUID() != null) {
                 mUID = Common.bytes2Hex(Common.getUID())
-                title = "$title (UID: $mUID)"
             }
             if (dump != null) {
                 initEditor(dump)
@@ -153,7 +117,6 @@ class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
             val file = if (filePath != null) File(filePath) else null
             if (file != null) {
                 mDumpName = file.name
-                title = "$title ($mDumpName)"
                 val lines = Common.readFileLineByLine(file, false, this)
                 if (lines != null) {
                     initEditor(lines)
@@ -165,18 +128,32 @@ class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
             mDumpChanged = savedInstanceState.getBoolean("dump_changed")
             mKeysName = savedInstanceState.getString("keys_name")
             mUID = savedInstanceState.getString("uid")
-            if (mUID != null) {
-                title = "$title ($mUID)"
-            }
             mDumpName = savedInstanceState.getString("dump_name")
-            if (mDumpName != null) {
-                title = "$title ($mDumpName)"
-            }
             mLines = savedInstanceState.getStringArray("lines")
             if (mLines != null) {
                 initEditor(mLines!!)
             }
         }
+
+        setContent {
+            MctTheme {
+                DumpEditorScreen(
+                    state = mUiState.value,
+                    onSectorTextChanged = { index, text -> onSectorTextChanged(index, text) },
+                    onAction = { action -> handleAction(action) },
+                    onUpdateColors = { onUpdateColors() },
+                    onSaveDialogConfirm = { fileName -> onSaveDialogConfirm(fileName) },
+                    onSaveDialogCancel = { onSaveDialogCancel() },
+                    onSaveConflictAction = { action -> onSaveConflictAction(action) },
+                    onQuitAction = { action -> onQuitAction(action) },
+                    onInfoDismiss = {
+                        mUiState.value = mUiState.value.copy(infoMessage = null)
+                    },
+                    onBackClick = { onBackClick() }
+                )
+            }
+        }
+        refreshTitle()
     }
 
     /**
@@ -192,144 +169,177 @@ class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
         outState.putStringArray("lines", mLines)
     }
 
-    /**
-     * Add a menu with editor functions to the Activity.
-     */
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.dump_editor_functions, menu)
-        menu.findItem(R.id.menuDumpEditorWriteDump).isEnabled = !Common.useAsEditorOnly()
-        return true
+    private fun onBackClick() {
+        if (mDumpChanged) {
+            mUiState.value = mUiState.value.copy(showQuitDialog = true)
+        } else {
+            finish()
+        }
+    }
+
+    private fun refreshTitle() {
+        val suffix = when {
+            mUID != null -> " (UID: $mUID)"
+            mDumpName != null -> " ($mDumpName)"
+            else -> ""
+        }
+        mUiState.value = mUiState.value.copy(title = mBaseTitle + suffix)
     }
 
     /**
-     * Handle the selected function from the editor menu.
+     * Initialize the editor with lines.
      */
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            R.id.menuDumpEditorSave -> {
-                saveDump()
-                true
-            }
-            R.id.menuDumpEditorAscii -> {
-                showAscii()
-                true
-            }
-            R.id.menuDumpEditorAccessConditions -> {
-                showAC()
-                true
-            }
-            R.id.menuDumpEditorM1Diagnostics -> {
-                openM1Diagnostics()
-                true
-            }
-            R.id.menuDumpEditorValueBlocksAsInt -> {
-                decodeValueBlocks()
-                true
-            }
-            R.id.menuDumpEditorShare -> {
-                shareDump()
-                true
-            }
-            R.id.menuDumpEditorOpenValueBlockTool -> {
-                openValueBlockTool()
-                true
-            }
-            R.id.menuDumpEditorOpenAccessConditionTool -> {
-                openAccessConditionTool()
-                true
-            }
-            R.id.menuDumpEditorOpenBccTool -> {
-                openBccTool()
-                true
-            }
-            R.id.menuDumpEditorDecodeDateOfManuf -> {
-                decodeDateOfManuf()
-                true
-            }
-            R.id.menuDumpEditorWriteDump -> {
-                writeDump()
-                true
-            }
-            R.id.menuDumpEditorDiffDump -> {
-                diffDump()
-                true
-            }
-            R.id.menuDumpEditorSaveKeys -> {
-                saveKeys()
-                true
-            }
-            R.id.menuDumpEditorExportDump -> {
-                exportDump()
-                true
-            }
-            R.id.menuDumpEditorCopyAllSectors -> {
-                copyAllSectorsToClipboard()
-                true
-            }
-            else -> super.onOptionsItemSelected(item)
+    private fun initEditor(lines: Array<String>) {
+        val err = Common.isValidDump(lines, true)
+        if (err != 0) {
+            Common.isValidDumpErrorToast(err, this)
+            Toast.makeText(this, R.string.info_editor_init_error, Toast.LENGTH_LONG).show()
+            finish()
+            return
         }
+        val tmpDumpChanged = mDumpChanged
+        mUiState.value = mUiState.value.copy(
+            sectors = buildSectors(lines),
+            legend = buildLegend(),
+            accentColor = Color(Common.getThemeAccentColor(this)),
+            errorColor = Color(androidx.core.content.ContextCompat.getColor(this, R.color.red)),
+            writeDumpEnabled = !Common.useAsEditorOnly(),
+            hasChanges = tmpDumpChanged
+        )
+        mDumpChanged = tmpDumpChanged
+        refreshTitle()
+    }
+
+    private fun buildLegend(): List<DumpLegendEntry> = listOf(
+        DumpLegendEntry(COLOR_MANUFACTURER, getString(R.string.text_uid_and_manuf)),
+        DumpLegendEntry(COLOR_VALUE_BLOCK, getString(R.string.text_valueblock)),
+        DumpLegendEntry(COLOR_KEY_A, getString(R.string.text_keya)),
+        DumpLegendEntry(COLOR_KEY_B, getString(R.string.text_keyb)),
+        DumpLegendEntry(COLOR_AC, getString(R.string.text_ac))
+    )
+
+    /**
+     * 解析 dump 行为扇区块模型。
+     */
+    private fun buildSectors(lines: Array<String>): List<DumpSectorState> {
+        val sectors = ArrayList<DumpSectorState>()
+        var i = 0
+        while (i < lines.size) {
+            val line = lines[i]
+            if (line.startsWith("+")) {
+                val sectorNumber = line.split(": ")[1]
+                var j = i + 1
+                val blocks = ArrayList<String>()
+                var errorText: String? = null
+                if (j < lines.size && lines[j].startsWith("*")) {
+                    errorText = getString(R.string.text_no_key_io_error)
+                    j++
+                } else {
+                    while (j < lines.size && !lines[j].startsWith("+") &&
+                        !lines[j].startsWith("*")
+                    ) {
+                        blocks.add(lines[j])
+                        j++
+                    }
+                }
+                sectors.add(
+                    DumpSectorState(
+                        number = sectorNumber,
+                        blocks = blocks,
+                        errorText = errorText
+                    )
+                )
+                i = j
+            } else {
+                i++
+            }
+        }
+        return sectors
+    }
+
+    /** 与旧版 EditText 的 AllCaps 过滤器一致：仅统一大写。 */
+    private fun onSectorTextChanged(index: Int, raw: String) {
+        val cleaned = raw.uppercase(Locale.getDefault())
+        val sectors = mUiState.value.sectors
+        val old = sectors.getOrNull(index) ?: return
+        val updated = sectors.toMutableList().apply {
+            set(index, old.copy(blocks = cleaned.split("\n")))
+        }
+        mUiState.value = mUiState.value.copy(sectors = updated, hasChanges = true)
+        mDumpChanged = true
     }
 
     /**
      * Update coloring if all data are valid.
      */
-    @Suppress("UNUSED_PARAMETER")
-    fun onUpdateColors(view: View?) {
+    private fun onUpdateColors() {
         val err = checkDumpAndUpdateLines()
         if (err != 0) {
             Common.isValidDumpErrorToast(err, this)
             return
         }
-        val focused = mLayout.focusedChild
-        var focusIndex = -1
-        if (focused != null) {
-            focusIndex = mLayout.indexOfChild(focused)
-        }
-        initEditor(mLines!!)
-        if (focusIndex != -1) {
-            while (focusIndex >= 0 && mLayout.getChildAt(focusIndex) == null) {
-                focusIndex--
-            }
-            if (focusIndex >= 0) {
-                mLayout.getChildAt(focusIndex)?.requestFocus()
-            }
-        }
+        mLines?.let { initEditor(it) }
     }
 
     /**
-     * Show save before quitting dialog if there are unsaved changes.
+     * Check if all sectors contain valid data.
+     *
+     * @return 0 if valid; 1 if number of blocks is wrong; 2 if characters are
+     * invalid; 3 if data is not 32 characters long.
      */
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (mDumpChanged) {
-            AlertDialog.Builder(this)
-                .setTitle(R.string.dialog_save_before_quitting_title)
-                .setMessage(R.string.dialog_save_before_quitting)
-                .setIcon(android.R.drawable.ic_dialog_info)
-                .setPositiveButton(R.string.action_save) { _, _ ->
-                    mCloseAfterSuccessfulSave = true
-                    saveDump()
+    private fun checkDumpAndUpdateLines(): Int {
+        val checkedLines = ArrayList<String>()
+        for (sector in mUiState.value.sectors) {
+            if (!sector.editable) {
+                continue
+            }
+            val lines = splitBlocks(sector.blocks.joinToString("\n"))
+            if (lines.size != 4 && lines.size != 16) {
+                return 1
+            }
+            checkedLines.add("+Sector: " + sector.number)
+            for (line in lines) {
+                if (!line.matches(Regex("[0-9A-Fa-f-]+"))) {
+                    return 2
                 }
-                .setNeutralButton(R.string.action_cancel) { _, _ -> }
-                .setNegativeButton(R.string.action_dont_save) { _, _ ->
-                    finish()
+                if (line.length != 32) {
+                    return 3
                 }
-                .show()
-        } else {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
+                checkedLines.add(line.uppercase(Locale.getDefault()))
+            }
         }
+        mLines = checkedLines.toTypedArray()
+        return 0
     }
 
-    override fun onSaveSuccessful() {
-        if (mCloseAfterSuccessfulSave) {
-            finish()
+    /** 与 Java String.split 一致：丢弃尾部空行。 */
+    private fun splitBlocks(text: String): List<String> {
+        val parts = text.split("\n")
+        var end = parts.size
+        while (end > 0 && parts[end - 1].isEmpty()) {
+            end--
         }
-        mDumpChanged = false
+        return parts.subList(0, end)
     }
 
-    override fun onSaveFailure() {
-        mCloseAfterSuccessfulSave = false
+    private fun handleAction(action: DumpEditorAction) {
+        when (action) {
+            DumpEditorAction.SAVE -> saveDump()
+            DumpEditorAction.SAVE_KEYS -> saveKeys()
+            DumpEditorAction.ASCII -> showAscii()
+            DumpEditorAction.ACCESS_CONDITIONS -> showAC()
+            DumpEditorAction.VALUE_BLOCKS_AS_INT -> decodeValueBlocks()
+            DumpEditorAction.DECODE_MANUF_DATE -> decodeDateOfManuf()
+            DumpEditorAction.M1_DIAGNOSTICS -> openM1Diagnostics()
+            DumpEditorAction.DIFF -> diffDump()
+            DumpEditorAction.WRITE -> writeDump()
+            DumpEditorAction.VALUE_BLOCK_TOOL -> openValueBlockTool()
+            DumpEditorAction.ACCESS_CONDITION_TOOL -> openAccessConditionTool()
+            DumpEditorAction.BCC_TOOL -> openBccTool()
+            DumpEditorAction.SHARE -> shareDump()
+            DumpEditorAction.COPY_ALL_SECTORS -> copyAllSectorsToClipboard()
+            DumpEditorAction.EXPORT -> exportDump()
+        }
     }
 
     /**
@@ -341,7 +351,6 @@ class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
             Common.isValidDumpErrorToast(err, this)
             return
         }
-
         if (mDumpName == null) {
             val calendar = GregorianCalendar()
             val fmt = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.getDefault())
@@ -349,169 +358,126 @@ class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
             val dateFormatted = fmt.format(calendar.time)
             mDumpName = "UID_${mUID}_$dateFormatted.mct"
         }
-
-        saveFile(
-            mLines!!, mDumpName!!, true, R.string.dialog_save_dump_title,
-            R.string.dialog_save_dump
-        )
+        saveFile(mLines!!, mDumpName!!, true, R.string.dialog_save_dump_title,
+            R.string.dialog_save_dump)
     }
 
     /**
      * Helper function to save file with dialog.
      */
     private fun saveFile(
-        data: Array<String>, fileName: String,
-        isDump: Boolean, titleId: Int, messageId: Int
+        data: Array<String>,
+        fileName: String,
+        isDump: Boolean,
+        titleId: Int,
+        messageId: Int
     ) {
-        val targetDir = if (isDump) Common.DUMPS_DIR else Common.KEYS_DIR
-        val path = Common.getFile(targetDir)
-        val context: Context = this
-        val activity: IActivityThatReactsToSave = this
-
-        val dialogLayout = layoutInflater.inflate(
-            R.layout.dialog_save_file,
-            findViewById(android.R.id.content), false
+        mPendingLines = data
+        mUiState.value = mUiState.value.copy(
+            saveDialog = SaveDumpDialogState(
+                titleRes = titleId,
+                messageRes = messageId,
+                fileName = fileName,
+                isDump = isDump
+            )
         )
-        val message = dialogLayout.findViewById<TextView>(R.id.textViewDialogSaveFileMessage)
-        val input = dialogLayout.findViewById<EditText>(R.id.editTextDialogSaveFileName)
-        message.setText(messageId)
-        input.setText(fileName)
-        input.requestFocus()
-        input.setSelection(0)
-
-        AlertDialog.Builder(this)
-            .setTitle(titleId)
-            .setIcon(android.R.drawable.ic_menu_save)
-            .setView(dialogLayout)
-            .setPositiveButton(R.string.action_save) { _, _ ->
-                val inputText = input.text?.toString()
-                if (!inputText.isNullOrEmpty() && !inputText.contains("/")) {
-                    val file = File(path.path, inputText)
-                    Common.checkFileExistenceAndSave(file, data, isDump, context, activity)
-                    if (isDump) {
-                        mDumpName = file.name
-                    } else {
-                        mKeysName = file.name
-                    }
-                } else {
-                    Toast.makeText(context, R.string.info_invalid_file_name, Toast.LENGTH_LONG).show()
-                }
-            }
-            .setNegativeButton(R.string.action_cancel) { _, _ ->
-                mCloseAfterSuccessfulSave = false
-            }
-            .show()
-        onUpdateColors(null)
     }
 
-    /**
-     * Check if all sectors contain valid data.
-     */
-    private fun checkDumpAndUpdateLines(): Int {
-        val checkedLines = ArrayList<String>()
-        for (i in 0 until mLayout.childCount) {
-            val child = mLayout.getChildAt(i)
-            if (child is AppCompatEditText) {
-                val lines = child.text.toString().split(
-                    Regex(System.getProperty("line.separator") ?: "\n")
-                )
-                if (lines.size != 4 && lines.size != 16) {
-                    return 1
-                }
-                for (j in lines.indices) {
-                    if (!lines[j].matches(Regex("[0-9A-Fa-f-]+"))) {
-                        return 2
-                    }
-                    if (lines[j].length != 32) {
-                        return 3
-                    }
-                    checkedLines.add(lines[j].uppercase(Locale.getDefault()))
-                }
-            } else if (child is TextView) {
-                val tag = child.tag as? String
-                if (tag != null && tag == "real_header") {
-                    checkedLines.add("+Sector: " + child.text.toString().split(": ")[1])
-                }
-            }
-        }
-        mLines = checkedLines.toTypedArray()
-        return 0
-    }
-
-    /**
-     * Initialize the editor with lines.
-     */
-    @SuppressLint("SetTextI18n")
-    private fun initEditor(lines: Array<String>) {
-        val err = Common.isValidDump(lines, true)
-        if (err != 0) {
-            Common.isValidDumpErrorToast(err, this)
-            Toast.makeText(this, R.string.info_editor_init_error, Toast.LENGTH_LONG).show()
-            finish()
+    private fun onSaveDialogConfirm(fileName: String) {
+        val dialog = mUiState.value.saveDialog ?: return
+        mUiState.value = mUiState.value.copy(saveDialog = null)
+        if (fileName.isEmpty() || fileName.contains("/")) {
+            Toast.makeText(this, R.string.info_invalid_file_name, Toast.LENGTH_LONG).show()
             return
         }
-
-        val tmpDumpChanged = mDumpChanged
-        mLayout.removeAllViews()
-        var isFirstBlock = false
-        var et: AppCompatEditText? = null
-        var blocks = ArrayList<SpannableString>(4)
-
-        for (i in lines.indices) {
-            val line = lines[i]
-            if (line.startsWith("+")) {
-                isFirstBlock = line.endsWith(" 0")
-                val sectorNumber = line.split(": ")[1]
-                val tv = TextView(this)
-                tv.setTextColor(Common.getThemeAccentColor(this))
-                tv.text = getString(R.string.text_sector) + ": " + sectorNumber
-                mLayout.addView(tv)
-                if (i + 1 != lines.size && !lines[i + 1].startsWith("*")) {
-                    et = AppCompatEditText(this)
-                    et.layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
-                    et.filters = arrayOf(InputFilter.AllCaps())
-                    et.inputType = (et.inputType
-                            or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                            or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-                            or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
-                    et.typeface = Typeface.MONOSPACE
-                    et.setTextSize(TypedValue.COMPLEX_UNIT_PX, TextView(this).textSize)
-                    et.addTextChangedListener(object : TextWatcher {
-                        override fun afterTextChanged(s: Editable?) {
-                            mDumpChanged = true
-                        }
-
-                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                    })
-                    mLayout.addView(et)
-                    tv.tag = "real_header"
-                }
-            } else if (line.startsWith("*")) {
-                val tv = TextView(this)
-                tv.setTextColor(ContextCompat.getColor(this, R.color.red))
-                tv.text = "   " + getString(R.string.text_no_key_io_error)
-                tv.tag = "error"
-                mLayout.addView(tv)
-            } else {
-                if (i + 1 == lines.size || lines[i + 1].startsWith("+")) {
-                    blocks.add(colorSectorTrailer(line))
-                    var text: CharSequence = ""
-                    for (j in 0 until blocks.size - 1) {
-                        text = TextUtils.concat(text, blocks[j], "\n")
-                    }
-                    if (blocks.isNotEmpty()) {
-                        text = TextUtils.concat(text, blocks[blocks.size - 1])
-                    }
-                    et?.setText(text, BufferType.SPANNABLE)
-                    blocks = ArrayList(4)
-                } else {
-                    blocks.add(colorDataBlock(line, isFirstBlock))
-                    isFirstBlock = false
-                }
-            }
+        val data = mPendingLines ?: return
+        val targetDir = if (dialog.isDump) Common.DUMPS_DIR else Common.KEYS_DIR
+        val path = Common.getFile(targetDir)
+        val file = File(path.path, fileName)
+        if (dialog.isDump) {
+            mDumpName = file.name
+        } else {
+            mKeysName = file.name
         }
-        mDumpChanged = tmpDumpChanged
+        if (file.exists()) {
+            mUiState.value = mUiState.value.copy(
+                saveConflict = SaveConflictRequest(
+                    file = file,
+                    lines = data,
+                    isDump = dialog.isDump,
+                    messageRes = if (dialog.isDump) {
+                        R.string.dialog_save_conflict_dump
+                    } else {
+                        R.string.dialog_save_conflict_keyfile
+                    }
+                )
+            )
+        } else {
+            persistSave(file, data, dialog.isDump, false)
+        }
+    }
+
+    private fun onSaveDialogCancel() {
+        mUiState.value = mUiState.value.copy(saveDialog = null)
+        mCloseAfterSuccessfulSave = false
+    }
+
+    private fun onSaveConflictAction(action: SaveConflictAction) {
+        val request = mUiState.value.saveConflict ?: return
+        mUiState.value = mUiState.value.copy(saveConflict = null)
+        when (action) {
+            SaveConflictAction.REPLACE -> persistSave(
+                request.file, request.lines, request.isDump, false
+            )
+            SaveConflictAction.APPEND -> persistSave(
+                request.file, request.lines, request.isDump, true
+            )
+            SaveConflictAction.CANCEL -> onSaveFailure()
+        }
+    }
+
+    private fun persistSave(
+        file: File,
+        data: Array<String>,
+        isDump: Boolean,
+        append: Boolean
+    ) {
+        val success = if (append) {
+            Common.saveFileAppend(file, data, isDump)
+        } else {
+            Common.saveFile(file, data, false)
+        }
+        if (success) {
+            Toast.makeText(this, R.string.info_save_successful, Toast.LENGTH_LONG).show()
+            onSaveSuccessful()
+        } else {
+            Toast.makeText(this, R.string.info_save_error, Toast.LENGTH_LONG).show()
+            onSaveFailure()
+        }
+    }
+
+    private fun onSaveSuccessful() {
+        if (mCloseAfterSuccessfulSave) {
+            finish()
+        }
+        mDumpChanged = false
+        mUiState.value = mUiState.value.copy(hasChanges = false)
+    }
+
+    private fun onSaveFailure() {
+        mCloseAfterSuccessfulSave = false
+    }
+
+    private fun onQuitAction(action: DumpEditorQuitAction) {
+        mUiState.value = mUiState.value.copy(showQuitDialog = false)
+        when (action) {
+            DumpEditorQuitAction.SAVE -> {
+                mCloseAfterSuccessfulSave = true
+                saveDump()
+            }
+            DumpEditorQuitAction.CANCEL -> Unit
+            DumpEditorQuitAction.DONT_SAVE -> finish()
+        }
     }
 
     /**
@@ -591,7 +557,6 @@ class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
                 blockCounter++
             }
         }
-
         if (tmpVBs.isNotEmpty()) {
             val vb = tmpVBs.toTypedArray()
             val intent = Intent(this, ValueBlocksToInt::class.java)
@@ -628,7 +593,6 @@ class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
                     val startDate = sdf.format(calendar.time)
                     calendar.add(Calendar.DATE, 6)
                     val endDate = sdf.format(calendar.time)
-
                     styledText = HtmlCompat.fromHtml(
                         getString(R.string.dialog_date_of_manuf, startDate, endDate),
                         HtmlCompat.FROM_HTML_MODE_LEGACY
@@ -639,12 +603,7 @@ class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
             } catch (ex: NumberFormatException) {
                 styledText = getText(R.string.dialog_date_of_manuf_error)
             }
-            AlertDialog.Builder(this)
-                .setTitle(R.string.dialog_date_of_manuf_title)
-                .setMessage(styledText)
-                .setIcon(android.R.drawable.ic_dialog_info)
-                .setPositiveButton(R.string.action_ok) { _, _ -> }
-                .show()
+            mUiState.value = mUiState.value.copy(infoMessage = styledText.toString())
         } else {
             Toast.makeText(this, R.string.info_block0_missing, Toast.LENGTH_LONG).show()
         }
@@ -676,7 +635,7 @@ class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
             return
         }
         val intent = Intent(this, M1DiagnosticsActivity::class.java)
-        intent.putExtra(de.syss.MifareClassicTool.ui.m1diagnostics.EXTRA_M1_DIAG_DUMP, mLines)
+        intent.putExtra(EXTRA_M1_DIAG_DUMP, mLines)
         startActivity(intent)
     }
 
@@ -785,7 +744,6 @@ class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
             }
         }
         val keys = tmpKeys.toTypedArray()
-
         if (mKeysName == null) {
             mKeysName = if (mDumpName == null) {
                 "UID_" + mUID
@@ -794,39 +752,7 @@ class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
             }
         }
         mKeysName += ".keys"
-
-        saveFile(
-            keys, mKeysName!!, false, R.string.dialog_save_keys_title,
-            R.string.dialog_save_keys
-        )
-    }
-
-    private fun colorDataBlock(data: String, hasUID: Boolean): SpannableString {
-        return if (hasUID) {
-            SpannableString(
-                TextUtils.concat(Common.colorString(data, ContextCompat.getColor(this, R.color.purple)))
-            )
-        } else {
-            if (Common.isValueBlock(data)) {
-                Common.colorString(data, ContextCompat.getColor(this, R.color.yellow))
-            } else {
-                SpannableString(data)
-            }
-        }
-    }
-
-    private fun colorSectorTrailer(data: String): SpannableString {
-        val colorKeyA = ContextCompat.getColor(this, R.color.light_green)
-        val colorKeyB = ContextCompat.getColor(this, R.color.dark_green)
-        val colorAC = ContextCompat.getColor(this, R.color.orange)
-        return try {
-            val keyA = Common.colorString(data.substring(0, 12), colorKeyA)
-            val keyB = Common.colorString(data.substring(20), colorKeyB)
-            val ac = Common.colorString(data.substring(12, 18), colorAC)
-            SpannableString(TextUtils.concat(keyA, ac, data.substring(18, 20), keyB))
-        } catch (e: IndexOutOfBoundsException) {
-            Log.d(LOG_TAG, "Error while coloring sector trailer")
-            SpannableString(data)
-        }
+        saveFile(keys, mKeysName!!, false, R.string.dialog_save_keys_title,
+            R.string.dialog_save_keys)
     }
 }

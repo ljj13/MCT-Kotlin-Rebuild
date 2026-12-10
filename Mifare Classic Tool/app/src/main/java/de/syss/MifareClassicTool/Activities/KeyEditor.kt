@@ -42,7 +42,7 @@ import java.util.Locale
  * Preserves legacy FileChooser intent contracts, file IO, cursor, IME, and save callbacks.
  * @author Gerhard Klostermeier
  */
-class KeyEditor : BasicActivity(), IActivityThatReactsToSave {
+class KeyEditor : BasicActivity() {
 
     private var mKeys: AppCompatEditText? = null
     private var mFileName: String? = null
@@ -187,7 +187,7 @@ class KeyEditor : BasicActivity(), IActivityThatReactsToSave {
         }
     }
 
-    override fun onSaveSuccessful() {
+    fun onSaveSuccessful() {
         if (mCloseAfterSuccessfulSave) {
             finish()
         }
@@ -195,7 +195,7 @@ class KeyEditor : BasicActivity(), IActivityThatReactsToSave {
         mUiState.value = mUiState.value.copy(hasChanges = false, fileName = mFileName)
     }
 
-    override fun onSaveFailure() {
+    fun onSaveFailure() {
         mCloseAfterSuccessfulSave = false
     }
 

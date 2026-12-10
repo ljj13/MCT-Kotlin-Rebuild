@@ -48,7 +48,6 @@ import android.util.TypedValue
 import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.preference.PreferenceManager
-import de.syss.MifareClassicTool.Activities.IActivityThatReactsToSave
 import de.syss.MifareClassicTool.Activities.Preferences.Preference.AutoCopyUID
 import de.syss.MifareClassicTool.Activities.Preferences.Preference.UIDFormat
 import java.io.BufferedReader
@@ -441,61 +440,6 @@ open class Common : Application() {
             return result
         }
 
-        /**
-         * Check if the file already exists. If so, present a dialog to the user
-         * with the options: "Replace", "Append" and "Cancel".
-         */
-        @JvmStatic
-        fun checkFileExistenceAndSave(
-            file: File,
-            lines: Array<String>,
-            isDump: Boolean,
-            context: Context,
-            activity: IActivityThatReactsToSave
-        ) {
-            if (file.exists()) {
-                val message = if (isDump) {
-                    R.string.dialog_save_conflict_dump
-                } else {
-                    R.string.dialog_save_conflict_keyfile
-                }
-
-                AlertDialog.Builder(context)
-                    .setTitle(R.string.dialog_save_conflict_title)
-                    .setMessage(message)
-                    .setIcon(android.R.drawable.ic_dialog_alert)
-                    .setPositiveButton(R.string.action_replace) { _, _ ->
-                        if (saveFile(file, lines, false)) {
-                            Toast.makeText(context, R.string.info_save_successful, Toast.LENGTH_LONG).show()
-                            activity.onSaveSuccessful()
-                        } else {
-                            Toast.makeText(context, R.string.info_save_error, Toast.LENGTH_LONG).show()
-                            activity.onSaveFailure()
-                        }
-                    }
-                    .setNeutralButton(R.string.action_append) { _, _ ->
-                        if (saveFileAppend(file, lines, isDump)) {
-                            Toast.makeText(context, R.string.info_save_successful, Toast.LENGTH_LONG).show()
-                            activity.onSaveSuccessful()
-                        } else {
-                            Toast.makeText(context, R.string.info_save_error, Toast.LENGTH_LONG).show()
-                            activity.onSaveFailure()
-                        }
-                    }
-                    .setNegativeButton(R.string.action_cancel) { _, _ ->
-                        activity.onSaveFailure()
-                    }
-                    .show()
-            } else {
-                if (saveFile(file, lines, false)) {
-                    Toast.makeText(context, R.string.info_save_successful, Toast.LENGTH_LONG).show()
-                    activity.onSaveSuccessful()
-                } else {
-                    Toast.makeText(context, R.string.info_save_error, Toast.LENGTH_LONG).show()
-                    activity.onSaveFailure()
-                }
-            }
-        }
 
         /**
          * Append an array of strings (each field is one line) to a given file.
