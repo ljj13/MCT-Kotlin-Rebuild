@@ -24,12 +24,14 @@ import android.os.Bundle
 import android.view.View
 import android.widget.Toast
 import androidx.activity.compose.setContent
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.os.LocaleListCompat
 import de.syss.MifareClassicTool.Common
 import de.syss.MifareClassicTool.R
+import de.syss.MifareClassicTool.ui.main.MctDialogButton
+import de.syss.MifareClassicTool.ui.main.MctDialogButtonStyle
+import de.syss.MifareClassicTool.ui.main.MctMessageDialog
 import de.syss.MifareClassicTool.ui.preferences.LanguageHelper
 import de.syss.MifareClassicTool.ui.preferences.PreferencesScreen
 import de.syss.MifareClassicTool.ui.preferences.PreferencesUiState
@@ -62,6 +64,9 @@ class Preferences : BasicActivity() {
     private lateinit var mComponentName: ComponentName
 
     private val mUiState = mutableStateOf(PreferencesUiState())
+    private val mInfoDialog = mutableStateOf<InfoDialog?>(null)
+
+    private enum class InfoDialog { AutoReconnect, CustomSectorCount, RetryAuthentication }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,6 +88,29 @@ class Preferences : BasicActivity() {
                     onShowCustomSectorCountInfo = { showCustomSectorCountInfo() },
                     onShowRetryAuthenticationInfo = { showRetryAuthenticationInfo() }
                 )
+
+                val info = mInfoDialog.value
+                if (info != null) {
+                    val (titleRes, messageRes) = when (info) {
+                        InfoDialog.AutoReconnect ->
+                            R.string.dialog_auto_reconnect_title to R.string.dialog_auto_reconnect
+                        InfoDialog.CustomSectorCount ->
+                            R.string.dialog_custom_sector_count_title to R.string.dialog_custom_sector_count
+                        InfoDialog.RetryAuthentication ->
+                            R.string.dialog_retry_authentication_title to R.string.dialog_retry_authentication
+                    }
+                    MctMessageDialog(
+                        titleRes = titleRes,
+                        messageHtml = getString(messageRes),
+                        testTag = "dialog_pref_info",
+                        buttons = listOf(
+                            MctDialogButton(R.string.action_ok, MctDialogButtonStyle.Primary) {
+                                mInfoDialog.value = null
+                            }
+                        ),
+                        onDismissRequest = { mInfoDialog.value = null }
+                    )
+                }
             }
         }
     }
@@ -221,30 +249,15 @@ class Preferences : BasicActivity() {
     }
 
     private fun showAutoReconnectInfo() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_auto_reconnect_title)
-            .setMessage(R.string.dialog_auto_reconnect)
-            .setIcon(android.R.drawable.ic_dialog_info)
-            .setPositiveButton(R.string.action_ok) { _, _ -> }
-            .show()
+        mInfoDialog.value = InfoDialog.AutoReconnect
     }
 
     private fun showCustomSectorCountInfo() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_custom_sector_count_title)
-            .setMessage(R.string.dialog_custom_sector_count)
-            .setIcon(android.R.drawable.ic_dialog_info)
-            .setPositiveButton(R.string.action_ok) { _, _ -> }
-            .show()
+        mInfoDialog.value = InfoDialog.CustomSectorCount
     }
 
     private fun showRetryAuthenticationInfo() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_retry_authentication_title)
-            .setMessage(R.string.dialog_retry_authentication)
-            .setIcon(android.R.drawable.ic_dialog_info)
-            .setPositiveButton(R.string.action_ok) { _, _ -> }
-            .show()
+        mInfoDialog.value = InfoDialog.RetryAuthentication
     }
 
     // Legacy XML reflection stubs

@@ -19,7 +19,6 @@ package de.syss.MifareClassicTool.Activities
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -46,6 +45,7 @@ import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.text.HtmlCompat
@@ -53,6 +53,10 @@ import de.syss.MifareClassicTool.Common
 import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.emulation.ui.HceActivity
 import de.syss.MifareClassicTool.ui.main.MainMenuScreen
+import de.syss.MifareClassicTool.ui.main.MctDialogButton
+import de.syss.MifareClassicTool.ui.main.MctDialogButtonStyle
+import de.syss.MifareClassicTool.ui.main.MctDonateDialog
+import de.syss.MifareClassicTool.ui.main.MctMessageDialog
 import de.syss.MifareClassicTool.ui.main.MctAboutDialog
 import de.syss.MifareClassicTool.ui.main.MctNfcEnableDialog
 import de.syss.MifareClassicTool.ui.main.NfcHardwareState
@@ -95,6 +99,8 @@ class MainMenu : AppCompatActivity() {
     private val mNfcState = mutableStateOf(NfcHardwareState.Ready)
     private val mShowAboutDialogState = mutableStateOf(false)
     private val mShowNfcEnableDialogState = mutableStateOf(false)
+    private val mStartupDialog = mutableStateOf<StartupDialog?>(null)
+    private val mDonateDontShowAgain = mutableStateOf(false)
 
     /**
      * Nodes (states) MCT passes through during its startup.
@@ -103,6 +109,14 @@ class MainMenu : AppCompatActivity() {
         FirstUseDialog, DonateDialog, HasNfc, HasMifareClassicSupport,
         HasNfcEnabled, HasExternalNfc, ExternalNfcServiceRunning,
         HandleNewIntent
+    }
+
+    /**
+     * Compose-rendered start-up dialogs (replaces the legacy AlertDialog factories).
+     */
+    private enum class StartupDialog {
+        FirstUse, NoMifareSupport, InstallExternalNfc,
+        StartExternalNfcService, InfoExternalNfcService, Donate
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -170,6 +184,8 @@ class MainMenu : AppCompatActivity() {
                     )
                 }
             }
+
+            RenderStartupDialogs()
         }
 
         initFolders()
@@ -203,7 +219,7 @@ class MainMenu : AppCompatActivity() {
             StartUpNode.FirstUseDialog -> {
                 val isFirstRun = sharedPref.getBoolean("is_first_run", true)
                 if (isFirstRun) {
-                    createFirstUseDialog().show()
+                    mStartupDialog.value = StartupDialog.FirstUse
                 } else {
                     runStartUpNode(StartUpNode.HasNfc)
                 }
@@ -242,12 +258,9 @@ class MainMenu : AppCompatActivity() {
             StartUpNode.HasExternalNfc -> {
                 if (!Common.hasExternalNfcInstalled(this) && !Common.useAsEditorOnly()) {
                     if (mHasNoNfc) {
-                        createInstallExternalNfcDialog().show()
+                        mStartupDialog.value = StartupDialog.InstallExternalNfc
                     } else {
-                        val ad = createHasNoMifareClassicSupportDialog()
-                        ad.show()
-                        (ad.findViewById<TextView>(android.R.id.message))?.movementMethod =
-                            LinkMovementMethod.getInstance()
+                        mStartupDialog.value = StartupDialog.NoMifareSupport
                     }
                 } else {
                     runStartUpNode(StartUpNode.ExternalNfcServiceRunning)
@@ -257,7 +270,7 @@ class MainMenu : AppCompatActivity() {
                 val isExternalNfcRunning = Common.isExternalNfcServiceRunning(this)
                 if (isExternalNfcRunning == 0) {
                     if (!Common.useAsEditorOnly()) {
-                        createStartExternalNfcServiceDialog().show()
+                        mStartupDialog.value = StartupDialog.StartExternalNfcService
                     } else {
                         runStartUpNode(StartUpNode.DonateDialog)
                     }
@@ -266,7 +279,7 @@ class MainMenu : AppCompatActivity() {
                     runStartUpNode(StartUpNode.DonateDialog)
                 } else {
                     if (!Common.useAsEditorOnly() && !mInfoExternalNfcDialogWasShown) {
-                        createInfoExternalNfcServiceDialog().show()
+                        mStartupDialog.value = StartupDialog.InfoExternalNfcService
                         mInfoExternalNfcDialogWasShown = true
                     } else {
                         runStartUpNode(StartUpNode.DonateDialog)
@@ -302,7 +315,7 @@ class MainMenu : AppCompatActivity() {
                         sharedEditor.putBoolean("show_donate_dialog", true)
                         sharedEditor.apply()
                     }
-                    createDonateDialog().show()
+                    mStartupDialog.value = StartupDialog.Donate
                     mDonateDialogWasShown = true
                 } else {
                     runStartUpNode(StartUpNode.HandleNewIntent)
@@ -341,166 +354,168 @@ class MainMenu : AppCompatActivity() {
         }
     }
 
-    private fun createFirstUseDialog(): AlertDialog {
-        return AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_first_run_title)
-            .setIcon(android.R.drawable.ic_dialog_alert)
-            .setMessage(R.string.dialog_first_run)
-            .setPositiveButton(R.string.action_ok) { dialog, _ -> dialog.cancel() }
-            .setOnCancelListener {
-                val sharedPref = getPreferences(Context.MODE_PRIVATE)
-                val sharedEditor = sharedPref.edit()
-                sharedEditor.putBoolean("is_first_run", false)
-                sharedEditor.apply()
-                runStartUpNode(StartUpNode.HasNfc)
-            }
-            .create()
+    private fun openExternalNfcMarket() {
+        val uri = Uri.parse("market://details?id=eu.dedb.nfc.service")
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (e: ActivityNotFoundException) {
+            startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://play.google.com/store/apps/details?id=eu.dedb.nfc.service")
+                )
+            )
+        }
     }
 
-    private fun createHasNoMifareClassicSupportDialog(): AlertDialog {
-        val styledText = HtmlCompat.fromHtml(
-            getString(R.string.dialog_no_mfc_support_device),
-            HtmlCompat.FROM_HTML_MODE_LEGACY
-        )
-        return AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_no_mfc_support_device_title)
-            .setMessage(styledText)
-            .setIcon(android.R.drawable.ic_dialog_alert)
-            .setPositiveButton(R.string.action_install_external_nfc) { _, _ ->
-                val uri = Uri.parse("market://details?id=eu.dedb.nfc.service")
-                val goToMarket = Intent(Intent.ACTION_VIEW, uri)
-                try {
-                    startActivity(goToMarket)
-                } catch (e: ActivityNotFoundException) {
-                    startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("https://play.google.com/store/apps/details?id=eu.dedb.nfc.service")
-                        )
-                    )
+    private fun continueAfterFirstRun() {
+        val sharedPref = getPreferences(Context.MODE_PRIVATE)
+        sharedPref.edit().putBoolean("is_first_run", false).apply()
+        runStartUpNode(StartUpNode.HasNfc)
+    }
+
+    private fun useEditorOnlyAndContinue() {
+        useAsEditorOnly(true)
+        runStartUpNode(StartUpNode.DonateDialog)
+    }
+
+    private fun finishDonateDialog() {
+        if (mDonateDontShowAgain.value) {
+            getPreferences(Context.MODE_PRIVATE).edit()
+                .putBoolean("show_donate_dialog", false).apply()
+        }
+        runStartUpNode(StartUpNode.HandleNewIntent)
+    }
+
+    @Composable
+    private fun RenderStartupDialogs() {
+        val primaryAlert = android.R.drawable.ic_dialog_alert
+        val primaryInfo = android.R.drawable.ic_dialog_info
+        when (mStartupDialog.value) {
+            StartupDialog.FirstUse -> MctMessageDialog(
+                titleRes = R.string.dialog_first_run_title,
+                messageHtml = getString(R.string.dialog_first_run),
+                iconRes = primaryAlert,
+                testTag = "dialog_first_use",
+                buttons = listOf(
+                    MctDialogButton(R.string.action_ok, MctDialogButtonStyle.Primary) {
+                        closeStartupDialog()
+                        continueAfterFirstRun()
+                    }
+                ),
+                onDismissRequest = {
+                    closeStartupDialog()
+                    continueAfterFirstRun()
                 }
-            }
-            .setNeutralButton(R.string.action_editor_only) { _, _ ->
-                useAsEditorOnly(true)
-                runStartUpNode(StartUpNode.DonateDialog)
-            }
-            .setNegativeButton(R.string.action_exit_app) { _, _ -> finish() }
-            .setOnCancelListener { finish() }
-            .create()
-    }
-
-    private fun createNfcEnableDialog(): AlertDialog {
-        return AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_nfc_not_enabled_title)
-            .setMessage(R.string.dialog_nfc_not_enabled)
-            .setIcon(android.R.drawable.ic_dialog_info)
-            .setPositiveButton(R.string.action_nfc) { _, _ ->
-                startActivity(Intent(Settings.ACTION_NFC_SETTINGS))
-            }
-            .setNeutralButton(R.string.action_editor_only) { _, _ ->
-                useAsEditorOnly(true)
-                runStartUpNode(StartUpNode.DonateDialog)
-            }
-            .setNegativeButton(R.string.action_exit_app) { _, _ -> finish() }
-            .setOnCancelListener { finish() }
-            .create()
-    }
-
-    private fun createInstallExternalNfcDialog(): AlertDialog {
-        return AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_no_nfc_support_title)
-            .setMessage(R.string.dialog_no_nfc_support)
-            .setIcon(android.R.drawable.ic_dialog_alert)
-            .setPositiveButton(R.string.action_install_external_nfc) { _, _ ->
-                val uri = Uri.parse("market://details?id=eu.dedb.nfc.service")
-                val goToMarket = Intent(Intent.ACTION_VIEW, uri)
-                try {
-                    startActivity(goToMarket)
-                } catch (e: ActivityNotFoundException) {
-                    startActivity(
-                        Intent(
-                            Intent.ACTION_VIEW,
-                            Uri.parse("https://play.google.com/store/apps/details?id=eu.dedb.nfc.service")
-                        )
-                    )
+            )
+            StartupDialog.NoMifareSupport -> MctMessageDialog(
+                titleRes = R.string.dialog_no_mfc_support_device_title,
+                messageHtml = getString(R.string.dialog_no_mfc_support_device),
+                iconRes = primaryAlert,
+                testTag = "dialog_no_mfc_support",
+                buttons = listOf(
+                    MctDialogButton(R.string.action_install_external_nfc, MctDialogButtonStyle.Primary) {
+                        openExternalNfcMarket()
+                    },
+                    MctDialogButton(R.string.action_editor_only) {
+                        closeStartupDialog()
+                        useEditorOnlyAndContinue()
+                    },
+                    MctDialogButton(R.string.action_exit_app, MctDialogButtonStyle.Danger) {
+                        closeStartupDialog()
+                        finish()
+                    }
+                ),
+                onDismissRequest = {
+                    closeStartupDialog()
+                    finish()
                 }
-            }
-            .setNeutralButton(R.string.action_editor_only) { _, _ ->
-                useAsEditorOnly(true)
-                runStartUpNode(StartUpNode.DonateDialog)
-            }
-            .setNegativeButton(R.string.action_exit_app) { _, _ -> finish() }
-            .setOnCancelListener { finish() }
-            .create()
-    }
-
-    private fun createStartExternalNfcServiceDialog(): AlertDialog {
-        val context = this
-        return AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_start_external_nfc_title)
-            .setMessage(R.string.dialog_start_external_nfc)
-            .setIcon(android.R.drawable.ic_dialog_alert)
-            .setPositiveButton(R.string.action_start_external_nfc) { _, _ ->
-                useAsEditorOnly(true)
-                Common.openApp(context, "eu.dedb.nfc.service")
-            }
-            .setNeutralButton(R.string.action_editor_only) { _, _ ->
-                useAsEditorOnly(true)
-                runStartUpNode(StartUpNode.DonateDialog)
-            }
-            .setNegativeButton(R.string.action_exit_app) { _, _ -> finish() }
-            .setOnCancelListener { finish() }
-            .create()
-    }
-
-    private fun createInfoExternalNfcServiceDialog(): AlertDialog {
-        val context = this
-        return AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_info_external_nfc_title)
-            .setMessage(R.string.dialog_info_external_nfc)
-            .setIcon(android.R.drawable.ic_dialog_alert)
-            .setPositiveButton(R.string.action_external_nfc_is_running) { _, _ ->
-                runStartUpNode(StartUpNode.DonateDialog)
-            }
-            .setNeutralButton(R.string.action_start_external_nfc) { _, _ ->
-                Common.openApp(context, "eu.dedb.nfc.service")
-            }
-            .setNegativeButton(R.string.action_editor_only) { _, _ ->
-                useAsEditorOnly(true)
-                runStartUpNode(StartUpNode.DonateDialog)
-            }
-            .setOnCancelListener {
-                useAsEditorOnly(true)
-                runStartUpNode(StartUpNode.DonateDialog)
-            }
-            .create()
-    }
-
-    private fun createDonateDialog(): AlertDialog {
-        val dialogLayout = layoutInflater.inflate(
-            R.layout.dialog_donate,
-            findViewById(android.R.id.content), false
-        )
-        val textView = dialogLayout.findViewById<TextView>(R.id.textViewDonateDialog)
-        textView.movementMethod = LinkMovementMethod.getInstance()
-        val showDonateDialogCheckBox = dialogLayout.findViewById<CheckBox>(R.id.checkBoxDonateDialog)
-        return AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_donate_title)
-            .setIcon(android.R.drawable.ic_dialog_info)
-            .setView(dialogLayout)
-            .setPositiveButton(R.string.action_ok) { dialog, _ -> dialog.cancel() }
-            .setOnCancelListener {
-                if (showDonateDialogCheckBox.isChecked) {
-                    val sharedPref = getPreferences(Context.MODE_PRIVATE)
-                    val sharedEditor = sharedPref.edit()
-                    sharedEditor.putBoolean("show_donate_dialog", false)
-                    sharedEditor.apply()
+            )
+            StartupDialog.InstallExternalNfc -> MctMessageDialog(
+                titleRes = R.string.dialog_no_nfc_support_title,
+                messageHtml = getString(R.string.dialog_no_nfc_support),
+                iconRes = primaryAlert,
+                testTag = "dialog_install_external_nfc",
+                buttons = listOf(
+                    MctDialogButton(R.string.action_install_external_nfc, MctDialogButtonStyle.Primary) {
+                        openExternalNfcMarket()
+                    },
+                    MctDialogButton(R.string.action_editor_only) {
+                        closeStartupDialog()
+                        useEditorOnlyAndContinue()
+                    },
+                    MctDialogButton(R.string.action_exit_app, MctDialogButtonStyle.Danger) {
+                        closeStartupDialog()
+                        finish()
+                    }
+                ),
+                onDismissRequest = {
+                    closeStartupDialog()
+                    finish()
                 }
-                runStartUpNode(StartUpNode.HandleNewIntent)
-            }
-            .create()
+            )
+            StartupDialog.StartExternalNfcService -> MctMessageDialog(
+                titleRes = R.string.dialog_start_external_nfc_title,
+                messageHtml = getString(R.string.dialog_start_external_nfc),
+                iconRes = primaryAlert,
+                testTag = "dialog_start_external_nfc",
+                buttons = listOf(
+                    MctDialogButton(R.string.action_start_external_nfc, MctDialogButtonStyle.Primary) {
+                        useAsEditorOnly(true)
+                        Common.openApp(this@MainMenu, "eu.dedb.nfc.service")
+                    },
+                    MctDialogButton(R.string.action_editor_only) {
+                        closeStartupDialog()
+                        useEditorOnlyAndContinue()
+                    },
+                    MctDialogButton(R.string.action_exit_app, MctDialogButtonStyle.Danger) {
+                        closeStartupDialog()
+                        finish()
+                    }
+                ),
+                onDismissRequest = {
+                    closeStartupDialog()
+                    finish()
+                }
+            )
+            StartupDialog.InfoExternalNfcService -> MctMessageDialog(
+                titleRes = R.string.dialog_info_external_nfc_title,
+                messageHtml = getString(R.string.dialog_info_external_nfc),
+                iconRes = primaryAlert,
+                testTag = "dialog_info_external_nfc",
+                buttons = listOf(
+                    MctDialogButton(R.string.action_external_nfc_is_running, MctDialogButtonStyle.Primary) {
+                        closeStartupDialog()
+                        runStartUpNode(StartUpNode.DonateDialog)
+                    },
+                    MctDialogButton(R.string.action_start_external_nfc) {
+                        Common.openApp(this@MainMenu, "eu.dedb.nfc.service")
+                    },
+                    MctDialogButton(R.string.action_editor_only) {
+                        closeStartupDialog()
+                        useEditorOnlyAndContinue()
+                    }
+                ),
+                onDismissRequest = {
+                    closeStartupDialog()
+                    useEditorOnlyAndContinue()
+                }
+            )
+            StartupDialog.Donate -> MctDonateDialog(
+                showAgainChecked = mDonateDontShowAgain.value,
+                onShowAgainChange = { mDonateDontShowAgain.value = it },
+                onDismissRequest = {
+                    closeStartupDialog()
+                    finishDonateDialog()
+                }
+            )
+            null -> Unit
+        }
     }
 
+    private fun closeStartupDialog() {
+        mStartupDialog.value = null
+    }
     @SuppressLint("ApplySharedPref")
     private fun initFolders() {
         var path = Common.getFile(Common.KEYS_DIR)
