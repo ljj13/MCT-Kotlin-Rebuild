@@ -21,8 +21,11 @@
 
 <resources>
     <style name="AppTheme" parent="Base.AppTheme">
-        <!-- "Dirty" fix to opt out of edge-to-edge. Will not work once API 36+ is targeted.
-         https://developer.android.com/about/versions/16/behavior-changes-16?hl=en#edge-to-edge  -->
+        <!-- Deliberate, temporary: the Compose screens do not yet consume
+         system-bar insets, so API 35 would draw content under the bars.
+         Tracked as follow-up work; remove together with inset handling.
+         https://developer.android.com/about/versions/16/behavior-changes-16#edge-to-edge -->
         <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
     </style>
 </resources>
+

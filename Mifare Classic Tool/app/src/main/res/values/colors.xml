@@ -39,11 +39,20 @@
     <color name="mct_primary">#0284C7</color>
     <color name="mct_on_primary">#FFFFFF</color>
     <color name="mct_primary_container">#E0F2FE</color>
+    <color name="mct_on_primary_container">#0369A1</color>
+    <color name="mct_secondary">#059669</color>
+    <color name="mct_on_secondary">#FFFFFF</color>
+    <color name="mct_secondary_container">#D1FAE5</color>
+    <color name="mct_on_secondary_container">#047857</color>
     <color name="mct_background">#F6F8FA</color>
     <color name="mct_surface">#FFFFFF</color>
+    <color name="mct_surface_variant">#F0F3F6</color>
     <color name="mct_on_surface">#1F2328</color>
     <color name="mct_on_surface_variant">#656D76</color>
     <color name="mct_outline">#D0D7DE</color>
     <color name="mct_error">#DC2626</color>
+    <color name="mct_on_error">#FFFFFF</color>
+    <color name="mct_error_container">#FEE2E2</color>
+    <color name="mct_on_error_container">#991B1B</color>
 </resources>
 
