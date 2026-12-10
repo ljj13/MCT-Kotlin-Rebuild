@@ -20,7 +20,7 @@
 
 
 <resources>
-    <style name="AppTheme" parent="Theme.AppCompat.DayNight">
+    <style name="AppTheme" parent="Base.AppTheme">
         <!-- "Dirty" fix to opt out of edge-to-edge. Will not work once API 36+ is targeted.
          https://developer.android.com/about/versions/16/behavior-changes-16?hl=en#edge-to-edge  -->
         <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>

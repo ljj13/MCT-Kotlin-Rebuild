@@ -20,5 +20,36 @@
 
 
 <resources>
-    <style name="AppTheme" parent="Theme.AppCompat.DayNight" />
+    <!--
+        Base theme shared by all API levels. The AppCompat window chrome now
+        uses the same palette as the Compose Material 3 theme (see
+        ui/theme/Color.kt), so legacy window decorations no longer show the
+        framework's default purple/teal accent.
+
+        The attributes reference @color/mct_* which resolve to the day values
+        here and to the night values in values-night/colors.xml. Activities
+        still drive night mode through AppCompatDelegate (see MainMenu.setTheme).
+    -->
+    <style name="Base.AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/mct_primary</item>
+        <item name="colorPrimaryDark">@color/mct_background</item>
+        <item name="colorAccent">@color/mct_primary</item>
+        <item name="android:colorBackground">@color/mct_background</item>
+        <item name="android:windowBackground">@color/mct_background</item>
+        <item name="android:textColorPrimary">@color/mct_on_surface</item>
+        <item name="android:textColorSecondary">@color/mct_on_surface_variant</item>
+        <item name="android:statusBarColor">@color/mct_background</item>
+        <item name="android:navigationBarColor">@color/mct_surface</item>
+        <item name="alertDialogTheme">@style/AppTheme.Dialog</item>
+    </style>
+
+    <style name="AppTheme" parent="Base.AppTheme" />
+
+    <!-- Dialog theme for framework AlertDialogs that may still be created by
+         library code; aligns them with the M3 palette. -->
+    <style name="AppTheme.Dialog" parent="Theme.AppCompat.DayNight.Dialog.Alert">
+        <item name="colorAccent">@color/mct_primary</item>
+    </style>
 </resources>
+
+
