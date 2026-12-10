@@ -25,8 +25,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
-import android.view.ContextMenu
-import android.view.MenuItem
 import android.view.View
 import android.widget.Toast
 import androidx.activity.compose.setContent
@@ -180,47 +178,6 @@ class ImportExportTool : BasicActivity() {
         outState.putBoolean("is_called_with_export_file", mIsCalledWithExportFile)
         outState.putString("file", mFile)
         outState.putStringArray("converted_content", mConvertedContent)
-    }
-
-    /**
-     * Create the context menu with the supported dump/keys file types.
-     */
-    override fun onCreateContextMenu(
-        menu: ContextMenu, v: View,
-        menuInfo: ContextMenu.ContextMenuInfo?
-    ) {
-        super.onCreateContextMenu(menu, v, menuInfo)
-        val inflater = menuInflater
-        if (v.id == R.id.buttonImportExportToolImportDump) {
-            inflater.inflate(R.menu.dump_file_types, menu)
-        } else if (v.id == R.id.buttonImportExportToolImportKeys) {
-            inflater.inflate(R.menu.keys_file_types, menu)
-        }
-    }
-
-    /**
-     * Saves the selected file type in [mFileType] and continues.
-     */
-    override fun onContextItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.menuDumpFileTypesMct -> mFileType = FileType.MCT
-            R.id.menuDumpFileTypesJson -> mFileType = FileType.JSON
-            R.id.menuDumpFileTypesBinMfd -> mFileType = FileType.BIN
-            R.id.menuDumpFileTypesEml -> mFileType = FileType.EML
-            R.id.menuKeysFileTypesKeys -> mFileType = FileType.KEYS
-            R.id.menuKeysFileTypesBin -> mFileType = FileType.BIN
-            else -> return super.onContextItemSelected(item)
-        }
-
-        if (mIsExport) {
-            val fileToExport = mFile
-            if (fileToExport != null) {
-                readAndConvertExportData(fileToExport)
-            }
-        } else {
-            showImportFileChooser()
-        }
-        return true
     }
 
     /**
