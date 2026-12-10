@@ -609,7 +609,7 @@
     <string name="diff_only_in_dump1">仅在 Dump 1</string>
     <string name="diff_only_in_dump2">仅在 Dump 2</string>
     <string name="diff_identical">完全一致</string>
-    <string name="diff_n_changes">%1 个块不同</string>
+    <string name="diff_n_changes">%1$d 个块不同</string>
     <string name="diff_stat_changed">变化</string>
     <string name="diff_stat_unknown">未知</string>
     <string name="diff_stat_same">相同</string>
