@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MCT HCE 射頻測試端</string>
+    <string name="reader_title">MCT HCE 射頻讀卡測試器</string>
+    <string name="reader_status_idle">等待貼近 HCE 手機天線...</string>
+    <string name="reader_status_idle_desc">請將本裝置背面 NFC 天線與運行 MCT HCE 服務的手機貼合</string>
+    <string name="reader_status_testing">已發現目標，正在執行 APDU 握手...</string>
+    <string name="reader_status_passed">射頻驗證通過：全套 APDU 均返回 90 00</string>
+    <string name="reader_status_failed">測試中斷或發現異常</string>
+    <string name="reader_toggle_title">啟用 NFC Reader 讀卡模式</string>
+    <string name="reader_toggle_desc">使用 enableReaderMode (ISO-DEP / NFC-A) 主動發送測試指令</string>
+    <string name="reader_target_info_title">目標裝置射頻參數</string>
+    <string name="reader_apdu_results_title">APDU 射頻互動全流程記錄</string>
+    <string name="reader_diag_copy">複製完整射頻測試診斷報告</string>
+    <string name="reader_diag_copied">已複製射頻測試報告至剪貼簿</string>
+    <string name="reader_clear_logs">清空測試記錄</string>
+    <string name="reader_nfc_disabled_warning">注意：目前系統 NFC 處於關閉狀態，請先在設定中開啟 NFC。</string>
+</resources>

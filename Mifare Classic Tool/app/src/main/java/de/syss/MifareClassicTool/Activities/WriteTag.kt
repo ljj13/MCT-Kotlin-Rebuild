@@ -12,14 +12,12 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
 package de.syss.MifareClassicTool.Activities
 
-import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.nfc.tech.MifareClassic
@@ -28,27 +26,19 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.SparseArray
-import android.view.Gravity
-import android.view.View
-import android.view.View.OnClickListener
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ListAdapter
-import android.widget.ListView
-import android.widget.ProgressBar
-import android.widget.RadioButton
-import android.widget.SimpleAdapter
-import android.widget.TextView
 import android.widget.Toast
-import androidx.compose.ui.platform.ComposeView
-import androidx.core.widget.TextViewCompat
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.mutableStateOf
 import de.syss.MifareClassicTool.Common
-import de.syss.MifareClassicTool.MCReader
 import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.ui.theme.MctTheme
-import de.syss.MifareClassicTool.ui.writetag.WriteTagShell
+import de.syss.MifareClassicTool.ui.writetag.WriteDialog
+import de.syss.MifareClassicTool.ui.writetag.WriteField
+import de.syss.MifareClassicTool.ui.writetag.WriteIssue
+import de.syss.MifareClassicTool.ui.writetag.WriteMode
+import de.syss.MifareClassicTool.ui.writetag.WriteProgress
+import de.syss.MifareClassicTool.ui.writetag.WriteTagScreen
+import de.syss.MifareClassicTool.ui.writetag.WriteTagUiState
 import java.io.File
 import java.io.Serializable
 import java.nio.ByteBuffer
@@ -61,6 +51,9 @@ import java.util.HashSet
 /**
  * Write data to tag. The user can choose to write a single block of data,
  * a dump, or factory format a tag.
+ *
+ * The whole form is Material 3 Compose since the P19 migration; the write
+ * logic (key map creation, safety checks, MCReader calls) is unchanged.
  * @author Gerhard Klostermeier
  */
 class WriteTag : BasicActivity() {
@@ -74,64 +67,51 @@ class WriteTag : BasicActivity() {
         private const val CKM_FACTORY_FORMAT: Int = 4
         private const val CKM_WRITE_NEW_VALUE: Int = 5
         private const val CKM_VALUE_TRANSFER_RESTORE: Int = 6
+
+        private const val SIS_MODE = "mode"
+        private const val SIS_BLOCK_SECTOR = "block_sector"
+        private const val SIS_BLOCK_NUMBER = "block_number"
+        private const val SIS_BLOCK_DATA = "block_data"
+        private const val SIS_VB_SECTOR = "vb_sector"
+        private const val SIS_VB_BLOCK = "vb_block"
+        private const val SIS_VB_VALUE = "vb_value"
+        private const val SIS_VB_INCREASE = "vb_increase"
+        private const val SIS_STATIC_AC_ENABLED = "static_ac_enabled"
+        private const val SIS_STATIC_AC = "static_ac"
+        private const val SIS_DUMP_OPTIONS_VISIBLE = "dump_options_visible"
+        private const val SIS_VTR_STAGING_SECTOR = "vtr_staging_sector"
+        private const val SIS_VTR_STAGING_BLOCK = "vtr_staging_block"
+        private const val SIS_VTR_DEST_SECTOR = "vtr_dest_sector"
+        private const val SIS_VTR_DEST_BLOCK = "vtr_dest_block"
+        private const val SIS_VTR_VALUE = "vtr_value"
+        private const val SIS_VTR_ADDRESS = "vtr_address"
     }
 
-    private lateinit var mSectorTextBlock: EditText
-    private lateinit var mBlockTextBlock: EditText
-    private lateinit var mDataText: EditText
-    private lateinit var mSectorTextVB: EditText
-    private lateinit var mBlockTextVB: EditText
-    private lateinit var mNewValueTextVB: EditText
-    private lateinit var mIncreaseVB: RadioButton
-    private lateinit var mStaticAC: EditText
-    private lateinit var mWriteModeLayouts: ArrayList<View>
-    private lateinit var mWriteManufBlock: CheckBox
-    private lateinit var mEnableStaticAC: CheckBox
+    private val mUiState = mutableStateOf(WriteTagUiState())
+
     private var mDumpWithPos: HashMap<Int, HashMap<Int, ByteArray>>? = null
     private var mKeysFromDump: HashSet<String>? = null
     private var mWriteDumpFromEditor: Boolean = false
     private var mDumpFromEditor: Array<String>? = null
-    private lateinit var mVtrStageSector: EditText
-    private lateinit var mVtrStageBlock: EditText
-    private lateinit var mVtrDestSector: EditText
-    private lateinit var mVtrDestBlock: EditText
-    private lateinit var mVtrValue: EditText
-    private lateinit var mVtrAddr: EditText
+
+    /** Action to run when the currently shown confirm dialog is accepted. */
+    private var mPendingConfirm: (() -> Unit)? = null
+
+    /** Pending data of a "write issues" confirmation. */
+    private var mPendingWriteSafe: HashMap<Int, HashMap<Int, Int>>? = null
+    private var mPendingKeyMap: SparseArray<Array<ByteArray?>>? = null
+
+    /** Pending state of the sector chooser dialog. */
+    private var mChooserDump: Array<String>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_write_tag)
         supportActionBar?.hide()
 
-        mSectorTextBlock = findViewById(R.id.editTextWriteTagSector)
-        mBlockTextBlock = findViewById(R.id.editTextWriteTagBlock)
-        mDataText = findViewById(R.id.editTextWriteTagData)
-        mSectorTextVB = findViewById(R.id.editTextWriteTagValueBlockSector)
-        mBlockTextVB = findViewById(R.id.editTextWriteTagValueBlockBlock)
-        mNewValueTextVB = findViewById(R.id.editTextWriteTagValueBlockValue)
-        mIncreaseVB = findViewById(R.id.radioButtonWriteTagWriteValueBlockIncr)
-        mStaticAC = findViewById(R.id.editTextWriteTagDumpStaticAC)
-        mEnableStaticAC = findViewById(R.id.checkBoxWriteTagDumpStaticAC)
-        mWriteManufBlock = findViewById(R.id.checkBoxWriteTagDumpWriteManuf)
-
-        mWriteModeLayouts = ArrayList()
-        mWriteModeLayouts.add(findViewById(R.id.relativeLayoutWriteTagWriteBlock))
-        mWriteModeLayouts.add(findViewById(R.id.linearLayoutWriteTagDump))
-        mWriteModeLayouts.add(findViewById(R.id.linearLayoutWriteTagCloneUid))
-        mWriteModeLayouts.add(findViewById(R.id.linearLayoutWriteTagFactoryFormat))
-        mWriteModeLayouts.add(findViewById(R.id.relativeLayoutWriteTagValueBlock))
-
-        mVtrStageSector = findViewById(R.id.editTextWriteTagTransferRestoreStagingSector)
-        mVtrStageBlock = findViewById(R.id.editTextWriteTagTransferRestoreStagingBlock)
-        mVtrDestSector = findViewById(R.id.editTextWriteTagTransferRestoreDestinationSector)
-        mVtrDestBlock = findViewById(R.id.editTextWriteTagTransferRestoreDestinationBlock)
-        mVtrValue = findViewById(R.id.editTextWriteTagTransferRestoreValue)
-        mVtrAddr = findViewById(R.id.editTextWriteTagTransferRestoreAddress)
-
-        mWriteModeLayouts.add(findViewById(R.id.relativeLayoutWriteTagTransferRestore))
+        mUiState.value = WriteTagUiState(staticAc = getString(R.string.text_static_ac_default))
 
         if (savedInstanceState != null) {
-            mWriteManufBlock.isChecked = savedInstanceState.getBoolean("write_manuf_block", false)
+            restoreUiState(savedInstanceState)
             val s: Serializable? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 savedInstanceState.getSerializable("dump_with_pos", HashMap::class.java)
             } else {
@@ -148,36 +128,174 @@ class WriteTag : BasicActivity() {
         if (i != null && i.hasExtra(EXTRA_DUMP)) {
             mDumpFromEditor = i.getStringArrayExtra(EXTRA_DUMP)
             mWriteDumpFromEditor = true
-            val writeBlock = findViewById<RadioButton>(R.id.radioButtonWriteTagWriteBlock)
-            val factoryFormat = findViewById<RadioButton>(R.id.radioButtonWriteTagFactoryFormat)
-            val writeDump = findViewById<RadioButton>(R.id.radioButtonWriteTagWriteDump)
-            writeDump.performClick()
-            writeBlock.isEnabled = false
-            factoryFormat.isEnabled = false
-            val writeDumpButton = findViewById<Button>(R.id.buttonWriteTagDump)
-            writeDumpButton.setText(R.string.action_write_dump)
+            mUiState.value = mUiState.value.copy(
+                mode = WriteMode.WRITE_DUMP,
+                blockModeAvailable = false,
+                factoryFormatAvailable = false,
+                dumpButtonFromEditor = true
+            )
         }
 
-        findViewById<ComposeView>(R.id.composeViewWriteTagShell).setContent {
+        setContent {
             MctTheme {
-                WriteTagShell(onBackClick = { finish() })
+                WriteTagScreen(
+                    state = mUiState.value,
+                    onBackClick = { finish() },
+                    onModeChange = { mUiState.value = mUiState.value.copy(mode = it) },
+                    onFieldChange = ::onFieldChange,
+                    onWriteBlockClick = { onWriteBlockClick() },
+                    onWriteDumpClick = { onWriteDumpClick() },
+                    onDumpOptionsToggle = {
+                        mUiState.value = mUiState.value.copy(dumpOptionsVisible = it)
+                    },
+                    onStaticAcEnabledChange = {
+                        mUiState.value = mUiState.value.copy(staticAcEnabled = it)
+                    },
+                    onWriteManufChange = {
+                        mUiState.value = mUiState.value.copy(writeManufBlock = it)
+                    },
+                    onStaticAcInfoClick = { showStaticAcInfo() },
+                    onWriteManufInfoClick = { showWriteManufInfo(false) },
+                    onCloneUidClick = { onCloneUidClick() },
+                    onFactoryFormatClick = { onFactoryFormatClick() },
+                    onWriteValueClick = { onWriteValueClick() },
+                    onIncreaseChange = {
+                        mUiState.value = mUiState.value.copy(vbIncrease = it)
+                    },
+                    onTransferRestoreClick = { onValueBlockTransferRestoreClick() },
+                    onDialogDismiss = { onDialogDismiss() },
+                    onDialogConfirm = { onDialogConfirm() },
+                    onSectorToggle = { sector, checked -> onSectorToggle(sector, checked) },
+                    onSectorSelectAll = { checked -> onSectorSelectAll(checked) }
+                )
             }
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean("write_manuf_block", mWriteManufBlock.isChecked)
+        val s = mUiState.value
+        outState.putBoolean("write_manuf_block", s.writeManufBlock)
         outState.putSerializable("dump_with_pos", mDumpWithPos)
+        outState.putString(SIS_MODE, s.mode.name)
+        outState.putString(SIS_BLOCK_SECTOR, s.blockSector)
+        outState.putString(SIS_BLOCK_NUMBER, s.blockNumber)
+        outState.putString(SIS_BLOCK_DATA, s.blockData)
+        outState.putString(SIS_VB_SECTOR, s.vbSector)
+        outState.putString(SIS_VB_BLOCK, s.vbBlock)
+        outState.putString(SIS_VB_VALUE, s.vbValue)
+        outState.putBoolean(SIS_VB_INCREASE, s.vbIncrease)
+        outState.putBoolean(SIS_STATIC_AC_ENABLED, s.staticAcEnabled)
+        outState.putString(SIS_STATIC_AC, s.staticAc)
+        outState.putBoolean(SIS_DUMP_OPTIONS_VISIBLE, s.dumpOptionsVisible)
+        outState.putString(SIS_VTR_STAGING_SECTOR, s.vtrStagingSector)
+        outState.putString(SIS_VTR_STAGING_BLOCK, s.vtrStagingBlock)
+        outState.putString(SIS_VTR_DEST_SECTOR, s.vtrDestSector)
+        outState.putString(SIS_VTR_DEST_BLOCK, s.vtrDestBlock)
+        outState.putString(SIS_VTR_VALUE, s.vtrValue)
+        outState.putString(SIS_VTR_ADDRESS, s.vtrAddress)
     }
 
-    fun onChangeWriteMode(view: View) {
-        for (layout in mWriteModeLayouts) {
-            layout.visibility = View.GONE
-        }
-        val parent = findViewById<View>(R.id.linearLayoutWriteTag)
-        parent.findViewWithTag<View>(view.tag.toString() + "_layout").visibility = View.VISIBLE
+    private fun restoreUiState(inState: Bundle) {
+        val modeName = inState.getString(SIS_MODE)
+        val restoredMode = WriteMode.entries.firstOrNull { it.name == modeName }
+        mUiState.value = mUiState.value.copy(
+            mode = restoredMode ?: WriteMode.WRITE_BLOCK,
+            blockSector = inState.getString(SIS_BLOCK_SECTOR) ?: "",
+            blockNumber = inState.getString(SIS_BLOCK_NUMBER) ?: "",
+            blockData = inState.getString(SIS_BLOCK_DATA) ?: "",
+            vbSector = inState.getString(SIS_VB_SECTOR) ?: "",
+            vbBlock = inState.getString(SIS_VB_BLOCK) ?: "",
+            vbValue = inState.getString(SIS_VB_VALUE) ?: "",
+            vbIncrease = inState.getBoolean(SIS_VB_INCREASE, true),
+            staticAcEnabled = inState.getBoolean(SIS_STATIC_AC_ENABLED, false),
+            staticAc = inState.getString(SIS_STATIC_AC)
+                ?: getString(R.string.text_static_ac_default),
+            dumpOptionsVisible = inState.getBoolean(SIS_DUMP_OPTIONS_VISIBLE, false),
+            writeManufBlock = inState.getBoolean("write_manuf_block", false),
+            vtrStagingSector = inState.getString(SIS_VTR_STAGING_SECTOR) ?: "",
+            vtrStagingBlock = inState.getString(SIS_VTR_STAGING_BLOCK) ?: "",
+            vtrDestSector = inState.getString(SIS_VTR_DEST_SECTOR) ?: "",
+            vtrDestBlock = inState.getString(SIS_VTR_DEST_BLOCK) ?: "",
+            vtrValue = inState.getString(SIS_VTR_VALUE) ?: "",
+            vtrAddress = inState.getString(SIS_VTR_ADDRESS) ?: ""
+        )
     }
+
+    private fun onFieldChange(field: WriteField, value: String) {
+        val s = mUiState.value
+        mUiState.value = when (field) {
+            WriteField.BLOCK_SECTOR -> s.copy(blockSector = value)
+            WriteField.BLOCK_NUMBER -> s.copy(blockNumber = value)
+            WriteField.BLOCK_DATA -> s.copy(blockData = value)
+            WriteField.VB_SECTOR -> s.copy(vbSector = value)
+            WriteField.VB_BLOCK -> s.copy(vbBlock = value)
+            WriteField.VB_VALUE -> s.copy(vbValue = value)
+            WriteField.STATIC_AC -> s.copy(staticAc = value)
+            WriteField.VTR_STAGING_SECTOR -> s.copy(vtrStagingSector = value)
+            WriteField.VTR_STAGING_BLOCK -> s.copy(vtrStagingBlock = value)
+            WriteField.VTR_DEST_SECTOR -> s.copy(vtrDestSector = value)
+            WriteField.VTR_DEST_BLOCK -> s.copy(vtrDestBlock = value)
+            WriteField.VTR_VALUE -> s.copy(vtrValue = value)
+            WriteField.VTR_ADDRESS -> s.copy(vtrAddress = value)
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Dialogs (state driven, rendered by WriteTagScreen)
+    // ---------------------------------------------------------------------
+
+    private fun showConfirm(
+        title: String,
+        message: String,
+        confirmText: String,
+        cancellable: Boolean,
+        onConfirm: () -> Unit
+    ) {
+        mPendingConfirm = onConfirm
+        mUiState.value = mUiState.value.copy(
+            dialog = WriteDialog.Confirm(title, message, confirmText, cancellable)
+        )
+    }
+
+    private fun showInfo(title: String, message: String) {
+        mPendingConfirm = null
+        mUiState.value = mUiState.value.copy(dialog = WriteDialog.Info(title, message))
+    }
+
+    private fun onDialogConfirm() {
+        val dialog = mUiState.value.dialog
+        mUiState.value = mUiState.value.copy(dialog = null)
+        when (dialog) {
+            is WriteDialog.SectorChooser -> applySectorChooser(dialog.selected)
+            is WriteDialog.WriteIssues -> {
+                val safe = mPendingWriteSafe
+                val keyMap = mPendingKeyMap
+                mPendingWriteSafe = null
+                mPendingKeyMap = null
+                if (safe != null && keyMap != null) {
+                    writeDump(safe, keyMap)
+                }
+            }
+            else -> {
+                val action = mPendingConfirm
+                mPendingConfirm = null
+                action?.invoke()
+            }
+        }
+    }
+
+    private fun onDialogDismiss() {
+        mPendingConfirm = null
+        mPendingWriteSafe = null
+        mPendingKeyMap = null
+        mChooserDump = null
+        mUiState.value = mUiState.value.copy(dialog = null)
+    }
+
+    // ---------------------------------------------------------------------
+    // Activity results (unchanged flow, only entry points renamed)
+    // ---------------------------------------------------------------------
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -235,17 +353,22 @@ class WriteTag : BasicActivity() {
         }
     }
 
-    fun onWriteBlock(view: View) {
-        if (!checkSectorAndBlock(mSectorTextBlock, mBlockTextBlock)) {
+    // ---------------------------------------------------------------------
+    // Write block
+    // ---------------------------------------------------------------------
+
+    private fun onWriteBlockClick() {
+        val s = mUiState.value
+        if (!checkSectorAndBlock(s.blockSector, s.blockNumber)) {
             return
         }
-        val data = mDataText.text.toString()
+        val data = s.blockData
         if (!Common.isHexAnd16Byte(data, this)) {
             return
         }
 
-        val sector = mSectorTextBlock.text.toString().toInt()
-        val block = mBlockTextBlock.text.toString().toInt()
+        val sector = s.blockSector.toInt()
+        val block = s.blockNumber.toInt()
 
         if (!isSectorInRange(this, true)) {
             return
@@ -256,15 +379,14 @@ class WriteTag : BasicActivity() {
             if (acCheck == 1) {
                 return
             }
-            AlertDialog.Builder(this)
-                .setTitle(R.string.dialog_sector_trailer_warning_title)
-                .setMessage(R.string.dialog_sector_trailer_warning)
-                .setIcon(android.R.drawable.ic_dialog_alert)
-                .setPositiveButton(R.string.action_i_know_what_i_am_doing) { _, _ ->
-                    createKeyMapForBlock(sector, false)
-                }
-                .setNegativeButton(R.string.action_cancel) { _, _ -> }
-                .show()
+            showConfirm(
+                title = getString(R.string.dialog_sector_trailer_warning_title),
+                message = getString(R.string.dialog_sector_trailer_warning),
+                confirmText = getString(R.string.action_i_know_what_i_am_doing),
+                cancellable = true
+            ) {
+                createKeyMapForBlock(sector, false)
+            }
         } else if (sector == 0 && block == 0) {
             val block0Check = checkBlock0(data, true)
             if (block0Check == 1 || block0Check == 2) {
@@ -276,13 +398,15 @@ class WriteTag : BasicActivity() {
         }
     }
 
-    private fun checkSectorAndBlock(sector: EditText, block: EditText): Boolean {
-        if (sector.text.toString().isEmpty() || block.text.toString().isEmpty()) {
+    private fun checkSectorAndBlock(sectorText: String, blockText: String): Boolean {
+        if (sectorText.isEmpty() || blockText.isEmpty() ||
+            !sectorText.all { it.isDigit() } || !blockText.all { it.isDigit() }
+        ) {
             Toast.makeText(this, R.string.info_data_location_not_set, Toast.LENGTH_LONG).show()
             return false
         }
-        val sectorNr = sector.text.toString().toInt()
-        val blockNr = block.text.toString().toInt()
+        val sectorNr = sectorText.toInt()
+        val blockNr = blockText.toInt()
         if (sectorNr > KeyMapCreator.MAX_SECTOR_COUNT - 1 || sectorNr < 0) {
             Toast.makeText(this, R.string.info_sector_out_of_range, Toast.LENGTH_LONG).show()
             return false
@@ -294,39 +418,24 @@ class WriteTag : BasicActivity() {
         return true
     }
 
-    @Suppress("UNUSED_PARAMETER")
-    fun onShowOptions(view: View) {
-        val ll = findViewById<LinearLayout>(R.id.linearLayoutWriteTagDumpOptions)
-        val cb = findViewById<CheckBox>(R.id.checkBoxWriteTagDumpOptions)
-        if (cb.isChecked) {
-            ll.visibility = View.VISIBLE
-        } else {
-            ll.visibility = View.GONE
-        }
-    }
-
-    @Suppress("UNUSED_PARAMETER")
-    fun onShowWriteManufInfo(view: View) {
-        showWriteManufInfo(false)
-    }
-
     private fun showWriteManufInfo(createKeyMap: Boolean) {
-        val dialog = AlertDialog.Builder(this)
-        dialog.setTitle(R.string.dialog_block0_writing_title)
-        dialog.setMessage(R.string.dialog_block0_writing)
-        dialog.setIcon(android.R.drawable.ic_dialog_info)
-
-        var buttonID = R.string.action_ok
         if (createKeyMap) {
-            buttonID = R.string.action_i_know_what_i_am_doing
-            dialog.setNegativeButton(R.string.action_cancel) { _, _ -> }
-        }
-        dialog.setPositiveButton(buttonID) { _, _ ->
-            if (createKeyMap) {
+            showConfirm(
+                title = getString(R.string.dialog_block0_writing_title),
+                message = getString(R.string.dialog_block0_writing),
+                confirmText = getString(R.string.action_i_know_what_i_am_doing),
+                cancellable = true
+            ) {
                 createKeyMapForBlock(0, false)
             }
+        } else {
+            showConfirm(
+                title = getString(R.string.dialog_block0_writing_title),
+                message = getString(R.string.dialog_block0_writing),
+                confirmText = getString(R.string.action_ok),
+                cancellable = false
+            ) { }
         }
-        dialog.show()
     }
 
     private fun checkBlock0(block0: String, showToasts: Boolean): Int {
@@ -380,14 +489,11 @@ class WriteTag : BasicActivity() {
         return 0
     }
 
-    @Suppress("UNUSED_PARAMETER")
-    fun onShowStaticACInfo(view: View) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_static_ac_title)
-            .setMessage(R.string.dialog_static_ac)
-            .setIcon(android.R.drawable.ic_dialog_info)
-            .setPositiveButton(R.string.action_ok) { _, _ -> }
-            .show()
+    private fun showStaticAcInfo() {
+        showInfo(
+            getString(R.string.dialog_static_ac_title),
+            getString(R.string.dialog_static_ac)
+        )
     }
 
     private fun createKeyMapForBlock(sector: Int, isValueBlock: Boolean) {
@@ -428,10 +534,11 @@ class WriteTag : BasicActivity() {
     }
 
     private fun writeBlock() {
+        val s = mUiState.value
         val reader = Common.checkForTagAndCreateReader(this) ?: return
-        val sector = mSectorTextBlock.text.toString().toInt()
-        val block = mBlockTextBlock.text.toString().toInt()
-        val data = mDataText.text.toString()
+        val sector = s.blockSector.toInt()
+        val block = s.blockNumber.toInt()
+        val data = s.blockData
         val keys = Common.getKeyMap()?.get(sector) ?: run {
             reader.close()
             return
@@ -474,10 +581,14 @@ class WriteTag : BasicActivity() {
         finish()
     }
 
-    @Suppress("UNUSED_PARAMETER")
-    fun onWriteDump(view: View) {
-        if (mEnableStaticAC.isChecked) {
-            val ac = mStaticAC.text.toString()
+    // ---------------------------------------------------------------------
+    // Write dump
+    // ---------------------------------------------------------------------
+
+    private fun onWriteDumpClick() {
+        val s = mUiState.value
+        if (s.staticAcEnabled) {
+            val ac = s.staticAc
             if (!ac.matches(Regex("[0-9A-Fa-f]+"))) {
                 Toast.makeText(this, R.string.info_ac_not_hex, Toast.LENGTH_LONG).show()
                 return
@@ -512,7 +623,6 @@ class WriteTag : BasicActivity() {
         }
     }
 
-    @SuppressLint("SetTextI18n")
     private fun checkDumpAndShowSectorChooserDialog(dump: Array<String>) {
         val err = Common.isValidDump(dump, false)
         if (err != 0) {
@@ -522,76 +632,58 @@ class WriteTag : BasicActivity() {
 
         initDumpWithPosAndKeysFromDump(dump)
 
-        val dialogLayout = layoutInflater.inflate(
-            R.layout.dialog_write_sectors,
-            findViewById(android.R.id.content), false
-        )
-        val llCheckBoxes = dialogLayout.findViewById<LinearLayout>(
-            R.id.linearLayoutWriteSectorsCheckBoxes
-        )
-        val selectAll = dialogLayout.findViewById<Button>(
-            R.id.buttonWriteSectorsSelectAll
-        )
-        val selectNone = dialogLayout.findViewById<Button>(
-            R.id.buttonWriteSectorsSelectNone
-        )
         val dumpWithPos = mDumpWithPos ?: return
         val sectors = dumpWithPos.keys.toTypedArray()
         Arrays.sort(sectors)
-        val context = this
-        val sectorBoxes = arrayOfNulls<CheckBox>(dumpWithPos.size)
-        for (i in sectors.indices) {
-            val cb = CheckBox(this)
-            cb.isChecked = true
-            cb.tag = sectors[i]
-            cb.text = getString(R.string.text_sector) + " " + sectors[i]
-            sectorBoxes[i] = cb
-            llCheckBoxes.addView(cb)
-        }
-        val listener = OnClickListener { v ->
-            val tag = v.tag.toString()
-            for (box in sectorBoxes) {
-                box?.isChecked = (tag == "all")
-            }
-        }
-        selectAll.setOnClickListener(listener)
-        selectNone.setOnClickListener(listener)
 
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_write_sectors_title)
-            .setIcon(android.R.drawable.ic_menu_edit)
-            .setView(dialogLayout)
-            .setPositiveButton(R.string.action_ok) { _, _ -> }
-            .setNegativeButton(R.string.action_cancel) { _, _ -> }
-            .create()
-        dialog.show()
-        val con = this
+        mChooserDump = dump
+        val sectorList = sectors.toList()
+        mUiState.value = mUiState.value.copy(
+            dialog = WriteDialog.SectorChooser(
+                title = getString(R.string.dialog_write_sectors_title),
+                sectors = sectorList,
+                selected = sectorList.toSet()
+            )
+        )
+    }
 
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            initDumpWithPosAndKeysFromDump(dump)
-            val currentDumpWithPos = mDumpWithPos
-            if (currentDumpWithPos != null) {
-                for (box in sectorBoxes) {
-                    if (box != null) {
-                        val sector = box.tag.toString().toInt()
-                        if (!box.isChecked) {
-                            currentDumpWithPos.remove(sector)
-                        }
-                    }
-                }
-                if (currentDumpWithPos.isEmpty()) {
-                    Toast.makeText(context, R.string.info_nothing_to_write, Toast.LENGTH_LONG).show()
-                    return@setOnClickListener
+    private fun onSectorToggle(sector: Int, checked: Boolean) {
+        val dialog = mUiState.value.dialog as? WriteDialog.SectorChooser ?: return
+        val selected = if (checked) dialog.selected + sector else dialog.selected - sector
+        mUiState.value = mUiState.value.copy(dialog = dialog.copy(selected = selected))
+    }
+
+    private fun onSectorSelectAll(checked: Boolean) {
+        val dialog = mUiState.value.dialog as? WriteDialog.SectorChooser ?: return
+        val selected = if (checked) dialog.sectors.toSet() else emptySet()
+        mUiState.value = mUiState.value.copy(dialog = dialog.copy(selected = selected))
+    }
+
+    private fun applySectorChooser(selectedSectors: Set<Int>) {
+        val dump = mChooserDump
+        mChooserDump = null
+        if (dump == null) {
+            return
+        }
+        initDumpWithPosAndKeysFromDump(dump)
+        val currentDumpWithPos = mDumpWithPos
+        if (currentDumpWithPos != null) {
+            for (sector in currentDumpWithPos.keys.toList()) {
+                if (sector !in selectedSectors) {
+                    currentDumpWithPos.remove(sector)
                 }
             }
-
-            if (!isSectorInRange(con, false)) {
-                return@setOnClickListener
+            if (currentDumpWithPos.isEmpty()) {
+                Toast.makeText(this, R.string.info_nothing_to_write, Toast.LENGTH_LONG).show()
+                return
             }
-
-            createKeyMapForDump()
-            dialog.dismiss()
         }
+
+        if (!isSectorInRange(this, false)) {
+            return
+        }
+
+        createKeyMapForDump()
     }
 
     private fun isSectorInRange(context: Context, isWriteBlock: Boolean): Boolean {
@@ -600,7 +692,7 @@ class WriteTag : BasicActivity() {
         val lastSector: Int
         reader.close()
         if (isWriteBlock) {
-            lastSector = mSectorTextBlock.text.toString().toInt()
+            lastSector = mUiState.value.blockSector.toInt()
         } else {
             val currentDump = mDumpWithPos ?: return false
             lastSector = Collections.max(currentDump.keys)
@@ -619,6 +711,8 @@ class WriteTag : BasicActivity() {
         var sector = 0
         var block = 0
         val targetDump = dump.clone()
+        val staticAcEnabled = mUiState.value.staticAcEnabled
+        val staticAc = mUiState.value.staticAc
 
         for (i in targetDump.indices) {
             val line = targetDump[i]
@@ -640,8 +734,8 @@ class WriteTag : BasicActivity() {
                 }
                 if (!line.contains("-")) {
                     var blockData = line
-                    if (mEnableStaticAC.isChecked && (i + 1 == targetDump.size || targetDump[i + 1].startsWith("+"))) {
-                        blockData = line.substring(0, 12) + mStaticAC.text.toString() + line.substring(18)
+                    if (staticAcEnabled && (i + 1 == targetDump.size || targetDump[i + 1].startsWith("+"))) {
+                        blockData = line.substring(0, 12) + staticAc + line.substring(18)
                     }
                     val blockBytes = Common.hex2Bytes(blockData)
                     if (blockBytes != null) {
@@ -722,14 +816,15 @@ class WriteTag : BasicActivity() {
             return
         }
 
-        val list = ArrayList<HashMap<String, String>>()
+        val issues = ArrayList<WriteIssue>()
         val writeOnPosSafe = HashMap<Int, HashMap<Int, Int>>()
+        val writeManufBlock = mUiState.value.writeManufBlock
 
         val sectors = HashSet<Int>()
         for (sector in currentDump.keys) {
             if (keyMap.indexOfKey(sector) < 0) {
-                addToList(
-                    list, getString(R.string.text_sector) + ": " + sector,
+                addIssue(
+                    issues, getString(R.string.text_sector) + ": " + sector,
                     getString(R.string.text_keys_not_known)
                 )
             } else {
@@ -740,8 +835,8 @@ class WriteTag : BasicActivity() {
         for (sector in sectors) {
             val sectorWriteInfo = writeOnPos[sector]
             if (sectorWriteInfo == null) {
-                addToList(
-                    list, getString(R.string.text_sector) + ": " + sector,
+                addIssue(
+                    issues, getString(R.string.text_sector) + ": " + sector,
                     getString(R.string.text_invalid_ac_or_sector_dead)
                 )
                 continue
@@ -751,11 +846,11 @@ class WriteTag : BasicActivity() {
             for (block in blocks) {
                 var isSafeForWriting = true
                 val position = getString(R.string.text_sector) + ": " +
-                        sector + ", " + getString(R.string.text_block) + ": " + block
+                    sector + ", " + getString(R.string.text_block) + ": " + block
 
-                if (!mWriteManufBlock.isChecked && sector == 0 && block == 0) {
+                if (!writeManufBlock && sector == 0 && block == 0) {
                     continue
-                } else if (mWriteManufBlock.isChecked && sector == 0 && block == 0) {
+                } else if (writeManufBlock && sector == 0 && block == 0) {
                     val block0Bytes = currentDump[0]?.get(0)
                     if (block0Bytes != null) {
                         val block0 = Common.bytes2Hex(block0Bytes)
@@ -768,7 +863,7 @@ class WriteTag : BasicActivity() {
                                 Toast.makeText(this, R.string.info_bcc_not_valid, Toast.LENGTH_LONG).show()
                                 return
                             }
-                            3 -> addToList(list, position, getString(R.string.text_block0_warning))
+                            3 -> addIssue(issues, position, getString(R.string.text_block0_warning))
                         }
                     }
                 }
@@ -782,7 +877,7 @@ class WriteTag : BasicActivity() {
                                 Toast.makeText(this, R.string.info_ac_format_error, Toast.LENGTH_LONG).show()
                                 return
                             }
-                            2 -> addToList(list, position, getString(R.string.info_irreversible_acs))
+                            2 -> addIssue(issues, position, getString(R.string.info_irreversible_acs))
                         }
                     }
                 }
@@ -790,18 +885,18 @@ class WriteTag : BasicActivity() {
                 var writeInfo = sectorWriteInfo[block] ?: -1
                 when (writeInfo) {
                     0 -> {
-                        addToList(list, position, getString(R.string.text_block_read_only))
+                        addIssue(issues, position, getString(R.string.text_block_read_only))
                         isSafeForWriting = false
                     }
                     1 -> {
                         if (keys[0] == null) {
-                            addToList(list, position, getString(R.string.text_write_key_a_not_known))
+                            addIssue(issues, position, getString(R.string.text_write_key_a_not_known))
                             isSafeForWriting = false
                         }
                     }
                     2 -> {
                         if (keys[1] == null) {
-                            addToList(list, position, getString(R.string.text_write_key_b_not_known))
+                            addIssue(issues, position, getString(R.string.text_write_key_b_not_known))
                             isSafeForWriting = false
                         }
                     }
@@ -810,30 +905,30 @@ class WriteTag : BasicActivity() {
                     }
                     4 -> {
                         if (keys[0] == null) {
-                            addToList(list, position, getString(R.string.text_write_key_a_not_known))
+                            addIssue(issues, position, getString(R.string.text_write_key_a_not_known))
                             isSafeForWriting = false
                         } else {
-                            addToList(list, position, getString(R.string.text_ac_read_only))
+                            addIssue(issues, position, getString(R.string.text_ac_read_only))
                         }
                     }
                     5 -> {
                         if (keys[1] == null) {
-                            addToList(list, position, getString(R.string.text_write_key_b_not_known))
+                            addIssue(issues, position, getString(R.string.text_write_key_b_not_known))
                             isSafeForWriting = false
                         } else {
-                            addToList(list, position, getString(R.string.text_ac_read_only))
+                            addIssue(issues, position, getString(R.string.text_ac_read_only))
                         }
                     }
                     6 -> {
                         if (keys[1] == null) {
-                            addToList(list, position, getString(R.string.text_write_key_b_not_known))
+                            addIssue(issues, position, getString(R.string.text_write_key_b_not_known))
                             isSafeForWriting = false
                         } else {
-                            addToList(list, position, getString(R.string.text_keys_read_only))
+                            addIssue(issues, position, getString(R.string.text_keys_read_only))
                         }
                     }
                     -1 -> {
-                        addToList(list, position, getString(R.string.text_strange_error))
+                        addIssue(issues, position, getString(R.string.text_strange_error))
                         isSafeForWriting = false
                     }
                 }
@@ -849,45 +944,22 @@ class WriteTag : BasicActivity() {
             }
         }
 
-        if (list.isNotEmpty()) {
-            val ll = LinearLayout(this)
-            val pad = Common.dpToPx(5)
-            ll.setPadding(pad, pad, pad, pad)
-            ll.orientation = LinearLayout.VERTICAL
-            val textView = TextView(this)
-            textView.setText(R.string.dialog_write_issues)
-            textView.setPadding(0, 0, 0, Common.dpToPx(5))
-            TextViewCompat.setTextAppearance(textView, android.R.style.TextAppearance_Medium)
-            val listView = ListView(this)
-            ll.addView(textView)
-            ll.addView(listView)
-            val from = arrayOf("position", "reason")
-            val to = intArrayOf(android.R.id.text1, android.R.id.text2)
-            val adapter: ListAdapter = SimpleAdapter(this, list, android.R.layout.two_line_list_item, from, to)
-            listView.adapter = adapter
-
-            AlertDialog.Builder(this)
-                .setTitle(R.string.dialog_write_issues_title)
-                .setIcon(android.R.drawable.ic_dialog_alert)
-                .setView(ll)
-                .setPositiveButton(R.string.action_skip_blocks) { _, _ ->
-                    writeDump(writeOnPosSafe, keyMap)
-                }
-                .setNegativeButton(R.string.action_cancel_all) { _, _ -> }
-                .show()
+        if (issues.isNotEmpty()) {
+            mPendingWriteSafe = writeOnPosSafe
+            mPendingKeyMap = keyMap
+            mUiState.value = mUiState.value.copy(
+                dialog = WriteDialog.WriteIssues(
+                    title = getString(R.string.dialog_write_issues_title),
+                    issues = issues
+                )
+            )
         } else {
             writeDump(writeOnPosSafe, keyMap)
         }
     }
 
-    private fun addToList(
-        list: MutableList<HashMap<String, String>>,
-        position: String, reason: String
-    ) {
-        val item = HashMap<String, String>()
-        item["position"] = position
-        item["reason"] = reason
-        list.add(item)
+    private fun addIssue(list: MutableList<WriteIssue>, position: String, reason: String) {
+        list.add(WriteIssue(position, reason))
     }
 
     private fun writeDump(
@@ -901,28 +973,27 @@ class WriteTag : BasicActivity() {
 
         val reader = Common.checkForTagAndCreateReader(this) ?: return
 
-        val ll = LinearLayout(this)
-        var pad = Common.dpToPx(20)
-        ll.setPadding(pad, pad, pad, pad)
-        ll.gravity = Gravity.CENTER
-        val progressBar = ProgressBar(this)
-        progressBar.isIndeterminate = true
-        pad = Common.dpToPx(20)
-        progressBar.setPadding(0, 0, pad, 0)
-        val tv = TextView(this)
-        tv.text = getString(R.string.dialog_wait_write_tag)
-        tv.textSize = 18f
-        ll.addView(progressBar)
-        ll.addView(tv)
-        val warning = AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_wait_write_tag_title)
-            .setView(ll)
-            .create()
-        warning.show()
+        var total = 0
+        for (sector in writeOnPos.keys) {
+            val blockMap = writeOnPos[sector]
+            if (blockMap != null) {
+                total += blockMap.size
+            }
+        }
+
+        mUiState.value = mUiState.value.copy(
+            progress = WriteProgress(
+                title = getString(R.string.dialog_wait_write_tag_title),
+                message = getString(R.string.dialog_wait_write_tag),
+                current = 0,
+                total = total
+            )
+        )
 
         val a: Activity = this
         val handler = Handler(Looper.getMainLooper())
         Thread {
+            var done = 0
             for (sector in writeOnPos.keys) {
                 val keys = keyMap.get(sector)
                 val blockMap = writeOnPos[sector] ?: continue
@@ -957,29 +1028,43 @@ class WriteTag : BasicActivity() {
                             Toast.makeText(a, R.string.info_write_error, Toast.LENGTH_LONG).show()
                         }
                         reader.close()
-                        warning.cancel()
+                        handler.post {
+                            mUiState.value = mUiState.value.copy(progress = null)
+                        }
                         return@Thread
+                    }
+
+                    done++
+                    val current = done
+                    handler.post {
+                        mUiState.value = mUiState.value.copy(
+                            progress = mUiState.value.progress?.copy(current = current)
+                        )
                     }
                 }
             }
             reader.close()
-            warning.cancel()
             handler.post {
+                mUiState.value = mUiState.value.copy(progress = null)
                 Toast.makeText(a, R.string.info_write_successful, Toast.LENGTH_LONG).show()
+                a.finish()
             }
-            a.finish()
         }.start()
     }
 
-    @Suppress("UNUSED_PARAMETER")
-    fun onWriteValueBlockTransferRestore(view: View) {
-        if (!checkSectorAndBlock(mVtrStageSector, mVtrStageBlock)) return
-        val stagingSector = mVtrStageSector.text.toString().toInt()
-        val stagingBlock = mVtrStageBlock.text.toString().toInt()
+    // ---------------------------------------------------------------------
+    // Value block transfer restore
+    // ---------------------------------------------------------------------
 
-        if (!checkSectorAndBlock(mVtrDestSector, mVtrDestBlock)) return
-        val destinationSector = mVtrDestSector.text.toString().toInt()
-        val destinationBlock = mVtrDestBlock.text.toString().toInt()
+    private fun onValueBlockTransferRestoreClick() {
+        val s = mUiState.value
+        if (!checkSectorAndBlock(s.vtrStagingSector, s.vtrStagingBlock)) return
+        val stagingSector = s.vtrStagingSector.toInt()
+        val stagingBlock = s.vtrStagingBlock.toInt()
+
+        if (!checkSectorAndBlock(s.vtrDestSector, s.vtrDestBlock)) return
+        val destinationSector = s.vtrDestSector.toInt()
+        val destinationBlock = s.vtrDestBlock.toInt()
 
         if (stagingSector == destinationSector && stagingBlock == destinationBlock) {
             Toast.makeText(this, R.string.info_staging_equal_destination, Toast.LENGTH_LONG).show()
@@ -995,11 +1080,11 @@ class WriteTag : BasicActivity() {
             return
         }
 
-        if (mVtrValue.text.toString() == "") {
+        if (s.vtrValue == "") {
             Toast.makeText(this, R.string.info_no_int_to_encode, Toast.LENGTH_LONG).show()
             return
         }
-        val value = mVtrValue.text.toString().toLong()
+        val value = s.vtrValue.toLong()
         if (value > Int.MAX_VALUE) {
             Toast.makeText(this, R.string.info_value_too_big, Toast.LENGTH_LONG).show()
             return
@@ -1009,7 +1094,7 @@ class WriteTag : BasicActivity() {
             return
         }
 
-        val addrText = mVtrAddr.text.toString()
+        val addrText = s.vtrAddress
         if (!addrText.matches(Regex("[0-9A-Fa-f]{2}"))) {
             Toast.makeText(this, R.string.info_addr_not_hex_byte, Toast.LENGTH_SHORT).show()
             return
@@ -1028,14 +1113,12 @@ class WriteTag : BasicActivity() {
         }
     }
 
-    @Suppress("UNUSED_PARAMETER")
-    fun onCloneUid(view: View) {
+    private fun onCloneUidClick() {
         val intent = Intent(this, CloneUidTool::class.java)
         startActivity(intent)
     }
 
-    @Suppress("UNUSED_PARAMETER")
-    fun onFactoryFormat(view: View) {
+    private fun onFactoryFormatClick() {
         val intent = Intent(this, KeyMapCreator::class.java)
         intent.putExtra(KeyMapCreator.EXTRA_KEYS_DIR, Common.getFile(Common.KEYS_DIR).absolutePath)
         intent.putExtra(KeyMapCreator.EXTRA_SECTOR_CHOOSER, false)
@@ -1097,21 +1180,25 @@ class WriteTag : BasicActivity() {
         checkDumpAgainstTag()
     }
 
-    @Suppress("UNUSED_PARAMETER")
-    fun onWriteValue(view: View) {
-        if (!checkSectorAndBlock(mSectorTextVB, mBlockTextVB)) {
+    // ---------------------------------------------------------------------
+    // Write value block
+    // ---------------------------------------------------------------------
+
+    private fun onWriteValueClick() {
+        val s = mUiState.value
+        if (!checkSectorAndBlock(s.vbSector, s.vbBlock)) {
             return
         }
 
-        val sector = mSectorTextVB.text.toString().toInt()
-        val block = mBlockTextVB.text.toString().toInt()
+        val sector = s.vbSector.toInt()
+        val block = s.vbBlock.toInt()
         if (block == 3 || block == 15 || (sector == 0 && block == 0)) {
             Toast.makeText(this, R.string.info_not_vb, Toast.LENGTH_LONG).show()
             return
         }
 
         try {
-            mNewValueTextVB.text.toString().toInt()
+            s.vbValue.toInt()
         } catch (e: Exception) {
             Toast.makeText(this, R.string.info_value_too_big, Toast.LENGTH_LONG).show()
             return
@@ -1121,10 +1208,11 @@ class WriteTag : BasicActivity() {
     }
 
     private fun writeValueBlock() {
+        val s = mUiState.value
         val reader = Common.checkForTagAndCreateReader(this) ?: return
-        val value = mNewValueTextVB.text.toString().toInt()
-        val sector = mSectorTextVB.text.toString().toInt()
-        val block = mBlockTextVB.text.toString().toInt()
+        val value = s.vbValue.toInt()
+        val sector = s.vbSector.toInt()
+        val block = s.vbBlock.toInt()
         val keys = Common.getKeyMap()?.get(sector) ?: run {
             reader.close()
             return
@@ -1133,12 +1221,12 @@ class WriteTag : BasicActivity() {
 
         if (keys[1] != null) {
             result = reader.writeValueBlock(
-                sector, block, value, mIncreaseVB.isChecked, keys[1]!!, true
+                sector, block, value, s.vbIncrease, keys[1]!!, true
             )
         }
         if (result == -1 && keys[0] != null) {
             result = reader.writeValueBlock(
-                sector, block, value, mIncreaseVB.isChecked, keys[0]!!, false
+                sector, block, value, s.vbIncrease, keys[0]!!, false
             )
         }
         reader.close()
@@ -1174,12 +1262,13 @@ class WriteTag : BasicActivity() {
     }
 
     private fun runValueTransferRestore() {
-        val stagingSector = mVtrStageSector.text.toString().toInt()
-        val stagingBlock = mVtrStageBlock.text.toString().toInt()
-        val destinationSector = mVtrDestSector.text.toString().toInt()
-        val destinationBlock = mVtrDestBlock.text.toString().toInt()
-        val value = mVtrValue.text.toString().toInt()
-        val address = mVtrAddr.text.toString().toInt(16)
+        val s = mUiState.value
+        val stagingSector = s.vtrStagingSector.toInt()
+        val stagingBlock = s.vtrStagingBlock.toInt()
+        val destinationSector = s.vtrDestSector.toInt()
+        val destinationBlock = s.vtrDestBlock.toInt()
+        val value = s.vtrValue.toInt()
+        val address = s.vtrAddress.toInt(16)
         val vb = encodeValueBlock(value, address)
 
         val keyMap = Common.getKeyMap() ?: return

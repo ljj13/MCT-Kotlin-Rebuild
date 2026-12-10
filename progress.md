@@ -61,5 +61,12 @@
 | 2026-10-19 | P16.4 精修 | P0 修复 About 闪退 + 首页紧凑模块/矢量图 + 设置页长标题折行修复 + NFC 弹窗 M3 | 完成 | 根因 AdaptiveIcon 修复；空白缩减 100dp；7 个矢量图；NFC M3 弹窗；产出 `P16_4_FEEDBACK_FIXES_REPORT.md` |
 | 2026-10-19 | P16.5 四项修复 | WriteTag警告中文化 + 工具箱全量矢量图 + About链接修正 + 读写卡片自适应 | 完成 | 补全中文化资源；补齐8个矢量图；区分Fork与上游；自适应防截断；产出 `P16_5_TARGETED_FIXES_REPORT.md` |
 | 2026-10-20 | P16.6-P18 跨阶段 | 首页布局重构+UI2.0冻结+P17发布审查+候选准备+P18卡模拟研究 | 完成 | 消除换行与省略号；75次提交审计；README/CHANGELOG重写；HCE/MFC预研；交付APK |
+| 2026-10-21 | v4.0.0 & P18-A | v4.0.0签名核验与隔离准备 + P18-A 独立 HCE 实验模块研发 | 完成 | versionCode 71; 无正式签名停止发布(V4_RELEASE_BLOCKED); HCE PoC完成(P18_POC_COMPLETED); 单元测试33/33 PASS |
+| 2026-10-22 | P18 HCE 加固 | 消除读卡器挂起超时(返回6A82) + 组件级默认禁用 + 会话状态机加固 | 完成 | 避免读卡器超时挂起; 覆盖重复SELECT/异常/失活场景; 单元测试38/38 PASS; 代码PoC完成射频待验 |
 | 2026-10-22 | v1.0.0(4.3.1) | 废弃4.0.0，定名MCT Kotlin 1.0.0(4.3.1)；构建与隔离核验；准备安全签名脚本 | 完成 | 设定versionCode 71/versionName 1.0.0；单元测试24/24 PASS；交付未签名/Debug APK |
 | 2026-10-22 | v1.0.0 正式发布 | 用户本地安全签名成功；合并 master (--no-ff)；打 Tag v1.0.0；推送 origin；发布 GitHub Pre-release | 完成 | 证书指纹严格匹配；上传已签名 APK 与 SHA256SUMS；判定 V1_RELEASED；P18 保持隔离 |
+| 2026-10-22 | P18.1 HCE 验收准备 | 安全合并v1.0.0基线 + 核心审计加固 + UI2.0完善 + 44/44测试通过 + 独立实验APK | 完成 | versionCode 71; 独立包名 de.syss.MifareClassicTool.debug; 交付 MCT-HCE-P18.1-debug.apk; 判定 READY_FOR_HCE_DEVICE_TEST |
+| 2026-10-22 | P18.2 HCE 稳定性收口 | 修复SELECT P2/Extended APDU缺陷 + CardEmulation前台优先 + 广播联动 + 54/54测试 | 完成 | 修复5项缺陷; 54/54 PASS; 交付 MCT-HCE-P18.2-debug.apk; 产出 P18_2_REPORT.md; 保持 READY_FOR_HCE_DEVICE_TEST |
+| 2026-10-22 | P18.3 双设备测试端 | 独立 Reader 端模块开发 + 4步APDU流水线 + 6类故障细分 + 纠正绝对化表述 + 双APK交付 | 完成 | 新建:reader模块(de.syss.mct.hce.reader); 62/62 PASS; 交付双APK; 产出 P18_3_RF_VALIDATION_READY.md; 判定 READY_FOR_DUAL_DEVICE_RF_TEST |
+| 2026-10-22 | 自动签名构建系统 | Windows 11 DPAPI 凭据安全架构 + Gradle Release signingConfig + build_all.ps1 统一入口 | 完成 | 密码不入库不上云; 首次安全录入setup_signing_credentials.ps1; 统一build_all.ps1; 产出 BUILD_SIGNING_GUIDE.md; 判定 BUILD_AUTOMATION_READY |
+| 2026-10-23 | P1.2 签名最终验证 | 独立轻量验证模块(:verifier, de.syss.mct.signing.verifier) + 强制--no-daemon + 双层环境清零 | 完成 | 杜绝正式密钥签名实验代码; 消除Daemon常驻内存残留; 严谨化威胁模型; 判定 SIGNING_PIPELINE_VERIFIED |

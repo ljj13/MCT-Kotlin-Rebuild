@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.syss.MifareClassicTool.Common
 import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.ui.components.MctSectionCard
 import de.syss.MifareClassicTool.ui.components.MctTopAppBar
@@ -77,13 +79,35 @@ data class DiffSectorItem(
     val blocks: List<DiffBlockItem> = emptyList()
 )
 
+/**
+ * P18-M1.5: structured counters from the M1Differ result, rendered as
+ * summary chips inside the semantic diff card. All counters are
+ * evidence-based: "unknown" never counts as a change.
+ */
+data class SemanticDiffStats(
+    val changedBlocks: Int,
+    val unknownBlocks: Int,
+    val sameBlocks: Int,
+    val oneSidedSectors: Int,
+    val changedValueBlocks: Int,
+    val changedAcSectors: Int
+)
+
 data class DiffToolUiState(
     val dump1Name: String? = null,
     val dump2Name: String? = null,
     val isDump1FromEditor: Boolean = false,
     val hideIdenticalSectors: Boolean = false,
     val diffPercentageText: String? = null,
-    val sectors: List<DiffSectorItem> = emptyList()
+    val sectors: List<DiffSectorItem> = emptyList(),
+    /**
+     * P18-M1.2: semantic diff report (M1Differ) - value blocks compared as
+     * numbers, AC verdict flips, three-state evidence semantics. Null when
+     * a semantic analysis is not possible for the given dumps.
+     */
+    val semanticDiffText: String? = null,
+    /** P18-M1.5: structured counters backing the summary chips. */
+    val semanticStats: SemanticDiffStats? = null
 )
 
 @Composable
@@ -197,13 +221,19 @@ fun DiffToolScreen(
                                 },
                                 modifier = Modifier.testTag("btn_expand_all")
                             ) {
-                                Text("全展开", style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    stringResource(R.string.diff_expand_all),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                             }
                             TextButton(
                                 onClick = { expandedSectors = emptySet() },
                                 modifier = Modifier.testTag("btn_collapse_all")
                             ) {
-                                Text("全折叠", style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    stringResource(R.string.diff_collapse_all),
+                                    style = MaterialTheme.typography.labelSmall
+                                )
                             }
                         }
                     }
@@ -211,6 +241,81 @@ fun DiffToolScreen(
             }
 
             Spacer(modifier = Modifier.height(10.dp))
+
+            // 1b. P18-M1.2: Semantic diff card (collapsible, hidden unless a
+            // semantic diff could be computed). Reuses the same screen - no
+            // parallel UI. P18-M1.5: structured summary chips + copy action.
+            if (state.semanticDiffText != null) {
+                val context = LocalContext.current
+                var semanticExpanded by remember { mutableStateOf(false) }
+                MctSectionCard(
+                    title = stringResource(R.string.diff_semantic_title),
+                    modifier = Modifier.testTag("card_semantic_diff")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (semanticExpanded) {
+                                stringResource(R.string.diff_semantic_collapse)
+                            } else {
+                                stringResource(R.string.diff_semantic_expand)
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .padding(vertical = 2.dp)
+                                .clickable { semanticExpanded = !semanticExpanded }
+                                .testTag("btn_toggle_semantic_diff")
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
+                        TextButton(
+                            onClick = {
+                                Common.copyToClipboard(
+                                    state.semanticDiffText, context, true
+                                )
+                            },
+                            modifier = Modifier.testTag("btn_copy_semantic_diff")
+                        ) {
+                            Text(
+                                stringResource(R.string.diff_semantic_copy),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+                    // Structured, evidence-based counters (P18-M1.5). The
+                    // report below is generated without key material, so
+                    // copying/sharing it is sanitized by construction.
+                    state.semanticStats?.let { stats ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .testTag("row_semantic_stats"),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            StatChip(stringResource(R.string.diff_stat_changed), stats.changedBlocks)
+                            StatChip(stringResource(R.string.diff_stat_unknown), stats.unknownBlocks)
+                            StatChip(stringResource(R.string.diff_stat_same), stats.sameBlocks)
+                            StatChip(stringResource(R.string.diff_stat_one_sided), stats.oneSidedSectors)
+                            StatChip(stringResource(R.string.diff_stat_value_changes), stats.changedValueBlocks)
+                            StatChip(stringResource(R.string.diff_stat_ac_changes), stats.changedAcSectors)
+                        }
+                    }
+                    AnimatedVisibility(visible = semanticExpanded) {
+                        Text(
+                            text = state.semanticDiffText,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .testTag("text_semantic_diff_report")
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
 
             // 2. Comparison Result List
             if (state.sectors.isEmpty()) {
@@ -229,9 +334,9 @@ fun DiffToolScreen(
                     ) {
                         Text(
                             text = if (state.dump1Name != null && state.dump2Name != null) {
-                                "无不同扇区 (或已勾选隐藏相同扇区)"
+                                stringResource(R.string.diff_empty_none)
                             } else {
-                                "请选择两个转储文件"
+                                stringResource(R.string.diff_empty_select)
                             },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
@@ -239,7 +344,7 @@ fun DiffToolScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "点击上方按钮选择两个转储文件（Dump 1 与 Dump 2），MCT 将逐扇区、逐字节精准比对差异。",
+                            text = stringResource(R.string.diff_empty_hint),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -292,16 +397,28 @@ fun DiffToolScreen(
                                         // Sector Status Badge
                                         when {
                                             sector.isOnlyInDump1 -> {
-                                                SectorBadge("仅在 Dump 1", Color(0xFFFFCCBC), Color(0xFFD84315))
+                                                SectorBadge(
+                                    stringResource(R.string.diff_only_in_dump1),
+                                    Color(0xFFFFCCBC), Color(0xFFD84315)
+                                                )
                                             }
                                             sector.isOnlyInDump2 -> {
-                                                SectorBadge("仅在 Dump 2", Color(0xFFFFCCBC), Color(0xFFD84315))
+                                                SectorBadge(
+                                    stringResource(R.string.diff_only_in_dump2),
+                                    Color(0xFFFFCCBC), Color(0xFFD84315)
+                                                )
                                             }
                                             sector.isIdentical -> {
-                                                SectorBadge("完全一致", Color(0xFFC8E6C9), Color(0xFF2E7D32))
+                                                SectorBadge(
+                                    stringResource(R.string.diff_identical),
+                                    Color(0xFFC8E6C9), Color(0xFF2E7D32)
+                                                )
                                             }
                                             else -> {
-                                                SectorBadge("${sector.diffCount} 处不同", Color(0xFFFFCDD2), Color(0xFFC62828))
+                                                SectorBadge(
+                                    stringResource(R.string.diff_n_changes, sector.diffCount),
+                                    Color(0xFFFFCDD2), Color(0xFFC62828)
+                                                )
                                             }
                                         }
                                     }
@@ -355,6 +472,21 @@ private fun SectorBadge(text: String, bgColor: Color, textColor: Color) {
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = textColor
+        )
+    }
+}
+
+/** P18-M1.5: compact label:value counter chip for the semantic summary row. */
+@Composable
+private fun StatChip(label: String, value: Int) {
+    Surface(
+        shape = MaterialTheme.shapes.extraSmall,
+        color = MaterialTheme.colorScheme.secondaryContainer
+    ) {
+        Text(
+            text = "$label $value",
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
     }
 }

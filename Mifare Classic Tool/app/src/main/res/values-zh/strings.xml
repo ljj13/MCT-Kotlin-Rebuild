@@ -546,4 +546,75 @@
     <string name="text_key_files">密钥文件</string>
     <string name="text_choose_file_type">选择文件格式</string>
 
+    <!-- P18: HCE Emulation Strings (Chinese) -->
+    <string name="title_activity_hce">HCE 实验室 (实验性)</string>
+    <string name="hce_service_description">MCT HCE 实验室 (自定义 ISO-DEP 模拟)</string>
+    <string name="hce_aid_group_description">MCT ISO-DEP 测试 AID</string>
+    <string name="hce_notice_text">ISO-DEP 实验功能，不支持直接模拟 MIFARE Classic。标准 Android HCE 仅工作在 ISO-DEP (ISO 14443-4) APDU 协议层，受系统与 NFC 控制器硬件限制，无法直接模拟 MIFARE Classic 物理卡片或加密门禁扇区，仅供自有兼容读卡器测试。</string>
+    <string name="hce_toggle_title">启用 HCE 测试服务</string>
+    <string name="hce_status_active">HCE 服务已激活 (监听中)</string>
+    <string name="hce_status_active_desc">测试 AID: F04D43540001 · 正在等待外部读卡器 APDU 指令</string>
+    <string name="hce_status_dormant">HCE 服务已休眠 (关闭中)</string>
+    <string name="hce_status_dormant_desc">服务处于休眠状态，开启后可响应外部实验读卡器</string>
+    <string name="hce_logs_title">APDU 实时通信日志</string>
+    <string name="hce_clear_logs">清空日志</string>
+    <string name="hce_logs_empty">尚未接收到 APDU 指令。贴近兼容的 ISO-DEP 读卡器并发送 SELECT AID 进行测试。</string>
+    <string name="hce_recent_results_title">最近核心指令执行结果</string>
+    <string name="hce_last_select">最近 SELECT AID</string>
+    <string name="hce_last_get_data">最近 GET DATA</string>
+    <string name="hce_last_echo">最近 ECHO</string>
+    <string name="hce_no_record">暂无记录</string>
+    <string name="hce_copy_diagnostics">复制脱敏诊断信息</string>
+    <string name="hce_diagnostics_copied">已复制脱敏诊断信息至剪贴板</string>
+    <string name="hce_compat_title">Android HCE 兼容性与硬件支持</string>
+    <string name="hce_compat_supported">系统原生支持 HCE (ISO-DEP)</string>
+    <string name="hce_compat_unsupported">系统不支持或未声明 HCE 特性</string>
+    <string name="hce_nfc_disabled_warning">注意：当前系统 NFC 处于关闭状态，请先在手机系统设置中开启 NFC。</string>
+    <string name="hce_loopback_test_title">执行内存协议自检 (非射频测试)</string>
+    <string name="hce_loopback_test_desc">纯内存模拟发送 SELECT、GET DATA、ECHO 等 5 条指令验证内部状态机（不涉及射频硬件）</string>
+    <string name="hce_loopback_test_success">内存状态机自检完成：5 条测试指令逻辑全部通过 (需双设备测试物理射频)</string>
+    <string name="hce_quick_apdu_title">常用测试 APDU 快捷复制 (用于读卡端)</string>
+    <string name="hce_copy_cmd_success">已复制 APDU 指令至剪贴板: %1$s</string>
+    <string name="hce_preferred_service_active">前台优先偏好已注册 (CardEmulation.setPreferredService)</string>
+    <string name="hce_preferred_service_inactive">前台优先偏好未注册或申请未通过</string>
+    <!-- P18-M1.4 M1 诊断界面 -->
+    <string name="m1_diagnostics_card_overview">卡片概览</string>
+    <string name="m1_diagnostics_uid">UID（已遮罩）</string>
+    <string name="m1_diagnostics_capacity">容量</string>
+    <string name="m1_diagnostics_guessed_from_dump">依据 dump 推测</string>
+    <string name="m1_diagnostics_sectors_blocks">扇区 / 块数量</string>
+    <string name="m1_diagnostics_read_not_read">已读 / 未读（块）</string>
+    <string name="m1_diagnostics_ac_restricted">AC 证实受限扇区</string>
+    <string name="m1_diagnostics_invalid_ac">非法 AC 扇区</string>
+    <string name="m1_diagnostics_unknown_sectors">无密钥扇区</string>
+    <string name="m1_diagnostics_value_blocks">值块数量</string>
+    <string name="m1_diagnostics_sector_details">扇区详情（点击展开）</string>
+    <string name="m1_diagnostics_sector_unknown">未知 - 无认证成功证据，无法下结论</string>
+    <string name="m1_diagnostics_sector_partial">部分读取 - trailer 不可读</string>
+    <string name="m1_diagnostics_sector_invalid_ac">trailer 已读，但访问条件字节非法</string>
+    <string name="m1_diagnostics_sector_restricted">访问受限（AC 行 111：任何密钥均不可读）</string>
+    <string name="m1_diagnostics_sector_cause_unknown">未读取 - 原因未知（已知密钥或预持有密钥仍可能读取）</string>
+    <string name="m1_diagnostics_sector_ok">正常 - 全部块已读取</string>
+    <!-- P18-M1.5 DiffTool 语义对比与界面文案 -->
+    <string name="diff_expand_all">全部展开</string>
+    <string name="diff_collapse_all">全部折叠</string>
+    <string name="diff_semantic_title">语义对比 (M1)</string>
+    <string name="diff_semantic_expand">展开</string>
+    <string name="diff_semantic_collapse">收起</string>
+    <string name="diff_semantic_copy">复制报告</string>
+    <string name="diff_semantic_copied">语义对比报告已复制</string>
+    <string name="diff_empty_none">没有不同的扇区（或相同扇区已被隐藏）</string>
+    <string name="diff_empty_select">请选择两个转储文件进行对比</string>
+    <string name="diff_empty_hint">在上方选择 Dump 1 与 Dump 2。MCT 将逐扇区、逐字节比对，并给出基于证据的语义对比（值块、访问条件）。</string>
+    <string name="diff_only_in_dump1">仅在 Dump 1</string>
+    <string name="diff_only_in_dump2">仅在 Dump 2</string>
+    <string name="diff_identical">完全一致</string>
+    <string name="diff_n_changes">%1 个块不同</string>
+    <string name="diff_stat_changed">变化</string>
+    <string name="diff_stat_unknown">未知</string>
+    <string name="diff_stat_same">相同</string>
+    <string name="diff_stat_one_sided">单侧</string>
+    <string name="diff_stat_value_changes">值块变化</string>
+    <string name="diff_stat_ac_changes">AC 变化</string>
+
 </resources>

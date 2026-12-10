@@ -47,6 +47,7 @@ import androidx.core.text.HtmlCompat
 import de.syss.MifareClassicTool.Common
 import de.syss.MifareClassicTool.MCReader
 import de.syss.MifareClassicTool.R
+import de.syss.MifareClassicTool.ui.m1diagnostics.M1DiagnosticsActivity
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.ArrayList
@@ -215,6 +216,10 @@ class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
             }
             R.id.menuDumpEditorAccessConditions -> {
                 showAC()
+                true
+            }
+            R.id.menuDumpEditorM1Diagnostics -> {
+                openM1Diagnostics()
                 true
             }
             R.id.menuDumpEditorValueBlocksAsInt -> {
@@ -657,6 +662,21 @@ class DumpEditor : BasicActivity(), IActivityThatReactsToSave {
 
     private fun openBccTool() {
         val intent = Intent(this, BccTool::class.java)
+        startActivity(intent)
+    }
+
+    /**
+     * P18-M1.1: open the read-only M1 semantic diagnostics screen for the
+     * current dump. Purely offline: no tag I/O, no writes.
+     */
+    private fun openM1Diagnostics() {
+        val err = checkDumpAndUpdateLines()
+        if (err != 0) {
+            Common.isValidDumpErrorToast(err, this)
+            return
+        }
+        val intent = Intent(this, M1DiagnosticsActivity::class.java)
+        intent.putExtra(de.syss.MifareClassicTool.ui.m1diagnostics.EXTRA_M1_DIAG_DUMP, mLines)
         startActivity(intent)
     }
 

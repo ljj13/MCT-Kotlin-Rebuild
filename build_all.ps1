@@ -1,16 +1,15 @@
 ﻿<#
 .SYNOPSIS
-    MCT-Kotlin-Rebuild 自动化构建、自动签名与安全校验系统 (master 主干版, P1.3 最小安全移植)
+    MCT-Kotlin-Rebuild 自动化构建、自动签名与安全校验系统 (P1.1 安全收口版)
 
 .DESCRIPTION
-    支持 Debug、Release 生产签名、TestSign 独立签名链路验证与 VerifyOnly 独立校验。
-    本脚本为从 feature/nfc-emulation 移植的通用签名与构建能力，已剥离 P18 HCE/Reader
-    等未发布实验代码路径；实验性开发请继续在 feature 分支进行。
-    正式 Release 签名要求显式指定，并实施分支白名单与 Manifest 实验组件过滤。
+    支持 Debug、P18 双实验包 (HCE + Reader)、Release 生产签名及 TestSign 独立签名链路验证。
+    默认采用安全开发模式 (-Target P18)，不默认解锁 Release 签名私钥。
+    正式 Release 签名要求显式指定，并实施分支白名单、Manifest 实验组件过滤与包名版本强校验。
     构建产物与发布产物严格分目录存储，保护根目录 v1.0.0 正式包与 SHA256SUMS.txt 不可变。
 
 .PARAMETER Target
-    构建目标: Debug (默认安全目标), Release, TestSign, VerifyOnly
+    构建目标: P18 (默认安全开发目标), Debug, Release, Reader, All, TestSign, VerifyOnly
 
 .PARAMETER SkipTests
     跳过构建前的单元测试运行 (默认运行)
@@ -19,13 +18,13 @@
     在构建前执行 gradlew clean
 
 .PARAMETER AllowExperimentalRelease
-    [危险] 强制允许从非主干分支构建 Release 包 (默认严格拦截)
+    [危险] 强制允许从非主干实验分支构建 Release 包 (默认严格拦截)
 #>
 
 [CmdletBinding()]
 param(
-    [ValidateSet("Debug", "Release", "TestSign", "VerifyOnly")]
-    [string]$Target = "Debug",
+    [ValidateSet("P18", "Debug", "Release", "Reader", "All", "TestSign", "VerifyOnly")]
+    [string]$Target = "P18",
 
     [switch]$SkipTests,
     [switch]$Clean,
@@ -38,8 +37,9 @@ $rootDir = $PSScriptRoot
 $mctDir = Join-Path $rootDir "Mifare Classic Tool"
 $distDir = Join-Path $rootDir "dist"
 
-$distReleaseDir  = Join-Path $distDir "release"
-$distDebugDir    = Join-Path $distDir "debug"
+$distReleaseDir = Join-Path $distDir "release"
+$distExpDir     = Join-Path $distDir "experimental"
+$distDebugDir   = Join-Path $distDir "debug"
 $distTestSignDir = Join-Path $distDir "test-sign"
 
 $keystorePath = "G:\Environments\Signing\MCT-Kotlin-release.p12"
@@ -66,12 +66,12 @@ if (-not (Test-Path $gradlew)) {
     exit 1
 }
 
-foreach ($d in @($distDir, $distReleaseDir, $distDebugDir, $distTestSignDir)) {
+foreach ($d in @($distDir, $distReleaseDir, $distExpDir, $distDebugDir, $distTestSignDir)) {
     if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
 }
 
 Write-Host "================================================================================" -ForegroundColor Cyan
-Write-Host "  MCT-Kotlin-Rebuild 自动化构建与签名系统 (master 主干版)" -ForegroundColor Cyan
+Write-Host "  MCT-Kotlin-Rebuild 自动化构建与签名系统 (P1.1 安全收口版)" -ForegroundColor Cyan
 Write-Host "================================================================================" -ForegroundColor Cyan
 Write-Host "构建目标 (Target): $Target"
 Write-Host "Android SDK:       $androidHome"
@@ -117,8 +117,8 @@ if ($Target -eq "VerifyOnly") {
     exit 0
 }
 
-# 3. 正式 Release 生产安全检查 (针对 Release)
-if ($Target -eq "Release") {
+# 3. 正式 Release 生产安全检查 (针对 Release 与 All)
+if ($Target -in @("Release", "All")) {
     $currentBranch = (git rev-parse --abbrev-ref HEAD 2>$null).Trim()
     $isReleaseBranch = ($currentBranch -eq "master") -or ($currentBranch -like "release/*") -or ($currentBranch -like "hotfix/*")
 
@@ -127,6 +127,7 @@ if ($Target -eq "Release") {
         Write-Host "********************************************************************************" -ForegroundColor Red
         Write-Host " [安全拦截] 严禁从研发/实验分支 ($currentBranch) 签发生产 Release 包！" -ForegroundColor Red
         Write-Host " 正式 Release 签名仅允许在经过全面代码审计的主干/发布基线 (master 或 release/*) 上执行。" -ForegroundColor Red
+        Write-Host " 当前分支包含实验性代码 (P18 HCE 实验室 / Reader 测试端)。" -ForegroundColor Red
         Write-Host " 如需验证自动签名流水线，请使用测试验证目标:" -ForegroundColor Yellow
         Write-Host "     .\build_all.ps1 -Target TestSign" -ForegroundColor Yellow
         Write-Host "********************************************************************************" -ForegroundColor Red
@@ -151,9 +152,10 @@ if ($Target -eq "Release") {
     }
 }
 
-# 4. 获取签名凭据 (仅在需要私钥的 Target: Release, TestSign 时读取)
+# 4. 获取签名凭据 (仅在需要私钥的 Target: Release, All, TestSign 时读取)
 $releasePassword = $null
-if ($Target -in @("Release", "TestSign")) {
+if ($Target -in @("Release", "All", "TestSign")) {
+    # Windows PowerShell 5.1 默认不加载该程序集，pwsh 7 无需但重复加载无害
     Add-Type -AssemblyName System.Security
     if (Test-Path $secretFile) {
         try {
@@ -214,7 +216,7 @@ try {
     # -------------------------------------------------------------------------
     # 5.1 生产 Release 正式包构建与签名 (受分支安全门禁保护)
     # -------------------------------------------------------------------------
-    if ($Target -eq "Release") {
+    if ($Target -in @("Release", "All")) {
         Write-Host ">>> 构建正式版 Release APK 并自动签名 (使用 --no-daemon)..." -ForegroundColor Yellow
         $env:MCT_KEYSTORE_PATH = $keystorePath
         $env:MCT_KEYSTORE_PASSWORD = $releasePassword
@@ -269,7 +271,7 @@ try {
     # -------------------------------------------------------------------------
     if ($Target -eq "TestSign") {
         Write-Host ">>> 构建独立签名验证产物 (:verifier, 严禁触碰生产包名与实验代码)..." -ForegroundColor Yellow
-
+        
         try {
             & $gradlew :verifier:assembleRelease --no-daemon
             if ($LASTEXITCODE -ne 0) {
@@ -321,9 +323,9 @@ try {
     }
 
     # -------------------------------------------------------------------------
-    # 5.3 构建主应用 Debug 变体 APK (master 默认安全目标)
+    # 5.3 构建主应用 Debug 变体 APK
     # -------------------------------------------------------------------------
-    if ($Target -eq "Debug") {
+    if ($Target -in @("Debug", "All")) {
         Write-Host ">>> 构建主应用 Debug 变体 APK (开发测试专用)..." -ForegroundColor Yellow
         & $gradlew :app:assembleDebug
         if ($LASTEXITCODE -ne 0) {
@@ -342,6 +344,68 @@ try {
         }
     }
 
+    # -------------------------------------------------------------------------
+    # 5.4 构建 P18 HCE 模拟端与 Reader 读卡端双实验 APK (默认安全目标)
+    # -------------------------------------------------------------------------
+    if ($Target -in @("P18", "All")) {
+        Write-Host ">>> 构建 P18 HCE 模拟端与 Reader 读卡端双实验 APK..." -ForegroundColor Yellow
+        & $gradlew :app:assembleDebug :reader:assembleDebug
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error "P18 双 APK 构建失败！"
+            exit 1
+        }
+
+        $hceDebugApk = Join-Path $mctDir "app\build\outputs\apk\debug\app-debug.apk"
+        $readerDebugApk = Join-Path $mctDir "reader\build\outputs\apk\debug\reader-debug.apk"
+
+        $targetHceApk = Join-Path $distExpDir "MCT-HCE-P18.3-debug.apk"
+        $targetReaderApk = Join-Path $distExpDir "MCT-HCE-Reader-P18.3-debug.apk"
+
+        Copy-Item $hceDebugApk -Destination $targetHceApk -Force
+        Copy-Item $readerDebugApk -Destination $targetReaderApk -Force
+
+        # 同时同步至根目录供便捷获取
+        Copy-Item $targetHceApk -Destination (Join-Path $rootDir "MCT-HCE-P18.3-debug.apk") -Force
+        Copy-Item $targetReaderApk -Destination (Join-Path $rootDir "MCT-HCE-Reader-P18.3-debug.apk") -Force
+
+        $builtArtifacts += [PSCustomObject]@{
+            Name = "MCT-HCE-P18.3-debug.apk"
+            Path = $targetHceApk
+            Type = "HCE Emulator (Android Debug Key)"
+            TargetDir = $distExpDir
+        }
+        $builtArtifacts += [PSCustomObject]@{
+            Name = "MCT-HCE-Reader-P18.3-debug.apk"
+            Path = $targetReaderApk
+            Type = "HCE Reader (Android Debug Key)"
+            TargetDir = $distExpDir
+        }
+    }
+
+    # -------------------------------------------------------------------------
+    # 5.5 仅构建 Reader 读卡端
+    # -------------------------------------------------------------------------
+    if ($Target -eq "Reader") {
+        Write-Host ">>> 仅构建 Reader 读卡端实验 APK..." -ForegroundColor Yellow
+        & $gradlew :reader:assembleDebug
+        if ($LASTEXITCODE -ne 0) {
+            Write-Error ":reader:assembleDebug 构建失败！"
+            exit 1
+        }
+        $readerDebugApk = Join-Path $mctDir "reader\build\outputs\apk\debug\reader-debug.apk"
+        $targetReaderApk = Join-Path $distExpDir "MCT-HCE-Reader-P18.3-debug.apk"
+
+        Copy-Item $readerDebugApk -Destination $targetReaderApk -Force
+        Copy-Item $targetReaderApk -Destination (Join-Path $rootDir "MCT-HCE-Reader-P18.3-debug.apk") -Force
+
+        $builtArtifacts += [PSCustomObject]@{
+            Name = "MCT-HCE-Reader-P18.3-debug.apk"
+            Path = $targetReaderApk
+            Type = "HCE Reader (Android Debug Key)"
+            TargetDir = $distExpDir
+        }
+    }
+
 } finally {
     Pop-Location
     $releasePassword = $null
@@ -350,6 +414,7 @@ try {
 # 6. 生成分目录 SHA256 校验清单 (绝不覆盖根目录发布基线 SHA256SUMS.txt)
 Write-Host ">>> 更新构建产物分目录 SHA256SUMS.txt..." -ForegroundColor Yellow
 
+# 分目录汇总
 $grouped = $builtArtifacts | Group-Object TargetDir
 foreach ($grp in $grouped) {
     $dirPath = $grp.Name

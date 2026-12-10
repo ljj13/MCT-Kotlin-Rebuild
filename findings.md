@@ -796,6 +796,26 @@ P14 的 `DumpEditorPrototypeComposeTest` 不能记为通过。它在 `pnq47xf689
   - 确立最佳工程演进路线：**采纳路线 B（MCT 作为外设模拟器前端）**，未来版本通过蓝牙 BLE 控制 ChameleonUltra 等便携硬件实现全协议卡模拟；
   - 产出 `docs/p18/P18_NFC_EMULATION_FEASIBILITY.md`。
 
+## 29. v4.0.0 发布审查与 P18-A HCE 实验模块研发结论
+
+- **v4.0.0 版本与签名审计结论 (`V4_RELEASE_BLOCKED`)**：
+  - 设定 `versionCode 71`、`versionName 4.0.0`，核验 Release Manifest 排除 DumpEditorPrototype，更新 README 与 CHANGELOG；
+  - 经全面审计，工程与宿主无正式 Release 签名 Keystore。根据任务授权停止条件，禁止使用 Debug 证书或临时生成的弃用私钥充当公开版本长期签名；
+  - 停止正式 Tag / 推送 / GitHub Release 流程，判定为 `V4_RELEASE_BLOCKED`，生成并归档 `SHA256SUMS.txt` 与交付 APK（Debug 已签名可装，Release 未签名不可装），等待用户提供并妥善备份正式签名身份后再行签发。
+- **P18-A HCE 实验模块研发结论 (`P18_POC_COMPLETED`)**：
+  - 在独立分支 `feature/nfc-emulation` 上完成标准 ISO-DEP 卡模拟 PoC（`de.syss.MifareClassicTool.emulation`）；
+  - 注册专有测试 AID `F04D43540001`（ASCII "MCT"），实现 `SELECT AID`、`GET DATA` 与 `ECHO` 纯函数 APDU 命令分发器 (`ApduDispatcher`)；
+  - 实现基于 `HostApduService` 的 `HceEmulationService`，默认休眠，带实时 APDU 日志监控 UI (`HceScreen`/`HceActivity`)；
+  - 编写 `ApduDispatcherTest` 9 项全覆盖用例全部通过，全工程 JVM 单元测试扩充至 33/33 PASS，AndroidTest 静态编译通过；
+  - 产出 `docs/p18/P18_HCE_POC_REPORT.md`，明确与 MIFARE Classic 物理卡片在协议、硬件和 UID 层面的本质区别。
+
+## 30. P18 HCE 安全加固与超时规避审计结论
+
+- **彻底消除读卡器挂起超时**：废止返回 `null` 引发的异步挂起与读卡器 FWT 超时，未激活时立即响应 `6A 82`；
+- **组件级默认禁用**：在 Manifest 声明 `android:enabled="false"`，结合 `PackageManager.setComponentEnabledSetting` 动态刷新硬件 NFC 路由表（NCI Routing Table），实现系统级零唤醒；
+- **会话状态机加固**：建立 `isSelected` 会话管理，正确处理重复 `SELECT AID` 会话重置、未选定即发送指令拦截（`69 82`）、异常长度（`67 00`）及服务失活（`LINK_LOSS`/`DESELECTED`）事件；
+- **全量测试与状态**：`ApduDispatcherTest` 增至 14 项全绿，全工程 JVM 单元测试总数达到 **38/38 PASS**。HCE 保持“代码 PoC 完成、射频通信待验证”状态，所有改动完全隔离在 `feature/nfc-emulation` 分支。
+
 ## 31. MCT v1.0.0（4.3.1）版本重定名与正式发布收口结论
 
 - **版本命名正式收口**：
@@ -814,22 +834,94 @@ P14 的 `DumpEditorPrototypeComposeTest` 不能记为通过。它在 `pnq47xf689
   - 准确报告 `V1_RELEASE_BLOCKED_SIGNING`，提供本地生成正式签名的安全交互指引；
   - `feature/nfc-emulation` 分支保持物理独立，master 与历史基线 Tag `v4.3.1-kotlin-migration-baseline` 绝对未修改。
 
-## 32. MCT Kotlin v1.0.0（4.3.1）GitHub 正式发布结果 (`V1_RELEASED`)
+## 33. P18.1 MCT HCE 实验室功能完善与实机验收准备结论 (`READY_FOR_HCE_DEVICE_TEST`)
 
-- **正式签名与指纹验证**：
-  - 用户在本地终端安全运行 `sign_release.ps1`，成功使用正式 Keystore（`MCT-Kotlin-release.p12`）完成 V1+V2 签名；
-  - 经 `apksigner verify --verbose --print-certs` 校验，证书 SHA-256 严格匹配：`1B:5D:A7:2B:57:85:97:71:A7:51:75:E6:4D:82:54:72:07:5F:C6:01:6A:E6:C1:8F:1B:A5:CE:DE:A4:76:91:04`；
-  - 产出最终签名 APK `MCT-Kotlin-v1.0.0.apk`（大小 `9,175,311` 字节，SHA-256: `F409477C895443685B8A491AF3A49B634EE4A3ADCD71EA94D29267C162B9431B`）。
-- **合并 master 与创建 Tag**：
-  - 在 `master` 上显式执行 `git merge --no-ff feature/compose-modernization`，生成合并提交 `100fb8c`；
-  - 创建不可变 annotated Tag `v1.0.0`，包含完整的版本说明与上游基线致敬；
-  - 成功将 `master` 与 `v1.0.0` 推送至用户 Fork 远程仓库（`https://github.com/ljj13/MCT-Kotlin-Rebuild.git`）。
-- **GitHub Release 发布成功**：
-  - 成功创建 GitHub Pre-release：`https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.0.0`；
-  - 完整上传附件 `MCT-Kotlin-v1.0.0.apk` 与 `SHA256SUMS.txt`；
-  - 最终状态判定为 **`V1_RELEASED`**。
-- **P18 研发状态**：
-  - `feature/nfc-emulation` 严格隔离未混入 master，状态为 **`P18_POC_COMPLETED`**。
+- **基线检查与分支同步**：
+  - 确认 `v1.0.0` Tag 指向提交 `100fb8c`，master 与正式发布版本绝对未改写；
+  - 在 `feature/nfc-emulation` 分支上通过显式合并 `master` 生成提交 `fd9c24c`，安全同步 1.0.0 发布基线配置与多语言元数据，原有实验提交完全保留。
+- **HCE 核心功能加固与调用链审计**：
+  - **默认禁用与动态路由**：Manifest 声明 `android:enabled="false"`，`PackageManager.setComponentEnabledSetting` 动态刷新 NCI 路由表；禁用时 1ms 响应 `6A 82` 彻底规避读卡器超时挂起；
+  - **重启状态一致性**：在 `HceEmulationService.onCreate()` 中调用 `HceManager.init(this)`，对齐偏好与系统组件真实状态；
+  - **状态机与会话完备性**：严格按照 ISO/IEC 7816-4 规范，未选择即发送数据指令拦截返回 `69 82`，错误 CLA 返回 `6E 00`，错误 INS 返回 `6D 00`，异常长度返回 `67 00`，短帧返回 `6F 00`；`onDeactivated` 自动复位 `isSelected = false`；
+  - **并发与生命周期安全**：核心方法均加 `@Synchronized` 保护，日志上限锁定 50 条；实现 `getSanitizedDiagnostics(context)`，零敏感密钥与真实凭据记录。
+- **KernelSU 风格 UI 2.0 完善**：
+  - 明确警示标注：**“ISO-DEP 实验功能，不支持直接模拟 MIFARE Classic”**；
+  - 补齐 Android HCE 兼容性与 NFC 硬件检测、服务动态启闭卡片、专有测试 AID (`F04D43540001`) 与协议参数卡片、最近一次 SELECT/GET DATA/ECHO 执行结果监控、APDU 实时通信检查器与清空日志功能；
+  - 提供“复制脱敏诊断信息”功能，一键将结构化诊断信息复制至剪贴板。
+- **全量自动化测试与构建**：
+  - 全工程 JVM 单元测试扩充至 **44/44 PASS**（`ApduDispatcherTest` 扩至 20 项，覆盖边界、状态机、启停、容量限制与 8 线程并发）；
+  - `compileDebugAndroidTestKotlin` 静态编译 100% 通过；
+  - 采用独立 `applicationIdSuffix ".debug"`（包名 `de.syss.MifareClassicTool.debug`），避免覆盖已发布的正式版；
+  - 生成实验包 `MCT-HCE-P18.1-debug.apk`（12,999,035 字节，SHA-256: `D8C2E2A04B2E8168772049B178B1B9931244F11DD1BEC44ECB38CEC10BAF2CE7`，Debug 签名）；
+  - 产出双设备实机射频测试指南 `P18_1_HCE_VALIDATION_READY.md`，状态定级为 **`READY_FOR_HCE_DEVICE_TEST`**。
+
+## 34. P18.2 MCT HCE 实验室自主研发与稳定性收口结论 (`READY_FOR_HCE_DEVICE_TEST`)
+
+- **深层缺陷治理与契约对齐**：
+  - 修复 SELECT AID P2 变种未识别缺陷，完备支持 `P2=0x00`、`P2=0x02` 及 `P2=0x0C` (无 FCI 模板纯返回 9000)；
+  - 重构 `CommandApdu.parse`，支持 ISO/IEC 7816-4 Short APDU 与 Extended APDU (2 字节 Lc/Le，支持超过 255 字节的长载荷传输)；
+  - 引入 `CardEmulation.setPreferredService(Activity, ComponentName)` 前台优先锁定机制，在 `HceActivity.onResume()` 自动申请前台独占路由，消除多 HCE 应用时的 AID 路由歧义；
+  - 在 `HceActivity` 注册 `NfcAdapter.ACTION_ADAPTER_STATE_CHANGED` 动态广播监听，联动 `HceManager.isNfcHardwareEnabled` 实现系统 NFC 开关毫秒级实时响应；
+  - 支持标准 CPLC (Tag 9F7F) 芯片生命周期合成查询；
+  - 增加单机 `runLoopbackSelfTest()` 纯内存协议闭环自测，允许用户无需第二台读卡设备一键验证状态机与日志流。
+- **自动化测试扩充**：
+  - JVM 单元测试扩充至 **54/54 PASS**（`ApduDispatcherTest` 扩充至 30 项，全覆盖 P2 变种、Extended APDU、300B 长载荷、Case 2E/4E/4S、脏尾拦截、CPLC 查询与 10 次启停压力）；
+  - AndroidTest 编译通过（`compileDebugAndroidTestKotlin` SUCCESS）。
+- **实验产物与交付**：
+  - 生成独立实验包 `MCT-HCE-P18.2-debug.apk`（14,176,250 字节，SHA-256: `336B2399F06B57CE0A16DEC4F4838E96A2D497C0B70942FA178FF4126799583B`，Debug 签名）；
+  - 输出完整报告 `P18_2_REPORT.md`，状态定级为 **`READY_FOR_HCE_DEVICE_TEST`**。
+
+## 35. P18.3 MCT HCE 双设备射频测试工具开发与验收准备结论 (`READY_FOR_DUAL_DEVICE_RF_TEST`)
+
+- **独立 NFC Reader 测试端工程落地 (`:reader`)**：
+  - 在项目中建立独立子模块 `:reader`（包名 `de.syss.mct.hce.reader`），基于 `NfcAdapter.enableReaderMode`（`FLAG_READER_NFC_A | FLAG_READER_SKIP_NDEF_CHECK`）与 `IsoDep` 实现高灵敏度主动读卡引擎；
+  - 自动执行 4 步测试流水线：SELECT AID (`00A4040006F04D43540001`) -> GET DATA Block 2 (`00CA000210`) -> ECHO (`8000000004DEADBEEF`) -> CPLC (`00CA9F7F1C`)；
+  - 实现 6 类故障精准细分诊断模型（`NO_TAG_DISCOVERED`、`NOT_ISO_DEP`、`CONNECT_FAILED`、`SELECT_AID_FAILED`、`GET_DATA_FAILED`/`ECHO_FAILED`、`TIMEOUT_OR_DISCONNECTED`），支持一键复制完整脱敏 Markdown 报告；
+  - 采用 KernelSU 风格 UI 2.0，提供动态读卡开关、目标动态 UID 与最大载荷检测、APDU 交互毫秒耗时与状态字展示。
+- **HCE 模拟端复核与表述严谨化修正**：
+  - 纠正绝对化表述：将“前台独占路由”修正为“前台优先偏好已注册 (CardEmulation.setPreferredService)”；将“单机自检证明射频正常”修正为“内存协议状态机自检 (非射频测试)”，明确提示内存自检不产生射频信号；
+  - 明确 Extended APDU 在真实硬件下的物理限制（硬件射频帧缓冲区普遍为 261~512 字节），实机测试以短报文为基准。
+- **全量自动化测试与构建**：
+  - JVM 单元测试总数扩充至 **62/62 PASS**（`:reader` 8/8 PASS，`:app` 54/54 PASS）；
+  - AndroidTest 静态编译通过。
+- **双 APK 交付材料**：
+  - HCE 模拟端：`MCT-HCE-P18.3-debug.apk`（14,117,838 字节，SHA-256: `BB1D62A8719F4A742472387D71A996CC47C9E7BE20CC6A0C12675432D694A5B0`，包名 `de.syss.MifareClassicTool.debug`）；
+  - Reader 读卡端：`MCT-HCE-Reader-P18.3-debug.apk`（10,667,290 字节，SHA-256: `EA2875A8A27E34DEE5637FB5C62B51ECABD0F4E4319C1A4FB327D3481E034438`，包名 `de.syss.mct.hce.reader`）；
+  - 均采用 Android Debug 签名，不覆盖正式版，产出 `P18_3_RF_VALIDATION_READY.md`，状态定级为 **`READY_FOR_DUAL_DEVICE_RF_TEST`**。
+
+## 36. MCT Gradle 自动签名与一键构建系统结论 (`BUILD_AUTOMATION_READY`)
+
+- **Windows 11 DPAPI 本地凭据安全架构**：
+  - 确立以 Windows Data Protection API (DPAPI, `CurrentUser` 范围) 为基础的本地凭据方案，创建 `setup_signing_credentials.ps1`；
+  - 用户只需在本地 PowerShell 交互式录入一次密码，自动校验并存入 `%LOCALAPPDATA%\MCT-Signing\keystore_secret.dat`；
+  - 密码绝不明文落地，不进入 Git 仓库、代码源文件、日志、报告或 GitHub Actions；
+  - 保持普通 Debug 构建与测试完全不依赖 Release 私钥。
+- **Gradle Release signingConfig 自动集成**：
+  - 在 `app/build.gradle` 配置动态 `signingConfigs.release`，仅在注入有效凭据且文件存在时激活；
+  - 复用已有长期签名文件 `G:\Environments\Signing\MCT-Kotlin-release.p12`（alias: `mct-kotlin`，PKCS12）；
+  - 缺少凭据时严禁静默回退到 Debug 签名发布，必须明确中断并引导用户录入。
+- **统一 PowerShell 构建入口 (`build_all.ps1`)**：
+  - 支持 `-Target All`、`-Target Release`、`-Target Debug`、`-Target P18`、`-Target Reader` 及 `-Target VerifyOnly`；
+  - 自动调度 `gradlew`，自动挂载与卸载 DPAPI 凭据；
+  - 构建完成后独立调用 `apksigner verify --verbose --print-certs` 严格匹配证书 SHA-256（`1B:5D:A7:2B:57:85:97:71:A7:51:75:E6:4D:82:54:72:07:5F:C6:01:6A:E6:C1:8F:1B:A5:CE:DE:A4:76:91:04`）；
+  - 自动更新 `SHA256SUMS.txt`，输出格式化汇总表格；
+  - 构建签名与 GitHub 发布彻底解耦，绝不自动打 Tag 或推送远程。
+- **交付文档**：
+  - 产出完整使用说明与安全架构指南 `BUILD_SIGNING_GUIDE.md`。
+
+## 37. P1.2 自动签名最终收口与验证隔离结论 (`SIGNING_PIPELINE_VERIFIED`)
+
+- **独立最小签名验证产物 (`:verifier`)**：
+  - 审计消除以生产包名和包含 P18 实验代码的 `:app` 进行 TestSign 的风险；
+  - 建立专有轻量验证模块 `:verifier`，独立包名 `de.syss.mct.signing.verifier`，零业务逻辑、零权限、零实验代码；
+  - `TestSign` 仅对该独立最小包签名并验证证书指纹，杜绝生产包名与非生产代码的签名污染。
+- **Gradle Daemon 与进程环境变量深度加固**：
+  - Release 与 TestSign 签名构建强制附加 `--no-daemon`，并在构建后主动执行 `gradlew --stop`，杜绝后台常驻进程残留敏感内存；
+  - 在 PowerShell `finally` 块中通过 `[System.Environment]::SetEnvironmentVariable` 与 `Remove-Item` 双重清除进程环境变量，并触发内存垃圾回收。
+- **威胁模型严谨化与免密安全测试**：
+  - 修正 DPAPI 威胁模型表述，客观声明 `CurrentUser` 范围防御离线窃取与跨账户访问，但不能防御同会话内恶意代码；
+  - 默认构建目标锁定为 `-Target P18`，免密测试（P18 双包、Debug、VerifyOnly、分支拦截、凭据缺失拦截）全部实测通过；
+  - 保持 master 分支与 `v1.0.0` Tag 绝对不变，不推送、不发布。
 
 
 

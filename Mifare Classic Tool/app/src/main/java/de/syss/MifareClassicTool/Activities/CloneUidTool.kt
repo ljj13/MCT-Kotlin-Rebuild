@@ -144,7 +144,8 @@ class CloneUidTool : BasicActivity() {
     fun onCalculateBlock0(view: View? = null) {
         val state = mUiState.value
         val uid = state.uidInput.trim()
-        android.util.Log.d("CloneUidTool", "onCalculateBlock0 called with uid: '$uid'")
+        // P18-M1.6: no UID content in logs - the UID can identify a real card.
+        android.util.Log.d("CloneUidTool", "onCalculateBlock0 called (uid content withheld)")
         mUidLen = uid.length
         mBlock0Rest = state.block0RestInput.trim()
         mBlock0Key = state.writeKeyInput.trim()

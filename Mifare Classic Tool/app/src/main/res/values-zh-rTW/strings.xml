@@ -732,4 +732,36 @@
     <string name="text_key_files">金鑰檔案</string>
     <string name="text_choose_file_type">選擇檔案格式</string>
 
+    <!-- P18: HCE Emulation Strings (Traditional Chinese) -->
+    <string name="title_activity_hce">HCE 實驗室 (實驗性)</string>
+    <string name="hce_service_description">MCT HCE 實驗室 (自訂 ISO-DEP 模擬)</string>
+    <string name="hce_aid_group_description">MCT ISO-DEP 測試 AID</string>
+    <string name="hce_notice_text">ISO-DEP 實驗功能，不支持直接模擬 MIFARE Classic。標準 Android HCE 僅在 ISO-DEP (ISO 14443-4) APDU 協定層運作，受系統與 NFC 控制晶片硬體限制，無法直接模擬 MIFARE Classic 實體卡片或加密門禁磁區，僅供自有相容讀卡器測試。</string>
+    <string name="hce_toggle_title">啟用 HCE 測試服務</string>
+    <string name="hce_status_active">HCE 服務已啟用 (監聽中)</string>
+    <string name="hce_status_active_desc">測試 AID: F04D43540001 · 正在等待外部讀卡器 APDU 指令</string>
+    <string name="hce_status_dormant">HCE 服務已休眠 (關閉中)</string>
+    <string name="hce_status_dormant_desc">服務處於休眠狀態，開啟後可回應外部實驗讀卡器</string>
+    <string name="hce_logs_title">APDU 即時通訊記錄</string>
+    <string name="hce_clear_logs">清除記錄</string>
+    <string name="hce_logs_empty">尚未接收到 APDU 指令。貼近相容的 ISO-DEP 讀卡器並發送 SELECT AID 進行測試。</string>
+    <string name="hce_recent_results_title">最近核心指令執行結果</string>
+    <string name="hce_last_select">最近 SELECT AID</string>
+    <string name="hce_last_get_data">最近 GET DATA</string>
+    <string name="hce_last_echo">最近 ECHO</string>
+    <string name="hce_no_record">暫無記錄</string>
+    <string name="hce_copy_diagnostics">複製脫敏診斷資訊</string>
+    <string name="hce_diagnostics_copied">已複製脫敏診斷資訊至剪貼簿</string>
+    <string name="hce_compat_title">Android HCE 相容性與硬體支援</string>
+    <string name="hce_compat_supported">系統原生支援 HCE (ISO-DEP)</string>
+    <string name="hce_compat_unsupported">系統不支援或未聲明 HCE 特性</string>
+    <string name="hce_nfc_disabled_warning">注意：目前系統 NFC 處於關閉狀態，請先在手機系統設定中開啟 NFC。</string>
+    <string name="hce_loopback_test_title">執行記憶體協定自檢 (非射頻測試)</string>
+    <string name="hce_loopback_test_desc">純記憶體模擬發送 SELECT、GET DATA、ECHO 等 5 條指令驗證內部狀態機（不涉及射頻硬體）</string>
+    <string name="hce_loopback_test_success">記憶體狀態機自檢完成：5 條測試指令邏輯全部通過 (需雙裝置測試物理射頻)</string>
+    <string name="hce_quick_apdu_title">常用測試 APDU 快捷複製 (供讀卡端使用)</string>
+    <string name="hce_copy_cmd_success">已複製 APDU 指令至剪貼簿: %1$s</string>
+    <string name="hce_preferred_service_active">前台優先偏好已註冊 (CardEmulation.setPreferredService)</string>
+    <string name="hce_preferred_service_inactive">前台優先偏好未註冊或申請未通過</string>
+
 </resources>

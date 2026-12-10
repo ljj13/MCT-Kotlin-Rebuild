@@ -25,12 +25,14 @@ import android.view.View
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableStateOf
 import de.syss.MifareClassicTool.Common
+import de.syss.MifareClassicTool.M1Differ
 import de.syss.MifareClassicTool.MCDiffUtils
 import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.ui.diff.DiffBlockItem
 import de.syss.MifareClassicTool.ui.diff.DiffSectorItem
 import de.syss.MifareClassicTool.ui.diff.DiffToolScreen
 import de.syss.MifareClassicTool.ui.diff.DiffToolUiState
+import de.syss.MifareClassicTool.ui.diff.SemanticDiffStats
 import de.syss.MifareClassicTool.ui.theme.MctTheme
 import java.io.File
 import java.util.Locale
@@ -68,6 +70,23 @@ class DiffTool : BasicActivity() {
                 }
             }
             return ret
+        }
+
+        /**
+         * P18-M1.2: rebuild "+Sector: N" + hex lines from the parsed
+         * SparseArray so the semantic differ (M1Differ) can consume the same
+         * data without a second loading path. Lossless for validated dumps
+         * (all block slots are filled).
+         */
+        @JvmStatic
+        fun sparseToRaw(dump: SparseArray<Array<String>>): Array<String> {
+            val out = mutableListOf<String>()
+            for (i in 0 until dump.size()) {
+                val sector = dump.keyAt(i)
+                out.add("+Sector: $sector")
+                out.addAll(dump.valueAt(i))
+            }
+            return out.toTypedArray()
         }
     }
 
@@ -148,7 +167,8 @@ class DiffTool : BasicActivity() {
                 isDump1FromEditor = mIsDump1FromEditor,
                 hideIdenticalSectors = mHideIdentical,
                 diffPercentageText = null,
-                sectors = emptyList()
+                sectors = emptyList(),
+                semanticDiffText = null
             )
             return
         }
@@ -255,13 +275,37 @@ class DiffTool : BasicActivity() {
         val diffPercentageText = getString(R.string.text_difference_between_dumps) +
                 ": " + String.format(Locale.US, "%.2f", percentage) + " %"
 
+        // P18-M1.2: semantic diff (value blocks as numbers, AC verdict flips,
+        // three-state evidence semantics) computed from the same dumps.
+        // P18-M1.5: keep the structured result for the summary chips as well.
+        val (semanticDiffText, semanticStats) = try {
+            val semDiff = M1Differ.diff(sparseToRaw(dump1), sparseToRaw(dump2))
+            Pair(
+                semDiff?.let { M1Differ.formatDiffReport(it) },
+                semDiff?.let {
+                    SemanticDiffStats(
+                        changedBlocks = it.changedBlocks,
+                        unknownBlocks = it.unknownBlocks,
+                        sameBlocks = it.sameBlocks,
+                        oneSidedSectors = it.oneSidedSectors,
+                        changedValueBlocks = it.changedValueBlocks,
+                        changedAcSectors = it.changedAcSectors
+                    )
+                }
+            )
+        } catch (_: Exception) {
+            Pair(null, null)
+        }
+
         mUiState.value = DiffToolUiState(
             dump1Name = mDump1Name,
             dump2Name = mDump2Name,
             isDump1FromEditor = mIsDump1FromEditor,
             hideIdenticalSectors = mHideIdentical,
             diffPercentageText = diffPercentageText,
-            sectors = sectorList
+            sectors = sectorList,
+            semanticDiffText = semanticDiffText,
+            semanticStats = semanticStats
         )
     }
 
