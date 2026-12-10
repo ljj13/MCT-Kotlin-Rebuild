@@ -17,7 +17,6 @@
 
 package de.syss.MifareClassicTool.Activities
 
-import android.app.AlertDialog
 import android.content.Intent
 import android.nfc.NfcAdapter
 import android.nfc.Tag
@@ -25,16 +24,16 @@ import android.nfc.tech.IsoDep
 import android.nfc.tech.MifareClassic
 import android.nfc.tech.NfcA
 import android.os.Bundle
-import android.text.method.LinkMovementMethod
 import android.view.View
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.core.text.HtmlCompat
 import de.syss.MifareClassicTool.Common
 import de.syss.MifareClassicTool.R
+import de.syss.MifareClassicTool.ui.main.MctDialogButton
+import de.syss.MifareClassicTool.ui.main.MctDialogButtonStyle
+import de.syss.MifareClassicTool.ui.main.MctMessageDialog
 import de.syss.MifareClassicTool.ui.taginfo.TagInfoData
 import de.syss.MifareClassicTool.ui.taginfo.TagInfoScreen
 import de.syss.MifareClassicTool.ui.theme.MctTheme
@@ -49,6 +48,7 @@ class TagInfoTool : BasicActivity() {
 
     private val mTagInfoState = mutableStateOf<TagInfoData?>(null)
     private val mMfcSupportState = mutableIntStateOf(0)
+    private val mReadMoreDialog = mutableStateOf<Pair<Int, Int>?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -85,6 +85,20 @@ class TagInfoTool : BasicActivity() {
                         Common.copyToClipboard(uid, this, true)
                     }
                 )
+                mReadMoreDialog.value?.let { (titleRes, messageRes) ->
+                    MctMessageDialog(
+                        titleRes = titleRes,
+                        messageHtml = getString(messageRes),
+                        buttons = listOf(
+                            MctDialogButton(R.string.action_ok, MctDialogButtonStyle.Primary) {
+                                mReadMoreDialog.value = null
+                            }
+                        ),
+                        onDismissRequest = { mReadMoreDialog.value = null },
+                        testTag = "dialog_tag_info_readmore",
+                        iconRes = android.R.drawable.ic_dialog_alert
+                    )
+                }
             }
         }
     }
@@ -117,16 +131,7 @@ class TagInfoTool : BasicActivity() {
         if (messageID == 0) {
             return
         }
-        val styledText = HtmlCompat.fromHtml(
-            getString(messageID), HtmlCompat.FROM_HTML_MODE_LEGACY
-        )
-        val ad = AlertDialog.Builder(this)
-            .setTitle(titleID)
-            .setMessage(styledText)
-            .setIcon(android.R.drawable.ic_dialog_alert)
-            .setPositiveButton(R.string.action_ok) { _, _ -> }
-            .show()
-        (ad.findViewById<TextView>(android.R.id.message))?.movementMethod = LinkMovementMethod.getInstance()
+        mReadMoreDialog.value = Pair(titleID, messageID)
     }
 
     private fun updateTagInfo(tag: Tag?) {

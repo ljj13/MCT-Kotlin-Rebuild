@@ -617,11 +617,6 @@ class MainMenu : AppCompatActivity() {
         startActivity(intent)
     }
 
-    fun onShowTools(view: View? = null) {
-        if (view != null) {
-            openContextMenu(view)
-        }
-    }
 
     @Suppress("UNUSED_PARAMETER")
     fun onOpenTagDumpEditor(view: View? = null) {

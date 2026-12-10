@@ -18,7 +18,6 @@
 package de.syss.MifareClassicTool.Activities
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -27,12 +26,16 @@ import android.os.Bundle
 import android.view.View
 import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import de.syss.MifareClassicTool.Common
 import de.syss.MifareClassicTool.MCReader
 import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.ui.cloneuid.CloneUidScreen
 import de.syss.MifareClassicTool.ui.cloneuid.CloneUidUiState
+import de.syss.MifareClassicTool.ui.main.MctDialogButton
+import de.syss.MifareClassicTool.ui.main.MctDialogButtonStyle
+import de.syss.MifareClassicTool.ui.main.MctMessageDialog
 import de.syss.MifareClassicTool.ui.theme.MctTheme
 import java.util.Random
 
@@ -54,6 +57,7 @@ class CloneUidTool : BasicActivity() {
     private var mStatus = Status.INIT
 
     private val mUiState = mutableStateOf(CloneUidUiState())
+    private val mShowBlock0Warning = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,9 +102,9 @@ class CloneUidTool : BasicActivity() {
                     onBackClick = { finish() },
                     onPasteUid = { onPasteUidFromClipboard(null) },
                     onRandomUid = { onRandomUid(null) },
-                    onCalculateBlock0 = { onCalculateBlock0(null) },
-                    onShowInfo = { onShowInfo(null) }
+                    onCalculateBlock0 = { onCalculateBlock0(null) }
                 )
+                RenderInfoDialogs()
             }
         }
     }
@@ -256,20 +260,7 @@ class CloneUidTool : BasicActivity() {
     }
 
     private fun showBlock0Warning() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_block0_data_warning_title)
-            .setMessage(R.string.dialog_block0_data_warning)
-            .setIcon(android.R.drawable.ic_dialog_alert)
-            .setPositiveButton(R.string.action_i_know_what_i_am_doing) { _, _ ->
-                mIgnoreIncorrectBlock0 = true
-                writeManufacturerBlock()
-            }
-            .setNegativeButton(R.string.action_cancel) { dialog, _ -> dialog.cancel() }
-            .setOnCancelListener {
-                mStatus = Status.INIT
-                appendToLog(getString(R.string.text_reset_clone_process))
-            }
-            .show()
+        mShowBlock0Warning.value = true
     }
 
     private fun appendToLog(text: String) {
@@ -277,9 +268,36 @@ class CloneUidTool : BasicActivity() {
         mUiState.value = mUiState.value.copy(statusLogs = currentLogs + text)
     }
 
-    @Suppress("UNUSED_PARAMETER")
-    fun onShowOptions(view: View? = null) {
-        mUiState.value = mUiState.value.copy(showOptions = !mUiState.value.showOptions)
+    @Composable
+    private fun RenderInfoDialogs() {
+        if (!mShowBlock0Warning.value) {
+            return
+        }
+        val cancelBlock0 = {
+            mShowBlock0Warning.value = false
+            mStatus = Status.INIT
+            appendToLog(getString(R.string.text_reset_clone_process))
+        }
+        MctMessageDialog(
+            titleRes = R.string.dialog_block0_data_warning_title,
+            messageHtml = getString(R.string.dialog_block0_data_warning),
+            buttons = listOf(
+                MctDialogButton(
+                    R.string.action_i_know_what_i_am_doing,
+                    MctDialogButtonStyle.Danger
+                ) {
+                    mShowBlock0Warning.value = false
+                    mIgnoreIncorrectBlock0 = true
+                    writeManufacturerBlock()
+                },
+                MctDialogButton(R.string.action_cancel, MctDialogButtonStyle.Secondary) {
+                    cancelBlock0()
+                }
+            ),
+            onDismissRequest = { cancelBlock0() },
+            testTag = "dialog_block0_warning",
+            iconRes = android.R.drawable.ic_dialog_alert
+        )
     }
 
     @Suppress("UNUSED_PARAMETER")
@@ -303,46 +321,6 @@ class CloneUidTool : BasicActivity() {
         Random().nextBytes(bytes)
         val uid = Common.bytes2Hex(bytes)
         mUiState.value = mUiState.value.copy(uidInput = uid)
-    }
-
-    @Suppress("UNUSED_PARAMETER")
-    fun onShowInfo(view: View? = null) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_gen2_tags_info_title)
-            .setMessage(R.string.dialog_gen2_tags_info)
-            .setIcon(android.R.drawable.ic_dialog_info)
-            .setPositiveButton(R.string.action_ok) { _, _ -> }
-            .show()
-    }
-
-    @Suppress("UNUSED_PARAMETER")
-    fun onShowBlock0RestInfo(view: View? = null) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_rest_of_block_0_title)
-            .setMessage(R.string.dialog_rest_of_block_0)
-            .setIcon(android.R.drawable.ic_dialog_info)
-            .setPositiveButton(R.string.action_ok) { _, _ -> }
-            .show()
-    }
-
-    @Suppress("UNUSED_PARAMETER")
-    fun onShowWriteKeyInfo(view: View? = null) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_key_for_block_0_title)
-            .setMessage(R.string.dialog_key_for_block_0)
-            .setIcon(android.R.drawable.ic_dialog_info)
-            .setPositiveButton(R.string.action_ok) { _, _ -> }
-            .show()
-    }
-
-    @Suppress("UNUSED_PARAMETER")
-    fun onShowSakAtqaInfo(view: View? = null) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.dialog_auto_calc_sak_atqa_title)
-            .setMessage(R.string.dialog_auto_calc_sak_atqa)
-            .setIcon(android.R.drawable.ic_dialog_info)
-            .setPositiveButton(R.string.action_ok) { _, _ -> }
-            .show()
     }
 
     companion object {
