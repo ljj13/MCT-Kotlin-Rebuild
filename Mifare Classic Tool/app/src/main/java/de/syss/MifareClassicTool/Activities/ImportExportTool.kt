@@ -18,20 +18,21 @@
 package de.syss.MifareClassicTool.Activities
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.text.TextUtils
-import android.view.View
 import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import de.syss.MifareClassicTool.Common
 import de.syss.MifareClassicTool.MCReader
 import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.ui.importexport.DumpFormatChoice
+import de.syss.MifareClassicTool.ui.importexport.ExportFormatRequest
+import de.syss.MifareClassicTool.ui.importexport.ExportKind
 import de.syss.MifareClassicTool.ui.importexport.ImportExportScreen
 import de.syss.MifareClassicTool.ui.importexport.KeysFormatChoice
 import de.syss.MifareClassicTool.ui.theme.MctTheme
@@ -82,6 +83,16 @@ class ImportExportTool : BasicActivity() {
     private var mConvertedContent: Array<String>? = null
     private var mFileType: FileType? = null
 
+    /**
+     * 导出格式选择请求（Compose 状态）。非空时 ImportExportScreen 会弹出 Material 3 格式对话框。
+     */
+    private var mExportRequest: ExportFormatRequest? by mutableStateOf(null)
+
+    /**
+     * 导出请求序号，确保同一文件重复导出时仍能重新触发对话框。
+     */
+    private var mExportRequestToken = 0L
+
     private enum class FileType(private val text: String) {
         MCT(".mct"),
         KEYS(".keys"),
@@ -124,7 +135,11 @@ class ImportExportTool : BasicActivity() {
                         mIsDumpFile = true
                         showImportFileChooser()
                     },
-                    onExportDumpClick = { onExportDump(null) },
+                    onExportDumpClick = {
+                        mIsExport = true
+                        mIsDumpFile = true
+                        launchExportFilePicker(true)
+                    },
                     onImportKeysFormatSelected = { format ->
                         mFileType = when (format) {
                             KeysFormatChoice.KEYS -> FileType.KEYS
@@ -134,8 +149,30 @@ class ImportExportTool : BasicActivity() {
                         mIsDumpFile = false
                         showImportFileChooser()
                     },
-                    onExportKeysClick = { onExportKeys(null) },
-                    onBackupAllClick = { onBackupAll(null) }
+                    onExportKeysClick = {
+                        mIsExport = true
+                        mIsDumpFile = false
+                        launchExportFilePicker(false)
+                    },
+                    onBackupAllClick = { onBackupAll() },
+                    exportRequest = mExportRequest,
+                    onExportDumpFormatSelected = { format ->
+                        mFileType = when (format) {
+                            DumpFormatChoice.MCT -> FileType.MCT
+                            DumpFormatChoice.JSON -> FileType.JSON
+                            DumpFormatChoice.BIN -> FileType.BIN
+                            DumpFormatChoice.EML -> FileType.EML
+                        }
+                        mFile?.let { readAndConvertExportData(it) }
+                    },
+                    onExportKeysFormatSelected = { format ->
+                        mFileType = when (format) {
+                            KeysFormatChoice.KEYS -> FileType.KEYS
+                            KeysFormatChoice.BIN -> FileType.BIN
+                        }
+                        mFile?.let { readAndConvertExportData(it) }
+                    },
+                    onExportDialogDismissed = { mExportRequest = null }
                 )
             }
         }
@@ -153,17 +190,16 @@ class ImportExportTool : BasicActivity() {
             val path = if (pathStr != null) File(pathStr) else null
             if (path != null && path.exists() && !path.isDirectory) {
                 mIsCalledWithExportFile = true
-                val handler = Handler(Looper.getMainLooper())
-                handler.postDelayed({
-                    mIsExport = true
-                    if (intent.hasExtra(EXTRA_IS_DUMP_FILE)) {
-                        mIsDumpFile = intent.getBooleanExtra(EXTRA_IS_DUMP_FILE, false)
-                    }
-                    val intent1 = Intent()
-                    intent1.putExtra(FileChooser.EXTRA_CHOSEN_FILE, path.absolutePath)
-                    @Suppress("DEPRECATION")
-                    onActivityResult(EXPORT_FILE_CHOSEN, RESULT_OK, intent1)
-                }, 300)
+                mIsExport = true
+                if (currentIntent.hasExtra(EXTRA_IS_DUMP_FILE)) {
+                    mIsDumpFile = currentIntent.getBooleanExtra(EXTRA_IS_DUMP_FILE, false)
+                }
+                mFile = path.absolutePath
+                mExportRequest = ExportFormatRequest(
+                    kind = if (mIsDumpFile) ExportKind.DUMP else ExportKind.KEYS,
+                    filePath = path.absolutePath,
+                    token = ++mExportRequestToken
+                )
             }
         }
     }
@@ -201,11 +237,14 @@ class ImportExportTool : BasicActivity() {
             }
             EXPORT_FILE_CHOSEN -> {
                 if (resultCode == RESULT_OK && data != null) {
-                    mFile = data.getStringExtra(FileChooser.EXTRA_CHOSEN_FILE)
-                    if (mIsDumpFile) {
-                        showDumpFileTypeChooserMenu()
-                    } else {
-                        showKeysFileTypeChooserMenu()
+                    val chosen = data.getStringExtra(FileChooser.EXTRA_CHOSEN_FILE)
+                    if (chosen != null) {
+                        mFile = chosen
+                        mExportRequest = ExportFormatRequest(
+                            kind = if (mIsDumpFile) ExportKind.DUMP else ExportKind.KEYS,
+                            filePath = chosen,
+                            token = ++mExportRequestToken
+                        )
                     }
                 }
             }
@@ -229,51 +268,23 @@ class ImportExportTool : BasicActivity() {
     }
 
     /**
-     * Start the dump import process.
+     * 打开内置文件选择器，让用户选择要导出的文件。
+     * 选完后通过 [mExportRequest] 触发 Compose 的格式选择对话框。
      */
-    @Suppress("UNUSED_PARAMETER")
-    fun onImportDump(view: View? = null) {
-        mIsExport = false
-        mIsDumpFile = true
-        showDumpFileTypeChooserMenu()
-    }
-
-    /**
-     * Start the dump export process.
-     */
-    @Suppress("UNUSED_PARAMETER")
-    fun onExportDump(view: View? = null) {
-        mIsExport = true
-        mIsDumpFile = true
+    private fun launchExportFilePicker(isDump: Boolean) {
         val intent = Intent(this, FileChooser::class.java)
-        intent.putExtra(FileChooser.EXTRA_DIR, Common.getFile(Common.DUMPS_DIR).absolutePath)
-        intent.putExtra(FileChooser.EXTRA_TITLE, getString(R.string.text_choose_dump_file))
-        intent.putExtra(FileChooser.EXTRA_BUTTON_TEXT, getString(R.string.action_export_dump))
-        @Suppress("DEPRECATION")
-        startActivityForResult(intent, EXPORT_FILE_CHOSEN)
-    }
-
-    /**
-     * Start the keys import process.
-     */
-    @Suppress("UNUSED_PARAMETER")
-    fun onImportKeys(view: View? = null) {
-        mIsExport = false
-        mIsDumpFile = false
-        showKeysFileTypeChooserMenu()
-    }
-
-    /**
-     * Start the keys export process.
-     */
-    @Suppress("UNUSED_PARAMETER")
-    fun onExportKeys(view: View? = null) {
-        mIsExport = true
-        mIsDumpFile = false
-        val intent = Intent(this, FileChooser::class.java)
-        intent.putExtra(FileChooser.EXTRA_DIR, Common.getFile(Common.KEYS_DIR).absolutePath)
-        intent.putExtra(FileChooser.EXTRA_TITLE, getString(R.string.text_choose_key_file))
-        intent.putExtra(FileChooser.EXTRA_BUTTON_TEXT, getString(R.string.action_export_keys))
+        intent.putExtra(
+            FileChooser.EXTRA_DIR,
+            Common.getFile(if (isDump) Common.DUMPS_DIR else Common.KEYS_DIR).absolutePath
+        )
+        intent.putExtra(
+            FileChooser.EXTRA_TITLE,
+            getString(if (isDump) R.string.text_choose_dump_file else R.string.text_choose_key_file)
+        )
+        intent.putExtra(
+            FileChooser.EXTRA_BUTTON_TEXT,
+            getString(if (isDump) R.string.action_export_dump else R.string.action_export_keys)
+        )
         @Suppress("DEPRECATION")
         startActivityForResult(intent, EXPORT_FILE_CHOSEN)
     }
@@ -281,8 +292,7 @@ class ImportExportTool : BasicActivity() {
     /**
      * Create a full backup of all dump and key files.
      */
-    @Suppress("UNUSED_PARAMETER")
-    fun onBackupAll(view: View? = null) {
+    private fun onBackupAll() {
         val calendar = GregorianCalendar()
         val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
         fmt.calendar = calendar
@@ -667,58 +677,6 @@ class ImportExportTool : BasicActivity() {
         exportIntent.putExtra(Intent.EXTRA_TITLE, fileName)
         @Suppress("DEPRECATION")
         startActivityForResult(exportIntent, context)
-    }
-
-    private fun showDumpFileTypeChooserMenu() {
-        val formats = arrayOf(
-            getString(R.string.action_file_type_mct),
-            getString(R.string.action_file_type_json),
-            getString(R.string.action_file_type_mdf_bin),
-            getString(R.string.action_file_type_eml)
-        )
-        AlertDialog.Builder(this)
-            .setTitle(R.string.text_select_file)
-            .setItems(formats) { _, which ->
-                when (which) {
-                    0 -> mFileType = FileType.MCT
-                    1 -> mFileType = FileType.JSON
-                    2 -> mFileType = FileType.BIN
-                    3 -> mFileType = FileType.EML
-                }
-                if (mIsExport) {
-                    val fileToExport = mFile
-                    if (fileToExport != null) {
-                        readAndConvertExportData(fileToExport)
-                    }
-                } else {
-                    showImportFileChooser()
-                }
-            }
-            .show()
-    }
-
-    private fun showKeysFileTypeChooserMenu() {
-        val formats = arrayOf(
-            getString(R.string.action_file_type_keys),
-            getString(R.string.action_file_type_bin)
-        )
-        AlertDialog.Builder(this)
-            .setTitle(R.string.text_select_file)
-            .setItems(formats) { _, which ->
-                when (which) {
-                    0 -> mFileType = FileType.KEYS
-                    1 -> mFileType = FileType.BIN
-                }
-                if (mIsExport) {
-                    val fileToExport = mFile
-                    if (fileToExport != null) {
-                        readAndConvertExportData(fileToExport)
-                    }
-                } else {
-                    showImportFileChooser()
-                }
-            }
-            .show()
     }
 
     private fun showImportFileChooser() {

@@ -25,6 +25,8 @@ import androidx.appcompat.widget.AppCompatEditText
 import androidx.compose.runtime.mutableStateOf
 import de.syss.MifareClassicTool.Common
 import de.syss.MifareClassicTool.R
+import de.syss.MifareClassicTool.ui.components.SaveConflictAction
+import de.syss.MifareClassicTool.ui.components.SaveConflictRequest
 import de.syss.MifareClassicTool.ui.keyeditor.KeyEditorScreen
 import de.syss.MifareClassicTool.ui.keyeditor.KeyEditorUiState
 import de.syss.MifareClassicTool.ui.theme.MctTheme
@@ -49,6 +51,11 @@ class KeyEditor : BasicActivity(), IActivityThatReactsToSave {
     private var mCloseAfterSuccessfulSave: Boolean = false
 
     private val mUiState = mutableStateOf(KeyEditorUiState())
+
+    /**
+     * 保存冲突状态：目标密钥文件已存在时，由 Compose 对话框决定替换/追加/取消。
+     */
+    private val mSaveConflict = mutableStateOf<SaveConflictRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -130,7 +137,9 @@ class KeyEditor : BasicActivity(), IActivityThatReactsToSave {
                     onShareClick = { shareKeyFile() },
                     onRemoveDuplicatesClick = { removeDuplicates() },
                     onExportKeysClick = { exportKeys() },
-                    onDiscardAndExit = { finish() }
+                    onDiscardAndExit = { finish() },
+                    saveConflict = mSaveConflict.value,
+                    onSaveConflictAction = { action -> resolveSaveConflict(action) }
                 )
             }
         }
@@ -261,7 +270,48 @@ class KeyEditor : BasicActivity(), IActivityThatReactsToSave {
         val file = File(path.path, fileName)
         val currentLines = mLines ?: return
         mFileName = fileName
-        Common.checkFileExistenceAndSave(file, currentLines, false, this, this)
+        // 已存在 → 交给 Compose 保存冲突对话框；否则直接保存
+        if (file.exists()) {
+            mSaveConflict.value = SaveConflictRequest(
+                file = file,
+                lines = currentLines,
+                isDump = false,
+                messageRes = R.string.dialog_save_conflict_keyfile
+            )
+        } else {
+            persistSave(file, currentLines, append = false)
+        }
+    }
+
+    /**
+     * 执行实际写盘并按结果回调（成功：Toast + onSaveSuccessful；失败：Toast + onSaveFailure）。
+     */
+    private fun persistSave(file: File, lines: Array<String>, append: Boolean) {
+        val success = if (append) {
+            Common.saveFileAppend(file, lines, false)
+        } else {
+            Common.saveFile(file, lines, false)
+        }
+        if (success) {
+            Toast.makeText(this, R.string.info_save_successful, Toast.LENGTH_LONG).show()
+            onSaveSuccessful()
+        } else {
+            Toast.makeText(this, R.string.info_save_error, Toast.LENGTH_LONG).show()
+            onSaveFailure()
+        }
+    }
+
+    /**
+     * 处理保存冲突对话框的选择结果。
+     */
+    private fun resolveSaveConflict(action: SaveConflictAction) {
+        val request = mSaveConflict.value ?: return
+        mSaveConflict.value = null
+        when (action) {
+            SaveConflictAction.REPLACE -> persistSave(request.file, request.lines, append = false)
+            SaveConflictAction.APPEND -> persistSave(request.file, request.lines, append = true)
+            SaveConflictAction.CANCEL -> onSaveFailure()
+        }
     }
 
     private fun removeDuplicates() {

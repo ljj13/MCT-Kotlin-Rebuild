@@ -45,7 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import de.syss.MifareClassicTool.R
+import de.syss.MifareClassicTool.ui.components.MctSaveConflictDialog
 import de.syss.MifareClassicTool.ui.components.MctTopAppBar
+import de.syss.MifareClassicTool.ui.components.SaveConflictAction
+import de.syss.MifareClassicTool.ui.components.SaveConflictRequest
 
 data class KeyEditorUiState(
     val fileName: String? = null,
@@ -70,7 +73,9 @@ fun KeyEditorScreen(
     onShareClick: () -> Unit,
     onRemoveDuplicatesClick: () -> Unit,
     onExportKeysClick: () -> Unit,
-    onDiscardAndExit: () -> Unit
+    onDiscardAndExit: () -> Unit,
+    saveConflict: SaveConflictRequest? = null,
+    onSaveConflictAction: (SaveConflictAction) -> Unit = {}
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -343,6 +348,14 @@ fun KeyEditorScreen(
                     }
                 }
             }
+        )
+    }
+
+    // 保存冲突（目标文件已存在）：替换 / 追加 / 取消
+    saveConflict?.let { request ->
+        MctSaveConflictDialog(
+            request = request,
+            onAction = onSaveConflictAction
         )
     }
 }
