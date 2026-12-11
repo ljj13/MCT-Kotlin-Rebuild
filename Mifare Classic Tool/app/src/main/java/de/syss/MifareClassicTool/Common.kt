@@ -1774,5 +1774,15 @@ open class Common : Application() {
         fun getVersionCode(): String? {
             return mVersionCode
         }
+
+        /**
+         * 应用 versionName（如 "1.0.1"）。
+         *
+         * 历史命名遗留：`mVersionCode` 实际保存的是 versionName，新代码统一用本方法。
+         */
+        @JvmStatic
+        fun getVersionName(): String? {
+            return mVersionCode
+        }
     }
 }

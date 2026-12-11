@@ -324,7 +324,7 @@ object HceManager {
         val sb = StringBuilder()
         sb.append("=== MCT HCE 实验室脱敏诊断报告 ===\n")
         sb.append("生成时间: ").append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())).append("\n")
-        sb.append("应用版本: MCT Kotlin v").append(Common.getVersionCode() ?: "1.0.0").append(" (71)\n")
+        sb.append("应用版本: MCT Kotlin v").append(Common.getVersionName() ?: "").append("\n")
         sb.append("Android 架构: API ").append(Build.VERSION.SDK_INT)
             .append(" (Android ").append(Build.VERSION.RELEASE).append(")\n")
         sb.append("设备品牌型号: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n")

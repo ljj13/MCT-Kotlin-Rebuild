@@ -81,7 +81,7 @@ private data class ToolItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainMenuScreen(
-    versionCode: String,
+    versionName: String,
     isEditorOnly: Boolean,
     nfcState: NfcHardwareState,
     onReadTagClick: () -> Unit,
@@ -297,7 +297,7 @@ fun MainMenuScreen(
 
             // 5. App Footer Info
             Text(
-                text = "${stringResource(R.string.app_version)}: $versionCode",
+                text = "${stringResource(R.string.app_version)}: $versionName",
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 modifier = Modifier

@@ -90,7 +90,7 @@ fun MctAboutDialog(
                 )
 
                 Text(
-                    text = "1.0.0（4.3.1）",
+                    text = "${Common.getVersionName() ?: ""}（4.3.1）",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold
@@ -118,7 +118,7 @@ fun MctAboutDialog(
                     Column(modifier = Modifier.padding(12.dp)) {
                         AboutInfoRow(
                             label = stringResource(R.string.about_fork_title),
-                            value = "MCT Kotlin v1.0.0 (Fork)",
+                            value = "MCT Kotlin v${Common.getVersionName() ?: ""} (Fork)",
                             onClick = { openUrl("https://github.com/ljj13/MCT-Kotlin-Rebuild") }
                         )
                         HorizontalDivider(
@@ -154,7 +154,7 @@ fun MctAboutDialog(
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         AboutLinkRow(
-                            title = stringResource(R.string.about_fork_repo_title),
+                            title = "MCT Kotlin v${Common.getVersionName() ?: ""} (Fork GitHub)",
                             onClick = { openUrl("https://github.com/ljj13/MCT-Kotlin-Rebuild") }
                         )
                         HorizontalDivider(

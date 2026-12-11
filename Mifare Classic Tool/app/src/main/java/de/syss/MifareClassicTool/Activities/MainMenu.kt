@@ -143,7 +143,7 @@ class MainMenu : AppCompatActivity() {
         setContent {
             MctTheme {
                 MainMenuScreen(
-                    versionCode = Common.getVersionCode() ?: "",
+                    versionName = Common.getVersionName() ?: "",
                     isEditorOnly = mIsEditorOnlyState.value,
                     nfcState = mNfcState.value,
                     onReadTagClick = { onShowReadTag(null) },
