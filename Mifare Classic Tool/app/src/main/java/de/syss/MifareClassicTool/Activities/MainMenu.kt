@@ -746,8 +746,14 @@ class MainMenu : AppCompatActivity() {
             val keyList = assetManager.list(Common.KEYS_DIR) ?: return
             for (file in keyList) {
                 val filePath = Common.KEYS_DIR + "/" + file
+                val target = Common.getFile(filePath)
+                // 只补缺失的内置密钥文件：用户可能在 KeyEditor 里编辑过
+                // std.keys 等文件，每次冷启动都覆盖会丢掉用户的修改。
+                if (target.exists()) {
+                    continue
+                }
                 val `in` = assetManager.open(filePath)
-                val out: OutputStream = FileOutputStream(Common.getFile(filePath))
+                val out: OutputStream = FileOutputStream(target)
                 Common.copyFile(`in`, out)
                 `in`.close()
                 out.flush()

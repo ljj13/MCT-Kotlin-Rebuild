@@ -231,8 +231,10 @@ class DumpEditor : BasicActivity() {
                 var j = i + 1
                 val blocks = ArrayList<String>()
                 var errorText: String? = null
+                var rawErrorLine: String? = null
                 if (j < lines.size && lines[j].startsWith("*")) {
                     errorText = getString(R.string.text_no_key_io_error)
+                    rawErrorLine = lines[j]
                     j++
                 } else {
                     while (j < lines.size && !lines[j].startsWith("+") &&
@@ -246,7 +248,8 @@ class DumpEditor : BasicActivity() {
                     DumpSectorState(
                         number = sectorNumber,
                         blocks = blocks,
-                        errorText = errorText
+                        errorText = errorText,
+                        rawErrorLine = rawErrorLine
                     )
                 )
                 i = j
@@ -291,6 +294,10 @@ class DumpEditor : BasicActivity() {
         val checkedLines = ArrayList<String>()
         for (sector in mUiState.value.sectors) {
             if (!sector.editable) {
+                // 读失败的扇区必须原样写回（+Sector 头 + "*" 行），否则
+                // “读标签 -> 直接保存”会把缺 key 的扇区从文件里抹掉。
+                checkedLines.add("+Sector: " + sector.number)
+                checkedLines.add(sector.rawErrorLine ?: "*No keys found or dead sector")
                 continue
             }
             val lines = splitBlocks(sector.blocks.joinToString("\n"))
@@ -734,9 +741,15 @@ class DumpEditor : BasicActivity() {
         val currentLines = mLines ?: return
         val tmpKeys = HashSet<String>()
         for (i in currentLines.indices) {
+            val line = currentLines[i]
+            // 跳过扇区头与读失败的 "*" 行：它们不是数据块，按固定列取
+            // trailer 密钥会得到垃圾 key（旧版移动端修复项）。
+            if (line.startsWith("+") || line.startsWith("*") || line.length < 32) {
+                continue
+            }
             if (i + 1 == currentLines.size || currentLines[i + 1].startsWith("+")) {
-                val keyA = currentLines[i].substring(0, 12).uppercase(Locale.ROOT)
-                val keyB = currentLines[i].substring(20).uppercase(Locale.ROOT)
+                val keyA = line.substring(0, 12).uppercase(Locale.ROOT)
+                val keyB = line.substring(20).uppercase(Locale.ROOT)
                 if (keyA != MCReader.NO_KEY) {
                     tmpKeys.add(keyA)
                 }

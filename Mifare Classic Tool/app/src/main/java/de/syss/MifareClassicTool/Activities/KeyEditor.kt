@@ -50,6 +50,9 @@ class KeyEditor : BasicActivity() {
     private var mKeysChanged: Boolean = false
     private var mCloseAfterSuccessfulSave: Boolean = false
 
+    /** 程序化 setText（校验后的规范化回写）期间抑制“内容已修改”标记。 */
+    private var mSuppressContentChanged: Boolean = false
+
     private val mUiState = mutableStateOf(KeyEditorUiState())
 
     /**
@@ -122,11 +125,13 @@ class KeyEditor : BasicActivity() {
                         mKeys = editText
                     },
                     onContentChanged = { newContent ->
-                        mKeysChanged = true
+                        if (!mSuppressContentChanged) {
+                            mKeysChanged = true
+                        }
                         val currentLines = newContent.split("\n")
                         val validKeys = calculateValidKeyCount(currentLines)
                         mUiState.value = mUiState.value.copy(
-                            hasChanges = true,
+                            hasChanges = mKeysChanged,
                             lineCount = currentLines.size,
                             validKeyCount = validKeys
                         )
@@ -344,7 +349,12 @@ class KeyEditor : BasicActivity() {
     private fun setKeyArrayAsText(lines: Array<String>) {
         val s = System.getProperty("line.separator") ?: "\n"
         val keyText = lines.joinToString(s)
-        mKeys?.setText(keyText)
+        mSuppressContentChanged = true
+        try {
+            mKeys?.setText(keyText)
+        } finally {
+            mSuppressContentChanged = false
+        }
     }
 
     private fun checkDumpAndUpdateLines(): Int {
@@ -375,8 +385,9 @@ class KeyEditor : BasicActivity() {
         @Suppress("UNCHECKED_CAST")
         mLines = newLines as Array<String>
         setKeyArrayAsText(mLines!!)
-        mKeysChanged = false
-        mUiState.value = mUiState.value.copy(hasChanges = false)
+        // 注意：这里不能清 mKeysChanged。onSave() 只是“校验 + 弹保存对话框”，
+        // 用户在对话框里取消时修改并未落盘；脏标记只应在写盘成功
+        // （onSaveSuccessful）时清除，否则返回键不再提示，修改静默丢失。
         return ret
     }
 }

@@ -72,7 +72,9 @@ data class DumpLegendEntry(val color: Color, val label: String)
 data class DumpSectorState(
     val number: String,
     val blocks: List<String>,
-    val errorText: String? = null
+    val errorText: String? = null,
+    /** 原始 "*…" 行（读失败的扇区），保存时原样写回，避免丢失扇区数据。 */
+    val rawErrorLine: String? = null
 ) {
     val editable: Boolean get() = errorText == null && blocks.isNotEmpty()
 }
