@@ -102,9 +102,7 @@ fun MainMenuScreen(
     onBccToolClick: () -> Unit,
     onDataConversionToolClick: () -> Unit,
     onUidLogToolClick: () -> Unit,
-    onImportExportToolClick: () -> Unit,
-    onHceClick: () -> Unit = {},
-    hceAvailable: Boolean = true
+    onImportExportToolClick: () -> Unit
 ) {
     var showToolsDialog by remember { mutableStateOf(false) }
 
@@ -326,9 +324,7 @@ fun MainMenuScreen(
             ToolItem(R.string.action_show_data_conversion_tool, R.drawable.ic_data_conversion, true, "tool_data_conversion", onDataConversionToolClick),
             ToolItem(R.string.action_show_uid_log_tool, R.drawable.ic_uid_log, true, "tool_uid_log", onUidLogToolClick),
             ToolItem(R.string.action_show_import_export_tool, R.drawable.ic_import_export, true, "tool_import_export", onImportExportToolClick)
-        ).let { base ->
-            if (hceAvailable) base + ToolItem(R.string.title_activity_hce, R.drawable.ic_nfc_scan, true, "tool_hce", onHceClick) else base
-        }
+        )
 
         AlertDialog(
             onDismissRequest = { showToolsDialog = false },

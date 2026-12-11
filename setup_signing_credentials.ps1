@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     MCT-Kotlin-Rebuild 自动化签名系统：首次安全凭据录入工具 (Windows 11 DPAPI)
 
@@ -115,7 +115,7 @@ try {
     Write-Host "  安全说明: 凭据由 Windows DPAPI 加密保护，仅限当前 Windows 登录账户解密。" -ForegroundColor Green
     Write-Host "  后续构建验证命令:" -ForegroundColor Green
     Write-Host "      .\build_all.ps1 -Target TestSign    (在当前分支验证自动签名完整链路)" -ForegroundColor Yellow
-    Write-Host "      .\build_all.ps1                     (日常开发默认安全构建 P18 实验端)" -ForegroundColor Yellow
+    Write-Host "      .\build_all.ps1                     (日常开发默认安全构建 Debug 包)" -ForegroundColor Yellow
     Write-Host "================================================================================" -ForegroundColor Green
 } catch {
     Write-Error "DPAPI 加密存储失败: $_"

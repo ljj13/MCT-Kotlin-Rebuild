@@ -3,13 +3,13 @@
     MCT-Kotlin-Rebuild 自动化构建、自动签名与安全校验系统 (P1.1 安全收口版)
 
 .DESCRIPTION
-    支持 Debug、P18 双实验包 (HCE + Reader)、Release 生产签名及 TestSign 独立签名链路验证。
-    默认采用安全开发模式 (-Target P18)，不默认解锁 Release 签名私钥。
-    正式 Release 签名要求显式指定，并实施分支白名单、Manifest 实验组件过滤与包名版本强校验。
+    支持 Debug、Release 生产签名及 TestSign 独立签名链路验证。
+    默认采用安全开发模式 (-Target Debug)，不默认解锁 Release 签名私钥。
+    正式 Release 签名要求显式指定，并实施分支白名单、包名版本强校验。
     构建产物与发布产物严格分目录存储，保护根目录 v1.0.0 正式包与 SHA256SUMS.txt 不可变。
 
 .PARAMETER Target
-    构建目标: P18 (默认安全开发目标), Debug, Release, Reader, All, TestSign, VerifyOnly
+    构建目标: Debug (默认安全开发目标), Release, All, TestSign, VerifyOnly
 
 .PARAMETER SkipTests
     跳过构建前的单元测试运行 (默认运行)
@@ -23,8 +23,8 @@
 
 [CmdletBinding()]
 param(
-    [ValidateSet("P18", "Debug", "Release", "Reader", "All", "TestSign", "VerifyOnly")]
-    [string]$Target = "P18",
+    [ValidateSet("Debug", "Release", "All", "TestSign", "VerifyOnly")]
+    [string]$Target = "Debug",
 
     [switch]$SkipTests,
     [switch]$Clean,
@@ -46,7 +46,6 @@ $mctDir = Join-Path $rootDir "Mifare Classic Tool"
 $distDir = Join-Path $rootDir "dist"
 
 $distReleaseDir = Join-Path $distDir "release"
-$distExpDir     = Join-Path $distDir "experimental"
 $distDebugDir   = Join-Path $distDir "debug"
 $distTestSignDir = Join-Path $distDir "test-sign"
 
@@ -74,7 +73,7 @@ if (-not (Test-Path $gradlew)) {
     exit 1
 }
 
-foreach ($d in @($distDir, $distReleaseDir, $distExpDir, $distDebugDir, $distTestSignDir)) {
+foreach ($d in @($distDir, $distReleaseDir, $distDebugDir, $distTestSignDir)) {
     if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
 }
 
@@ -135,31 +134,12 @@ if ($Target -in @("Release", "All")) {
         Write-Host "********************************************************************************" -ForegroundColor Red
         Write-Host " [安全拦截] 严禁从研发/实验分支 ($currentBranch) 签发生产 Release 包！" -ForegroundColor Red
         Write-Host " 正式 Release 签名仅允许在经过全面代码审计的主干/发布基线 (master 或 release/*) 上执行。" -ForegroundColor Red
-        Write-Host " 当前分支包含实验性代码 (P18 HCE 实验室 / Reader 测试端)。" -ForegroundColor Red
+        Write-Host " 当前分支可能包含尚未全量审计的研发提交。" -ForegroundColor Red
         Write-Host " 如需验证自动签名流水线，请使用测试验证目标:" -ForegroundColor Yellow
         Write-Host "     .\build_all.ps1 -Target TestSign" -ForegroundColor Yellow
         Write-Host "********************************************************************************" -ForegroundColor Red
         Write-Host ""
         exit 1
-    }
-
-    # 检查实验性组件是否混入 Release Manifest
-    $manifestPath = Join-Path $mctDir "app\src\main\AndroidManifest.xml"
-    $releaseManifestPath = Join-Path $mctDir "app\src\release\AndroidManifest.xml"
-    if (Test-Path $manifestPath) {
-        $manifestText = Get-Content $manifestPath -Raw
-        $releaseOverlay = if (Test-Path $releaseManifestPath) { Get-Content $releaseManifestPath -Raw } else { "" }
-        $overlayRemovesHce = ($releaseOverlay -match "HceEmulationService") -and ($releaseOverlay -match 'tools:node="remove"') -and ($releaseOverlay -match "HceActivity")
-        if ($manifestText -match "HceEmulationService" -and -not $overlayRemovesHce -and -not $AllowExperimentalRelease) {
-            Write-Host ""
-            Write-Host "********************************************************************************" -ForegroundColor Red
-            Write-Host " [安全拦截] 检测到主应用 Manifest 中存在实验组件声明 (HceEmulationService)！" -ForegroundColor Red
-            Write-Host " 生产 Release 包绝对不允许包含未正式收口的 HCE 实验服务。" -ForegroundColor Red
-            Write-Host " 如需验证自动签名，请使用测试目标: .\build_all.ps1 -Target TestSign" -ForegroundColor Yellow
-            Write-Host "********************************************************************************" -ForegroundColor Red
-            Write-Host ""
-            exit 1
-        }
     }
 }
 
@@ -247,23 +227,6 @@ try {
             [System.Environment]::SetEnvironmentVariable("MCT_REQUIRE_SIGNING", $null, "Process")
             & $gradlew --stop | Out-Null
         }
-
-        # 合并清单校验：正式包必须已剔除 HCE 实验组件（app/src/release 覆盖生效）
-        $mergedCandidates = Get-ChildItem -Path (Join-Path $mctDir "app\build\intermediates") -Recurse -Filter "AndroidManifest.xml" -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -match "merged_manifest" -and $_.FullName -match "release" } |
-            Sort-Object LastWriteTime -Descending
-        if (-not $mergedCandidates) {
-            Write-Error "未能定位 Release 合并清单，无法校验实验组件是否已剔除，构建终止。"
-            exit 1
-        }
-        $mergedText = Get-Content $mergedCandidates[0].FullName -Raw
-        # 注释会被清单合并器原样复制到产物，先剥离 XML 注释再匹配真实组件声明
-        $mergedText = [regex]::Replace($mergedText, '<!--.*?-->', '', [System.Text.RegularExpressions.RegexOptions]::Singleline)
-        if ($mergedText -match "HOST_APDU_SERVICE" -or $mergedText -match "HceEmulationService") {
-            Write-Error "合并清单仍包含 HCE 实验组件 ($($mergedCandidates[0].FullName))，已终止发布。"
-            exit 1
-        }
-        Write-Host ">>> 合并清单校验通过：无 HOST_APDU_SERVICE / HceEmulationService" -ForegroundColor Green
 
         $gradleReleaseApk = Join-Path $mctDir "app\build\outputs\apk\release\app-release.apk"
         $releaseVersion = Get-ReleaseVersionName
@@ -370,68 +333,6 @@ try {
             Path = $targetDebugApk
             Type = "Debug Variant (Android Debug Key)"
             TargetDir = $distDebugDir
-        }
-    }
-
-    # -------------------------------------------------------------------------
-    # 5.4 构建 P18 HCE 模拟端与 Reader 读卡端双实验 APK (默认安全目标)
-    # -------------------------------------------------------------------------
-    if ($Target -in @("P18", "All")) {
-        Write-Host ">>> 构建 P18 HCE 模拟端与 Reader 读卡端双实验 APK..." -ForegroundColor Yellow
-        & $gradlew :app:assembleDebug :reader:assembleDebug
-        if ($LASTEXITCODE -ne 0) {
-            Write-Error "P18 双 APK 构建失败！"
-            exit 1
-        }
-
-        $hceDebugApk = Join-Path $mctDir "app\build\outputs\apk\debug\app-debug.apk"
-        $readerDebugApk = Join-Path $mctDir "reader\build\outputs\apk\debug\reader-debug.apk"
-
-        $targetHceApk = Join-Path $distExpDir "MCT-HCE-P18.3-debug.apk"
-        $targetReaderApk = Join-Path $distExpDir "MCT-HCE-Reader-P18.3-debug.apk"
-
-        Copy-Item $hceDebugApk -Destination $targetHceApk -Force
-        Copy-Item $readerDebugApk -Destination $targetReaderApk -Force
-
-        # 同时同步至根目录供便捷获取
-        Copy-Item $targetHceApk -Destination (Join-Path $rootDir "MCT-HCE-P18.3-debug.apk") -Force
-        Copy-Item $targetReaderApk -Destination (Join-Path $rootDir "MCT-HCE-Reader-P18.3-debug.apk") -Force
-
-        $builtArtifacts += [PSCustomObject]@{
-            Name = "MCT-HCE-P18.3-debug.apk"
-            Path = $targetHceApk
-            Type = "HCE Emulator (Android Debug Key)"
-            TargetDir = $distExpDir
-        }
-        $builtArtifacts += [PSCustomObject]@{
-            Name = "MCT-HCE-Reader-P18.3-debug.apk"
-            Path = $targetReaderApk
-            Type = "HCE Reader (Android Debug Key)"
-            TargetDir = $distExpDir
-        }
-    }
-
-    # -------------------------------------------------------------------------
-    # 5.5 仅构建 Reader 读卡端
-    # -------------------------------------------------------------------------
-    if ($Target -eq "Reader") {
-        Write-Host ">>> 仅构建 Reader 读卡端实验 APK..." -ForegroundColor Yellow
-        & $gradlew :reader:assembleDebug
-        if ($LASTEXITCODE -ne 0) {
-            Write-Error ":reader:assembleDebug 构建失败！"
-            exit 1
-        }
-        $readerDebugApk = Join-Path $mctDir "reader\build\outputs\apk\debug\reader-debug.apk"
-        $targetReaderApk = Join-Path $distExpDir "MCT-HCE-Reader-P18.3-debug.apk"
-
-        Copy-Item $readerDebugApk -Destination $targetReaderApk -Force
-        Copy-Item $targetReaderApk -Destination (Join-Path $rootDir "MCT-HCE-Reader-P18.3-debug.apk") -Force
-
-        $builtArtifacts += [PSCustomObject]@{
-            Name = "MCT-HCE-Reader-P18.3-debug.apk"
-            Path = $targetReaderApk
-            Type = "HCE Reader (Android Debug Key)"
-            TargetDir = $distExpDir
         }
     }
 

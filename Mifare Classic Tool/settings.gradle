@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 
-include ':app', ':reader', ':verifier'
+include ':app', ':verifier'

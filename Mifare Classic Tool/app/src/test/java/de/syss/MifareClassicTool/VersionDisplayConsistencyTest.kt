@@ -32,13 +32,6 @@ class VersionDisplayConsistencyTest {
     }
 
     @Test
-    fun hceDiagnostics_usesRuntimeVersionName() {
-        val text = source("src/main/java/de/syss/MifareClassicTool/emulation/hce/HceManager.kt")
-        assertTrue(text.contains("Common.getVersionName()"))
-        assertFalse(Regex("""v1\.\d+\.\d+""").containsMatchIn(text))
-    }
-
-    @Test
     fun versionNameFlowsFromBuildConfigToAbout() {
         val gradle = source("build.gradle")
         val match = Regex("""versionName\s+'([^']+)'""").find(gradle)

@@ -76,7 +76,7 @@
 2. **写卡风险与测试声明**：
    向特定控制块（如扇区尾块中的 Access Conditions）写入错误参数可能会导致扇区被永久不可逆锁定！本重构版本对底层写卡状态机进行了 100% 保真与安全隔离，但在未经全面硬件实机写卡专项测试前，**请务必使用专用测试卡进行操作，并提前做好数据备份**；
 3. **不支持普通手机直接模拟 MIFARE Classic**：
-   Android 官方标准 HCE（基于主机的卡模拟）仅支持 ISO-DEP / APDU 协议（如 ISO 14443-4）。受射频协议与底层硬件控制器限制，普通第三方 Android 应用**无法**直接让手机变身为通用的 MIFARE Classic 门禁卡（详见研究报告 `docs/p18/P18_NFC_EMULATION_FEASIBILITY.md`）。
+   Android 官方标准 HCE（基于主机的卡模拟）仅支持 ISO-DEP / APDU 协议（如 ISO 14443-4）。受射频协议与底层硬件控制器限制，普通第三方 Android 应用**无法**直接让手机变身为通用的 MIFARE Classic 门禁卡。
 
 ---
 

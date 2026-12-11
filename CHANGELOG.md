@@ -4,6 +4,27 @@
 
 ---
 
+## [v1.0.1 重发] - 2026-12-11 (移除 P18 HCE 实验线, versionCode 73)
+
+> 本次为 `v1.0.1` 的重发包：`versionName` 保持 `1.0.1`，`versionCode` 由 72 提升至 73，用于替换首发包；首发记录（versionCode 72）保留在下方历史中。
+
+Android HCE 仅承载 ISO-DEP/APDU 契约，无法承载 MIFARE Classic 的 14443-3A 认证帧与卡侧 Crypto1 运算，因此"用已知扇区密钥让手机模拟成可解密门禁卡"在协议层不成立。据此移除整条 P18 HCE 实验链路，保留读卡方向的认证与解密能力（`MCReader`）。
+
+### 移除
+
+- **模拟卡代码**：删除 `app/src/main/java/de/syss/MifareClassicTool/emulation/` 整包（`HceEmulationService`、`HceManager`、`ApduDispatcher`、`CommandApdu`/`ApduStatus`、`HceActivity`、`HceScreen`）及 `res/xml/hce_apdu_service.xml`；
+- **清单声明**：主清单不再声明 `HOST_APDU_SERVICE` 卡模拟服务与 HCE 控制页，删除仅用于剔除该组件的 `app/src/release/AndroidManifest.xml` 清单覆盖；
+- **读卡端模块**：删除独立 `:reader` 测试读卡端模块及 `settings.gradle` 引用；
+- **入口与文案**：主菜单移除 HCE 入口与 `isHceUiAvailable()` 可用性探测；`values` / `values-zh` / `values-zh-rTW` 各移除 30 条 `hce_*` 文案；
+- **构建脚本**：`build_all.ps1` 移除 `P18` / `Reader` 目标、`:reader` 构建、`dist/experimental` 产物目录与合并清单 HCE 断言，默认目标改为 `Debug`；
+- **测试**：随代码删除 `ApduDispatcherTest`（30 例）与 `VersionDisplayConsistencyTest` 中的 HceManager 版本断言；
+- **文档与产物**：删除 `P18_1/2/3`、`P18_M1_NATIVE_EMULATION_FEASIBILITY.md`、`docs/p18/` 与 4 个 HCE 实验 APK；保留记录已上线 M1 诊断/Diff 能力的 `P18_M1_1~7` 与 UI 整合报告。
+
+### 验证
+
+- `:app:testDebugUnitTest` 10 个 suite / 93 例全通过（0 失败 0 错误）；
+- `:app:assembleDebug`、`:app:assembleRelease`（未签名冒烟，含 `lintVitalRelease`）均构建成功。
+
 ## [v1.0.1] - 2026-12-11 (审计修复与 UI 现代化合流, versionCode 72)
 
 本次为 v1.0.0 之后的首个修复版本，基于全量代码审计（`docs/audit/CODE_AUDIT_2026-12-10.md`）按 P0→P1 顺序修复，并合入 P19 UI 现代化。

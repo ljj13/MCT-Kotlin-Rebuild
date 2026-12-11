@@ -6,6 +6,8 @@
 - 审计范围：`app/src/main` 69 个 Kotlin 文件 21,632 行；`reader` 模块 4 文件；`verifier` 模块；3 个 Gradle 模块的构建配置、Manifest、资源、CI 脚本
 - 未覆盖：无设备/模拟器，所有"真机行为"类结论均为静态推断
 
+> **历史说明（2026-12-11 追加）**：本报告是对 `50d6f50` 快照的时间点审计。其中涉及的 P18 HCE 实验线（`app/.../emulation/`、`reader` 模块、`HceManager` / `HceScreen` / `HceReaderScreen` 等问题条目）已于后续提交整体移除，相关代码不再存在于当前代码库；其余条目仍有效。
+
 ---
 
 ## 0. 总体结论
