@@ -1084,7 +1084,11 @@ class WriteTag : BasicActivity() {
             Toast.makeText(this, R.string.info_no_int_to_encode, Toast.LENGTH_LONG).show()
             return
         }
-        val value = s.vtrValue.toLong()
+        val value = s.vtrValue.toLongOrNull()
+        if (value == null) {
+            Toast.makeText(this, R.string.info_invalid_int, Toast.LENGTH_LONG).show()
+            return
+        }
         if (value > Int.MAX_VALUE) {
             Toast.makeText(this, R.string.info_value_too_big, Toast.LENGTH_LONG).show()
             return
@@ -1134,7 +1138,11 @@ class WriteTag : BasicActivity() {
     private fun createFactoryFormattedDump() {
         mDumpWithPos = HashMap()
         val currentTag = Common.getTag()
-        val sectors = if (currentTag != null) MifareClassic.get(currentTag).sectorCount else 16
+        val sectors = if (currentTag != null) {
+            MifareClassic.get(currentTag)?.sectorCount ?: 16
+        } else {
+            16
+        }
         val emptyBlock = byteArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
         val normalSectorTrailer = byteArrayOf(-1, -1, -1, -1, -1, -1, -1, 7, -128, 105, -1, -1, -1, -1, -1, -1)
         val lastSectorTrailer = byteArrayOf(-1, -1, -1, -1, -1, -1, -1, 7, -128, -68, -1, -1, -1, -1, -1, -1)

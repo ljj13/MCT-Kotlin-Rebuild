@@ -443,7 +443,9 @@ class DumpEditor : BasicActivity() {
         append: Boolean
     ) {
         val success = if (append) {
-            Common.saveFileAppend(file, data, isDump)
+            // 第三参为“是否写注释头”：只有密钥文件可以带 "# Append" 注释，
+            // 转储文件里插注释会使其无法再通过 isValidDump 解析。
+            Common.saveFileAppend(file, data, !isDump)
         } else {
             Common.saveFile(file, data, false)
         }
