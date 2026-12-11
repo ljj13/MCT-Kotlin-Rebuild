@@ -4,6 +4,38 @@
 
 ---
 
+## [v1.0.1] - 2026-12-11 (审计修复与 UI 现代化合流, versionCode 72)
+
+本次为 v1.0.0 之后的首个修复版本，基于全量代码审计（`docs/audit/CODE_AUDIT_2026-12-10.md`）按 P0→P1 顺序修复，并合入 P19 UI 现代化。
+
+### 修复（数据与稳定性）
+
+- **[P0] 密钥文件编辑丢改动**：`KeyEditor` 保存前会调用 `checkDumpAndUpdateLines()`，该函数把 `mKeysChanged`/`hasChanges` 复位为 false，导致未保存提示与离开确认全部失效；现已移除误复位，并以 `mSuppressContentChanged` 隔离程序化文本回填；
+- **[P0] 中文环境差异摘要崩溃**：`values-zh/strings.xml` 的 `diff_n_changes` 使用非法格式串 `%1`，中文系统格式化时抛 `UnknownFormatConversionException`；已修正为 `%1$d`；
+- **[P1] dump 追加破坏文件**：`DumpEditor` 保存时把 `isDump` 取反传入，追加模式会写入非法空行/注释行；已修正第三个参数语义，并新增 `DumpAppendIoTest` 回归；
+- **[P1] 不可读扇区保存后丢失**：编辑并保存含 `*` 行的 dump 时，不可读扇区被整段丢弃；现保留原始行并在保存时按原格式回写；
+- **[P1] 2K 卡扇区 32-39 读写错误**：`MCReader.readSector` 用 `SIZE_4K` 判断块数，2K 卡 16 块的扩展扇区被当 4 块读取；改用真实 `getBlockCountInSector`；
+- **[P1] 值块恢复失败无回滚**：`valueTransferRestore` 中途失败会留下半改写的标签；现失败时回滚原值；
+- **[P1] 内置密钥文件被覆盖**：`MainMenu.copyStdKeysFiles` 每次启动覆盖用户编辑过的 `std.keys`；现仅复制缺失文件；
+- **[P1] 批量写卡后界面刷新但不完成**：修正 `WriteTag` 每 2 项刷新的进度语义；
+- **[P1] 单块写卡主线程 ANR**：写卡与密钥认证移入后台线程并展示进度。
+
+### 修复（UI/交互）
+
+- About 弹窗状态单一来源（`mShowAboutDialogState` 只写不读）；
+- `DiffTool` 旋转后丢失已加载 dump：现保存并恢复；
+- 删除死代码：未使用的 `MctDangerButton`/`MctConfirmDialog`、未注册的 `DumpEditorPrototype`（含 debug 清单覆盖与测试）；
+- P19 UI 现代化：全量 Compose Material 3 迁移（22 个 Activity 中 21 个），统一 `MctTheme`，移除 19 个遗留布局与 5 个遗留菜单资源。
+
+### 构建与发布链路
+
+- 新增 GitHub Actions CI（单测/lint/assembleDebug + 失败上传报告）；
+- `assembleRelease` 缺少签名配置时在打包前直接失败，杜绝静默产出未签名 APK（`MCT_ALLOW_UNSIGNED_RELEASE=true` 可显式放行）；
+- `build_all.ps1` 的 Release 产物名改为从 `app/build.gradle` 读取 `versionName`，避免版本号与文件名脱节。
+
+### 测试
+
+- JVM 单测 121 例全通过（v1.0.0 为 113 例）；新增 `McDiffUtilsTest`（差异算法 5 例）、`DumpAppendIoTest`（追加语义 3 例）。
 ## [v1.0.0] - 2026-10-22 (MCT Kotlin v1.0.0 (4.3.1) 正式发布候选, versionCode 71, based on upstream v4.3.1)
 
 > **版本命名说明**：根据项目独立演进规划，正式确立本 Fork 采用独立的版本序列 `1.0.0`，括号内 `(4.3.1)` 标注对齐的上游基线版本。历史文档中规划的 `4.0.0` 与 `4.3.1-modern.1-preview` 均已正式废弃，统一收口为 `MCT Kotlin v1.0.0（4.3.1）`。

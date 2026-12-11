@@ -6,7 +6,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.syss.MifareClassicTool.ui.importexport.DumpFormatChoice
+import de.syss.MifareClassicTool.ui.importexport.ExportFormatRequest
+import de.syss.MifareClassicTool.ui.importexport.ExportKind
 import de.syss.MifareClassicTool.ui.importexport.ImportExportScreen
+import de.syss.MifareClassicTool.ui.importexport.KeysFormatChoice
 import de.syss.MifareClassicTool.ui.theme.MctTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -73,5 +76,61 @@ class ImportExportComposeTest {
         // Select JSON
         composeTestRule.onNodeWithTag("format_dump_JSON").performClick()
         assertEquals(DumpFormatChoice.JSON, selectedFormat)
+    }
+
+    @Test
+    fun testExportDumpFormatDialogFromRequest() {
+        var selectedFormat: DumpFormatChoice? = null
+        val request = ExportFormatRequest(ExportKind.DUMP, "/tmp/test.mct", 1L)
+
+        composeTestRule.setContent {
+            MctTheme {
+                ImportExportScreen(
+                    onBackClick = {},
+                    onImportDumpFormatSelected = {},
+                    onExportDumpClick = {},
+                    onImportKeysFormatSelected = {},
+                    onExportKeysClick = {},
+                    onBackupAllClick = {},
+                    exportRequest = request,
+                    onExportDumpFormatSelected = { selectedFormat = it }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Activity 传入导出请求后，导出格式对话框自动弹出（与导入同一 M3 组件）
+        composeTestRule.onNodeWithTag("format_export_dump_JSON").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("format_export_dump_EML").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("format_export_dump_JSON").performClick()
+        assertEquals(DumpFormatChoice.JSON, selectedFormat)
+        composeTestRule.onNodeWithTag("format_export_dump_JSON").assertDoesNotExist()
+    }
+
+    @Test
+    fun testExportKeysFormatDialogFromRequest() {
+        var selectedFormat: KeysFormatChoice? = null
+        val request = ExportFormatRequest(ExportKind.KEYS, "/tmp/test.keys", 2L)
+
+        composeTestRule.setContent {
+            MctTheme {
+                ImportExportScreen(
+                    onBackClick = {},
+                    onImportDumpFormatSelected = {},
+                    onExportDumpClick = {},
+                    onImportKeysFormatSelected = {},
+                    onExportKeysClick = {},
+                    onBackupAllClick = {},
+                    exportRequest = request,
+                    onExportKeysFormatSelected = { selectedFormat = it }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("format_export_keys_BIN").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("format_export_keys_BIN").performClick()
+        assertEquals(KeysFormatChoice.BIN, selectedFormat)
     }
 }

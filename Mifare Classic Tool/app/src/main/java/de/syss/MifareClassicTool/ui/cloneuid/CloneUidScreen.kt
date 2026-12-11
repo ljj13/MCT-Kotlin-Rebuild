@@ -18,7 +18,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -54,6 +53,9 @@ import de.syss.MifareClassicTool.ui.components.MctActionButton
 import de.syss.MifareClassicTool.ui.components.MctInfoCard
 import de.syss.MifareClassicTool.ui.components.MctSectionCard
 import de.syss.MifareClassicTool.ui.components.MctTopAppBar
+import de.syss.MifareClassicTool.ui.main.MctDialogButton
+import de.syss.MifareClassicTool.ui.main.MctDialogButtonStyle
+import de.syss.MifareClassicTool.ui.main.MctMessageDialog
 
 data class CloneUidUiState(
     val uidInput: String = "",
@@ -73,8 +75,7 @@ fun CloneUidScreen(
     onBackClick: () -> Unit,
     onPasteUid: () -> Unit,
     onRandomUid: () -> Unit,
-    onCalculateBlock0: () -> Unit,
-    onShowInfo: () -> Unit = {}
+    onCalculateBlock0: () -> Unit
 ) {
     var showInfoDialog by remember { mutableStateOf(false) }
     var showBlock0RestInfoDialog by remember { mutableStateOf(false) }
@@ -401,54 +402,58 @@ fun CloneUidScreen(
     }
 
     if (showInfoDialog) {
-        AlertDialog(
-            onDismissRequest = { showInfoDialog = false },
-            title = { Text(stringResource(R.string.dialog_gen2_tags_info_title)) },
-            text = { Text(stringResource(R.string.dialog_gen2_tags_info)) },
-            confirmButton = {
-                TextButton(onClick = { showInfoDialog = false }) {
-                    Text(stringResource(R.string.action_ok))
+        MctMessageDialog(
+            titleRes = R.string.dialog_gen2_tags_info_title,
+            messageHtml = stringResource(R.string.dialog_gen2_tags_info),
+            buttons = listOf(
+                MctDialogButton(R.string.action_ok, MctDialogButtonStyle.Primary) {
+                    showInfoDialog = false
                 }
-            }
+            ),
+            onDismissRequest = { showInfoDialog = false },
+            testTag = "dialog_clone_gen2"
         )
     }
 
     if (showBlock0RestInfoDialog) {
-        AlertDialog(
-            onDismissRequest = { showBlock0RestInfoDialog = false },
-            title = { Text(stringResource(R.string.dialog_rest_of_block_0_title)) },
-            text = { Text(stringResource(R.string.dialog_rest_of_block_0)) },
-            confirmButton = {
-                TextButton(onClick = { showBlock0RestInfoDialog = false }) {
-                    Text(stringResource(R.string.action_ok))
+        MctMessageDialog(
+            titleRes = R.string.dialog_rest_of_block_0_title,
+            messageHtml = stringResource(R.string.dialog_rest_of_block_0),
+            buttons = listOf(
+                MctDialogButton(R.string.action_ok, MctDialogButtonStyle.Primary) {
+                    showBlock0RestInfoDialog = false
                 }
-            }
+            ),
+            onDismissRequest = { showBlock0RestInfoDialog = false },
+            testTag = "dialog_clone_block0_rest"
         )
     }
 
     if (showWriteKeyInfoDialog) {
-        AlertDialog(
-            onDismissRequest = { showWriteKeyInfoDialog = false },
-            title = { Text(stringResource(R.string.dialog_key_for_block_0_title)) },
-            text = { Text(stringResource(R.string.dialog_key_for_block_0)) },
-            confirmButton = {
-                TextButton(onClick = { showWriteKeyInfoDialog = false }) {
-                    Text(stringResource(R.string.action_ok))
+        MctMessageDialog(
+            titleRes = R.string.dialog_key_for_block_0_title,
+            messageHtml = stringResource(R.string.dialog_key_for_block_0),
+            buttons = listOf(
+                MctDialogButton(R.string.action_ok, MctDialogButtonStyle.Primary) {
+                    showWriteKeyInfoDialog = false
                 }
-            }
+            ),
+            onDismissRequest = { showWriteKeyInfoDialog = false },
+            testTag = "dialog_clone_write_key"
         )
     }
 
     if (showSakAtqaInfoDialog) {
-        AlertDialog(
-            onDismissRequest = { showSakAtqaInfoDialog = false },
-            title = { Text(stringResource(R.string.dialog_auto_calc_sak_atqa_title)) },
-            text = { Text(stringResource(R.string.dialog_auto_calc_sak_atqa)) },
-            confirmButton = {
-                TextButton(onClick = { showSakAtqaInfoDialog = false }) {
-                    Text(stringResource(R.string.action_ok))
+        MctMessageDialog(
+            titleRes = R.string.dialog_auto_calc_sak_atqa_title,
+            messageHtml = stringResource(R.string.dialog_auto_calc_sak_atqa),
+            buttons = listOf(
+                MctDialogButton(R.string.action_ok, MctDialogButtonStyle.Primary) {
+                    showSakAtqaInfoDialog = false
                 }
-            }
+            ),
+            onDismissRequest = { showSakAtqaInfoDialog = false },
+            testTag = "dialog_clone_sak_atqa"
         )
     }
 }

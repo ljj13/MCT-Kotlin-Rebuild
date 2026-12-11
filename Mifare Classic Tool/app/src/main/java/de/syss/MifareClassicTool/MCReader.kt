@@ -170,10 +170,9 @@ class MCReader private constructor(tag: Tag) {
         if (auth) {
             val blocks = ArrayList<String>()
             val firstBlock = mfc.sectorToBlock(sectorIndex)
-            var lastBlock = firstBlock + 4
-            if (mfc.size == MifareClassic.SIZE_4K && sectorIndex > 31) {
-                lastBlock = firstBlock + 16
-            }
+            // 用卡型自带的块数：Mifare Classic 2K 的 32-39 扇区也是 16 块，
+            // 旧逻辑只判 SIZE_4K，会把 2K 卡高段当 4 块读。
+            val lastBlock = firstBlock + mfc.getBlockCountInSector(sectorIndex)
             for (i in firstBlock until lastBlock) {
                 try {
                     var blockBytes = mfc.readBlock(i)
@@ -698,28 +697,42 @@ class MCReader private constructor(tag: Tag) {
 
             val original = mfc.readBlock(stageAbs)
             mfc.writeBlock(stageAbs, valueBlock16)
-            mfc.restore(stageAbs)
+            // stage 块被临时改写后，任何失败路径都必须把原值写回，
+            // 否则失败的操作会永久破坏 stage 扇区。
+            var stageRestored = false
+            try {
+                mfc.restore(stageAbs)
 
-            ok = if (useKeyBDest) {
-                mfc.authenticateSectorWithKeyB(destSector, keyDest)
-            } else {
-                mfc.authenticateSectorWithKeyA(destSector, keyDest)
-            }
-            if (!ok) return -1
-
-            mfc.transfer(destAbs)
-
-            if (stageSector != destSector) {
-                ok = if (useKeyBStage) {
-                    mfc.authenticateSectorWithKeyB(stageSector, keyStage)
+                ok = if (useKeyBDest) {
+                    mfc.authenticateSectorWithKeyB(destSector, keyDest)
                 } else {
-                    mfc.authenticateSectorWithKeyA(stageSector, keyStage)
+                    mfc.authenticateSectorWithKeyA(destSector, keyDest)
                 }
                 if (!ok) return -1
-            }
-            mfc.writeBlock(stageAbs, original)
 
-            return 0
+                mfc.transfer(destAbs)
+
+                if (stageSector != destSector) {
+                    ok = if (useKeyBStage) {
+                        mfc.authenticateSectorWithKeyB(stageSector, keyStage)
+                    } else {
+                        mfc.authenticateSectorWithKeyA(stageSector, keyStage)
+                    }
+                    if (!ok) return -1
+                }
+                mfc.writeBlock(stageAbs, original)
+                stageRestored = true
+
+                return 0
+            } finally {
+                if (!stageRestored) {
+                    try {
+                        // 尽力回滚：认证失效或标签移出时可能失败，但必须尝试。
+                        mfc.writeBlock(stageAbs, original)
+                    } catch (ignored: Exception) {
+                    }
+                }
+            }
         } catch (e: Exception) {
             return -1
         } finally {

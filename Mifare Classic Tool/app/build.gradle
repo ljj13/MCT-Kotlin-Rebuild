@@ -11,8 +11,8 @@ android {
         applicationId "de.syss.MifareClassicTool"
         minSdk 21
         targetSdk 35
-        versionCode 71
-        versionName '1.0.0'
+        versionCode 72
+        versionName '1.0.1'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -82,10 +82,27 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs << "-Xlint:unchecked" << "-Xlint:deprecation"
 }
 
+// 发布链路安全闸门（审计 P1-11）：缺少签名配置时，release 打包任务直接失败，
+// 不再静默产出未签名 APK。仅在显式设置 MCT_ALLOW_UNSIGNED_RELEASE=true
+// （如 CI 的纯编译冒烟）时才放行。
+tasks.matching { it.name == "packageRelease" }.configureEach {
+    doFirst {
+        def signed = android.signingConfigs.release.storeFile != null
+        def allowUnsigned = System.getenv("MCT_ALLOW_UNSIGNED_RELEASE") == "true"
+        if (!signed && !allowUnsigned) {
+            throw new GradleException(
+                "Release 构建缺少签名配置：请设置 MCT_KEYSTORE_PATH / MCT_KEYSTORE_PASSWORD，" +
+                "或（仅限冒烟编译）显式设置 MCT_ALLOW_UNSIGNED_RELEASE=true。"
+            )
+        }
+    }
+}
+
 dependencies {
     implementation "androidx.core:core:1.13.1"
     implementation "androidx.preference:preference:1.2.1"
     implementation "androidx.appcompat:appcompat:1.6.1"
+    implementation "com.google.android.material:material:1.12.0"
     implementation platform('androidx.compose:compose-bom:2024.10.00')
     implementation 'androidx.compose.ui:ui'
     implementation 'androidx.compose.ui:ui-graphics'

@@ -1,5 +1,6 @@
 package de.syss.MifareClassicTool.ui.importexport
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -23,14 +25,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +52,25 @@ enum class KeysFormatChoice {
     BIN
 }
 
+/** 导出方向：Dump 文件或密钥文件。 */
+enum class ExportKind {
+    DUMP,
+    KEYS
+}
+
+/**
+ * 导出格式选择请求。
+ *
+ * Activity 侧在拿到待导出文件路径后设置该请求（FileChooser 返回或外部 intent 带入文件），
+ * Screen 据此弹出与导入界面一致的 Material 3 格式选择对话框。
+ * token 每次请求递增，保证相同文件重复导出时也能重新触发对话框。
+ */
+data class ExportFormatRequest(
+    val kind: ExportKind,
+    val filePath: String,
+    val token: Long
+)
+
 @Composable
 fun ImportExportScreen(
     onBackClick: () -> Unit,
@@ -58,10 +78,22 @@ fun ImportExportScreen(
     onExportDumpClick: () -> Unit,
     onImportKeysFormatSelected: (KeysFormatChoice) -> Unit,
     onExportKeysClick: () -> Unit,
-    onBackupAllClick: () -> Unit
+    onBackupAllClick: () -> Unit,
+    exportRequest: ExportFormatRequest? = null,
+    onExportDumpFormatSelected: (DumpFormatChoice) -> Unit = {},
+    onExportKeysFormatSelected: (KeysFormatChoice) -> Unit = {},
+    onExportDialogDismissed: () -> Unit = {}
 ) {
-    var showDumpFormatDialog by remember { mutableStateOf(false) }
-    var showKeysFormatDialog by remember { mutableStateOf(false) }
+    var showImportDumpDialog by remember { mutableStateOf(false) }
+    var showImportKeysDialog by remember { mutableStateOf(false) }
+    var pendingExport by remember { mutableStateOf<ExportFormatRequest?>(null) }
+
+    // Activity 侧请求变化（FileChooser 返回 / 外部 intent 带入文件）→ 弹出对应格式对话框
+    LaunchedEffect(exportRequest) {
+        if (exportRequest != null) {
+            pendingExport = exportRequest
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -89,7 +121,7 @@ fun ImportExportScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FilledTonalButton(
-                        onClick = { showDumpFormatDialog = true },
+                        onClick = { showImportDumpDialog = true },
                         modifier = Modifier
                             .weight(1f)
                             .height(50.dp)
@@ -120,7 +152,7 @@ fun ImportExportScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FilledTonalButton(
-                        onClick = { showKeysFormatDialog = true },
+                        onClick = { showImportKeysDialog = true },
                         modifier = Modifier
                             .weight(1f)
                             .height(50.dp)
@@ -178,96 +210,133 @@ fun ImportExportScreen(
         }
     }
 
-    // Dump Format Selection Dialog
-    if (showDumpFormatDialog) {
-        val dumpFormats = listOf(
-            Pair(DumpFormatChoice.MCT, stringResource(R.string.action_file_type_mct)),
-            Pair(DumpFormatChoice.JSON, stringResource(R.string.action_file_type_json)),
-            Pair(DumpFormatChoice.BIN, stringResource(R.string.action_file_type_mdf_bin)),
-            Pair(DumpFormatChoice.EML, stringResource(R.string.action_file_type_eml))
-        )
-
-        AlertDialog(
-            onDismissRequest = { showDumpFormatDialog = false },
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text(stringResource(R.string.text_choose_file_type), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    dumpFormats.forEach { (format, label) ->
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(role = Role.Button) {
-                                    showDumpFormatDialog = false
-                                    onImportDumpFormatSelected(format)
-                                }
-                                .testTag("format_dump_${format.name}"),
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showDumpFormatDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
+    // 导入 Dump：格式选择
+    if (showImportDumpDialog) {
+        FormatSelectionDialog(
+            title = stringResource(R.string.text_choose_file_type),
+            options = listOf(
+                DumpFormatChoice.MCT to stringResource(R.string.action_file_type_mct),
+                DumpFormatChoice.JSON to stringResource(R.string.action_file_type_json),
+                DumpFormatChoice.BIN to stringResource(R.string.action_file_type_mdf_bin),
+                DumpFormatChoice.EML to stringResource(R.string.action_file_type_eml)
+            ),
+            testTagPrefix = "format_dump",
+            onDismiss = { showImportDumpDialog = false },
+            onSelect = { format ->
+                showImportDumpDialog = false
+                onImportDumpFormatSelected(format)
             }
         )
     }
 
-    // Keys Format Selection Dialog
-    if (showKeysFormatDialog) {
-        val keyFormats = listOf(
-            Pair(KeysFormatChoice.KEYS, stringResource(R.string.action_file_type_keys)),
-            Pair(KeysFormatChoice.BIN, stringResource(R.string.action_file_type_bin))
-        )
-
-        AlertDialog(
-            onDismissRequest = { showKeysFormatDialog = false },
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text(stringResource(R.string.text_choose_file_type), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    keyFormats.forEach { (format, label) ->
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(role = Role.Button) {
-                                    showKeysFormatDialog = false
-                                    onImportKeysFormatSelected(format)
-                                }
-                                .testTag("format_keys_${format.name}"),
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.surfaceVariant
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showKeysFormatDialog = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
+    // 导入 Keys：格式选择
+    if (showImportKeysDialog) {
+        FormatSelectionDialog(
+            title = stringResource(R.string.text_choose_file_type),
+            options = listOf(
+                KeysFormatChoice.KEYS to stringResource(R.string.action_file_type_keys),
+                KeysFormatChoice.BIN to stringResource(R.string.action_file_type_bin)
+            ),
+            testTagPrefix = "format_keys",
+            onDismiss = { showImportKeysDialog = false },
+            onSelect = { format ->
+                showImportKeysDialog = false
+                onImportKeysFormatSelected(format)
             }
         )
     }
+
+    // 导出：文件已选定，选择导出格式（与导入一致的 M3 对话框）
+    pendingExport?.let { request ->
+        when (request.kind) {
+            ExportKind.DUMP -> FormatSelectionDialog(
+                title = stringResource(R.string.text_choose_file_type),
+                options = listOf(
+                    DumpFormatChoice.MCT to stringResource(R.string.action_file_type_mct),
+                    DumpFormatChoice.JSON to stringResource(R.string.action_file_type_json),
+                    DumpFormatChoice.BIN to stringResource(R.string.action_file_type_mdf_bin),
+                    DumpFormatChoice.EML to stringResource(R.string.action_file_type_eml)
+                ),
+                testTagPrefix = "format_export_dump",
+                onDismiss = {
+                    pendingExport = null
+                    onExportDialogDismissed()
+                },
+                onSelect = { format ->
+                    pendingExport = null
+                    onExportDumpFormatSelected(format)
+                }
+            )
+
+            ExportKind.KEYS -> FormatSelectionDialog(
+                title = stringResource(R.string.text_choose_file_type),
+                options = listOf(
+                    KeysFormatChoice.KEYS to stringResource(R.string.action_file_type_keys),
+                    KeysFormatChoice.BIN to stringResource(R.string.action_file_type_bin)
+                ),
+                testTagPrefix = "format_export_keys",
+                onDismiss = {
+                    pendingExport = null
+                    onExportDialogDismissed()
+                },
+                onSelect = { format ->
+                    pendingExport = null
+                    onExportKeysFormatSelected(format)
+                }
+            )
+        }
+    }
+}
+
+/**
+ * 统一的文件格式选择对话框（Material 3），导入/导出共用。
+ *
+ * 每个选项的 testTag 为 "<testTagPrefix>_<枚举名>"，例如 "format_dump_JSON"、
+ * "format_export_keys_BIN"，供 Compose 仪器测试定位。
+ */
+@Composable
+private fun <T : Enum<T>> FormatSelectionDialog(
+    title: String,
+    options: List<Pair<T, String>>,
+    testTagPrefix: String,
+    onDismiss: () -> Unit,
+    onSelect: (T) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text(title, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { (value, label) ->
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { onSelect(value) }
+                            .testTag("${testTagPrefix}_${value.name}"),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                        )
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
 }

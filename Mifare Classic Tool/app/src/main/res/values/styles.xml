@@ -20,5 +20,54 @@
 
 
 <resources>
-    <style name="AppTheme" parent="Theme.AppCompat.DayNight" />
+    <!--
+        Base theme shared by all API levels.
+
+        Since the whole UI is Compose Material 3, the XML window chrome now
+        derives from Theme.Material3 so any remaining framework widget (native
+        dialogs, text selection handles, system bars) uses the same palette as
+        ui/theme/Color.kt instead of the AppCompat defaults.
+
+        Colors are the M3 tokens mirrored from Color.kt; day values live in
+        values/colors.xml, night values in values-night/colors.xml.
+        Activities still drive night mode through AppCompatDelegate
+        (see MainMenu.setTheme).
+    -->
+    <style name="Base.AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/mct_primary</item>
+        <item name="colorOnPrimary">@color/mct_on_primary</item>
+        <item name="colorPrimaryContainer">@color/mct_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/mct_on_primary_container</item>
+
+        <item name="colorSecondary">@color/mct_secondary</item>
+        <item name="colorOnSecondary">@color/mct_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/mct_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/mct_on_secondary_container</item>
+
+        <item name="colorSurface">@color/mct_surface</item>
+        <item name="colorSurfaceVariant">@color/mct_surface_variant</item>
+        <item name="colorOnSurface">@color/mct_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/mct_on_surface_variant</item>
+        <item name="colorOutline">@color/mct_outline</item>
+
+        <item name="colorError">@color/mct_error</item>
+        <item name="colorOnError">@color/mct_on_error</item>
+
+        <item name="android:colorBackground">@color/mct_background</item>
+        <item name="android:windowBackground">@color/mct_background</item>
+        <item name="android:textColorPrimary">@color/mct_on_surface</item>
+        <item name="android:textColorSecondary">@color/mct_on_surface_variant</item>
+        <item name="android:statusBarColor">@color/mct_background</item>
+        <item name="android:navigationBarColor">@color/mct_surface</item>
+        <item name="alertDialogTheme">@style/AppTheme.Dialog</item>
+    </style>
+
+    <style name="AppTheme" parent="Base.AppTheme" />
+
+    <!-- Framework dialogs that may still be created by library code get the
+         same Material 3 palette. -->
+    <style name="AppTheme.Dialog" parent="Theme.Material3.DayNight.Dialog.Alert">
+        <item name="colorPrimary">@color/mct_primary</item>
+        <item name="colorAccent">@color/mct_primary</item>
+    </style>
 </resources>

@@ -43,8 +43,7 @@ class CloneUidToolComposeTest {
                     onBackClick = {},
                     onPasteUid = {},
                     onRandomUid = {},
-                    onCalculateBlock0 = {},
-                    onShowInfo = {}
+                    onCalculateBlock0 = {}
                 )
             }
         }
@@ -78,8 +77,7 @@ class CloneUidToolComposeTest {
                     onBackClick = {},
                     onPasteUid = {},
                     onRandomUid = {},
-                    onCalculateBlock0 = { calculated = true },
-                    onShowInfo = {}
+                    onCalculateBlock0 = { calculated = true }
                 )
             }
         }

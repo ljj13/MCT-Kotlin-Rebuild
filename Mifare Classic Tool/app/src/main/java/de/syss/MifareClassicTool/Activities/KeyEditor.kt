@@ -25,6 +25,8 @@ import androidx.appcompat.widget.AppCompatEditText
 import androidx.compose.runtime.mutableStateOf
 import de.syss.MifareClassicTool.Common
 import de.syss.MifareClassicTool.R
+import de.syss.MifareClassicTool.ui.components.SaveConflictAction
+import de.syss.MifareClassicTool.ui.components.SaveConflictRequest
 import de.syss.MifareClassicTool.ui.keyeditor.KeyEditorScreen
 import de.syss.MifareClassicTool.ui.keyeditor.KeyEditorUiState
 import de.syss.MifareClassicTool.ui.theme.MctTheme
@@ -40,7 +42,7 @@ import java.util.Locale
  * Preserves legacy FileChooser intent contracts, file IO, cursor, IME, and save callbacks.
  * @author Gerhard Klostermeier
  */
-class KeyEditor : BasicActivity(), IActivityThatReactsToSave {
+class KeyEditor : BasicActivity() {
 
     private var mKeys: AppCompatEditText? = null
     private var mFileName: String? = null
@@ -48,7 +50,15 @@ class KeyEditor : BasicActivity(), IActivityThatReactsToSave {
     private var mKeysChanged: Boolean = false
     private var mCloseAfterSuccessfulSave: Boolean = false
 
+    /** 程序化 setText（校验后的规范化回写）期间抑制“内容已修改”标记。 */
+    private var mSuppressContentChanged: Boolean = false
+
     private val mUiState = mutableStateOf(KeyEditorUiState())
+
+    /**
+     * 保存冲突状态：目标密钥文件已存在时，由 Compose 对话框决定替换/追加/取消。
+     */
+    private val mSaveConflict = mutableStateOf<SaveConflictRequest?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -115,11 +125,13 @@ class KeyEditor : BasicActivity(), IActivityThatReactsToSave {
                         mKeys = editText
                     },
                     onContentChanged = { newContent ->
-                        mKeysChanged = true
+                        if (!mSuppressContentChanged) {
+                            mKeysChanged = true
+                        }
                         val currentLines = newContent.split("\n")
                         val validKeys = calculateValidKeyCount(currentLines)
                         mUiState.value = mUiState.value.copy(
-                            hasChanges = true,
+                            hasChanges = mKeysChanged,
                             lineCount = currentLines.size,
                             validKeyCount = validKeys
                         )
@@ -130,7 +142,9 @@ class KeyEditor : BasicActivity(), IActivityThatReactsToSave {
                     onShareClick = { shareKeyFile() },
                     onRemoveDuplicatesClick = { removeDuplicates() },
                     onExportKeysClick = { exportKeys() },
-                    onDiscardAndExit = { finish() }
+                    onDiscardAndExit = { finish() },
+                    saveConflict = mSaveConflict.value,
+                    onSaveConflictAction = { action -> resolveSaveConflict(action) }
                 )
             }
         }
@@ -178,7 +192,7 @@ class KeyEditor : BasicActivity(), IActivityThatReactsToSave {
         }
     }
 
-    override fun onSaveSuccessful() {
+    fun onSaveSuccessful() {
         if (mCloseAfterSuccessfulSave) {
             finish()
         }
@@ -186,7 +200,7 @@ class KeyEditor : BasicActivity(), IActivityThatReactsToSave {
         mUiState.value = mUiState.value.copy(hasChanges = false, fileName = mFileName)
     }
 
-    override fun onSaveFailure() {
+    fun onSaveFailure() {
         mCloseAfterSuccessfulSave = false
     }
 
@@ -261,7 +275,48 @@ class KeyEditor : BasicActivity(), IActivityThatReactsToSave {
         val file = File(path.path, fileName)
         val currentLines = mLines ?: return
         mFileName = fileName
-        Common.checkFileExistenceAndSave(file, currentLines, false, this, this)
+        // 已存在 → 交给 Compose 保存冲突对话框；否则直接保存
+        if (file.exists()) {
+            mSaveConflict.value = SaveConflictRequest(
+                file = file,
+                lines = currentLines,
+                isDump = false,
+                messageRes = R.string.dialog_save_conflict_keyfile
+            )
+        } else {
+            persistSave(file, currentLines, append = false)
+        }
+    }
+
+    /**
+     * 执行实际写盘并按结果回调（成功：Toast + onSaveSuccessful；失败：Toast + onSaveFailure）。
+     */
+    private fun persistSave(file: File, lines: Array<String>, append: Boolean) {
+        val success = if (append) {
+            Common.saveFileAppend(file, lines, false)
+        } else {
+            Common.saveFile(file, lines, false)
+        }
+        if (success) {
+            Toast.makeText(this, R.string.info_save_successful, Toast.LENGTH_LONG).show()
+            onSaveSuccessful()
+        } else {
+            Toast.makeText(this, R.string.info_save_error, Toast.LENGTH_LONG).show()
+            onSaveFailure()
+        }
+    }
+
+    /**
+     * 处理保存冲突对话框的选择结果。
+     */
+    private fun resolveSaveConflict(action: SaveConflictAction) {
+        val request = mSaveConflict.value ?: return
+        mSaveConflict.value = null
+        when (action) {
+            SaveConflictAction.REPLACE -> persistSave(request.file, request.lines, append = false)
+            SaveConflictAction.APPEND -> persistSave(request.file, request.lines, append = true)
+            SaveConflictAction.CANCEL -> onSaveFailure()
+        }
     }
 
     private fun removeDuplicates() {
@@ -294,7 +349,12 @@ class KeyEditor : BasicActivity(), IActivityThatReactsToSave {
     private fun setKeyArrayAsText(lines: Array<String>) {
         val s = System.getProperty("line.separator") ?: "\n"
         val keyText = lines.joinToString(s)
-        mKeys?.setText(keyText)
+        mSuppressContentChanged = true
+        try {
+            mKeys?.setText(keyText)
+        } finally {
+            mSuppressContentChanged = false
+        }
     }
 
     private fun checkDumpAndUpdateLines(): Int {
@@ -325,8 +385,9 @@ class KeyEditor : BasicActivity(), IActivityThatReactsToSave {
         @Suppress("UNCHECKED_CAST")
         mLines = newLines as Array<String>
         setKeyArrayAsText(mLines!!)
-        mKeysChanged = false
-        mUiState.value = mUiState.value.copy(hasChanges = false)
+        // 注意：这里不能清 mKeysChanged。onSave() 只是“校验 + 弹保存对话框”，
+        // 用户在对话框里取消时修改并未落盘；脏标记只应在写盘成功
+        // （onSaveSuccessful）时清除，否则返回键不再提示，修改静默丢失。
         return ret
     }
 }

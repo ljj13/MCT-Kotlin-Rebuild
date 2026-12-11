@@ -46,50 +46,63 @@ object MCDiffUtils {
         dump2: SparseArray<Array<String>>
     ): SparseArray<Array<Array<Int>>> {
         val ret = SparseArray<Array<Array<Int>>>()
+        for ((sectorNr, diff) in diffIndexMap(toMap(dump1), toMap(dump2))) {
+            ret.put(sectorNr, diff)
+        }
+        return ret
+    }
+
+    /**
+     * Pure-Kotlin core of [diffIndices]，便于 JVM 单元测试（不依赖 SparseArray）。
+     * 语义与 [diffIndices] 完全一致，键按扇区号升序返回。
+     */
+    @JvmStatic
+    fun diffIndexMap(
+        dump1: Map<Int, Array<String>>,
+        dump2: Map<Int, Array<String>>
+    ): Map<Int, Array<Array<Int>>> {
+        val ret = LinkedHashMap<Int, Array<Array<Int>>>()
         // Walk through all sectors of dump1.
-        for (i in 0 until dump1.size()) {
-            val sector1 = dump1.valueAt(i)
-            val sectorNr = dump1.keyAt(i)
-            val sector2 = dump2.get(sectorNr)
+        for (sectorNr in dump1.keys.sorted()) {
+            val sector1 = dump1.getValue(sectorNr)
+            val sector2 = dump2[sectorNr]
 
             // Check if dump2 has the current sector of dump1.
             if (sector2 == null) {
-                ret.put(sectorNr, Array(0) { emptyArray() })
+                ret[sectorNr] = Array(0) { emptyArray() }
                 continue
             }
 
             // Check the blocks.
             val diffSector = arrayOfNulls<Array<Int>>(sector1.size)
-            // Walk through all blocks.
             for (j in sector1.indices) {
                 val diffIndices = ArrayList<Int>()
-                // Walk through all symbols.
                 for (k in 0 until sector1[j].length) {
                     if (sector1[j][k] != sector2[j][k]) {
                         // Found different symbol at index k.
                         diffIndices.add(k)
                     }
                 }
-                if (diffIndices.isEmpty()) {
-                    // Block was identical.
-                    diffSector[j] = emptyArray()
-                } else {
-                    diffSector[j] = diffIndices.toTypedArray()
-                }
+                diffSector[j] = if (diffIndices.isEmpty()) emptyArray() else diffIndices.toTypedArray()
             }
             @Suppress("UNCHECKED_CAST")
-            ret.put(sectorNr, diffSector as Array<Array<Int>>)
+            ret[sectorNr] = diffSector as Array<Array<Int>>
         }
 
         // Are there sectors that occur only in dump2?
-        for (i in 0 until dump2.size()) {
-            val sectorNr = dump2.keyAt(i)
-            if (dump1.get(sectorNr) == null) {
-                // Sector only exists in dump2.
-                ret.put(sectorNr, Array(1) { emptyArray() })
+        for (sectorNr in dump2.keys.sorted()) {
+            if (!dump1.containsKey(sectorNr)) {
+                ret[sectorNr] = Array(1) { emptyArray() }
             }
         }
-
         return ret
+    }
+
+    private fun toMap(dump: SparseArray<Array<String>>): Map<Int, Array<String>> {
+        val map = LinkedHashMap<Int, Array<String>>(dump.size())
+        for (i in 0 until dump.size()) {
+            map[dump.keyAt(i)] = dump.valueAt(i)
+        }
+        return map
     }
 }

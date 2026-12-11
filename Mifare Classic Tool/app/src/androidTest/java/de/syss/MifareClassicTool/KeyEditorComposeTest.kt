@@ -6,13 +6,17 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.syss.MifareClassicTool.ui.components.SaveConflictAction
+import de.syss.MifareClassicTool.ui.components.SaveConflictRequest
 import de.syss.MifareClassicTool.ui.keyeditor.KeyEditorScreen
 import de.syss.MifareClassicTool.ui.keyeditor.KeyEditorUiState
 import de.syss.MifareClassicTool.ui.theme.MctTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class KeyEditorComposeTest {
@@ -59,6 +63,44 @@ class KeyEditorComposeTest {
         composeTestRule.onNodeWithTag("card_key_editor_stats").assertTextContains("std.keys")
         composeTestRule.onNodeWithTag("card_key_editor_stats").assertTextContains("2 个密钥")
         composeTestRule.onNodeWithTag("card_key_editor_content").assertIsDisplayed()
+    }
+
+    @Test
+    fun testSaveConflictDialogActions() {
+        var action: SaveConflictAction? = null
+        val request = SaveConflictRequest(
+            file = File.createTempFile("mct_conflict", ".keys"),
+            lines = arrayOf("FFFFFFFFFFFF"),
+            isDump = false,
+            messageRes = R.string.dialog_save_conflict_keyfile
+        )
+
+        composeTestRule.setContent {
+            MctTheme {
+                KeyEditorScreen(
+                    state = KeyEditorUiState(fileName = "std.keys"),
+                    onStateChange = {},
+                    editTextRef = {},
+                    onContentChanged = {},
+                    onBackClick = {},
+                    onSaveClick = {},
+                    onConfirmSave = {},
+                    onShareClick = {},
+                    onRemoveDuplicatesClick = {},
+                    onExportKeysClick = {},
+                    onDiscardAndExit = {},
+                    saveConflict = request,
+                    onSaveConflictAction = { action = it }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("dialog_save_conflict").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_save_conflict_append").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_save_conflict_replace").assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("btn_save_conflict_replace").performClick()
+        assertEquals(SaveConflictAction.REPLACE, action)
     }
 
     @Test

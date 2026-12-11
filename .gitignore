@@ -46,3 +46,9 @@ dist/
 .vscode
 build
 *.jar
+# Session scratch artifacts (build logs / screenshots / dumps at repo root)
+/*.log
+/*.png
+/*.err
+uidump.xml
+keymap_*.txt
