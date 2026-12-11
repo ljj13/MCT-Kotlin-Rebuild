@@ -90,7 +90,9 @@ fun MainMenuScreen(
     onOpenKeyEditorClick: () -> Unit,
     onHelpClick: () -> Unit,
     onPreferencesClick: () -> Unit,
+    showAboutDialog: Boolean,
     onAboutClick: () -> Unit,
+    onAboutDismiss: () -> Unit,
     onEnableNfcClick: () -> Unit,
     onTagInfoClick: () -> Unit,
     onCloneUidClick: () -> Unit,
@@ -104,7 +106,6 @@ fun MainMenuScreen(
     onHceClick: () -> Unit = {}
 ) {
     var showToolsDialog by remember { mutableStateOf(false) }
-    var showAboutDialog by remember { mutableStateOf(false) }
 
     val aboutLabel = stringResource(R.string.dialog_about_mct_title)
 
@@ -133,10 +134,7 @@ fun MainMenuScreen(
                         )
                     }
                     IconButton(
-                        onClick = {
-                            showAboutDialog = true
-                            onAboutClick()
-                        },
+                        onClick = onAboutClick,
                         modifier = Modifier
                             .testTag("btn_about")
                             .semantics {
@@ -312,7 +310,7 @@ fun MainMenuScreen(
 
     // Modern Material 3 About Dialog
     if (showAboutDialog) {
-        MctAboutDialog(onDismissRequest = { showAboutDialog = false })
+        MctAboutDialog(onDismissRequest = onAboutDismiss)
     }
 
     // Tools Dialog (Listing all 9 sub-tools with unified vector icons and identical indentation)

@@ -44,7 +44,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.ui.components.MctActionButton
-import de.syss.MifareClassicTool.ui.components.MctConfirmDialog
 import de.syss.MifareClassicTool.ui.components.MctMonospaceField
 
 /**

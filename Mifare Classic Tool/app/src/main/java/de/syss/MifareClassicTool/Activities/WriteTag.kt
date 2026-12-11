@@ -535,50 +535,59 @@ class WriteTag : BasicActivity() {
 
     private fun writeBlock() {
         val s = mUiState.value
+        val sector = s.blockSector.toIntOrNull() ?: return
+        val block = s.blockNumber.toIntOrNull() ?: return
+        val blockData = Common.hex2Bytes(s.blockData) ?: return
+        val keys = Common.getKeyMap()?.get(sector) ?: return
         val reader = Common.checkForTagAndCreateReader(this) ?: return
-        val sector = s.blockSector.toInt()
-        val block = s.blockNumber.toInt()
-        val data = s.blockData
-        val keys = Common.getKeyMap()?.get(sector) ?: run {
-            reader.close()
-            return
-        }
-        var result = -1
-        var resultKeyA = -1
-        var resultKeyB = -1
 
-        val blockData = Common.hex2Bytes(data) ?: run {
-            reader.close()
-            return
-        }
-        if (keys[1] != null) {
-            resultKeyB = reader.writeBlock(sector, block, blockData, keys[1]!!, true)
-        }
-        if (keys[0] != null) {
-            resultKeyA = reader.writeBlock(sector, block, blockData, keys[0]!!, false)
-        }
+        // NFC 读写必须在后台线程执行：寻卡 + 两次密钥认证在主线程
+        // 会把界面冻结到 ANR（与批量写路径保持一致，复用进度条）。
+        mUiState.value = mUiState.value.copy(
+            progress = WriteProgress(
+                title = getString(R.string.dialog_wait_write_tag_title),
+                message = getString(R.string.dialog_wait_write_tag),
+                current = 0,
+                total = 2
+            )
+        )
 
-        reader.close()
-        if (resultKeyA == 0 || resultKeyB == 0) {
-            result = 0
-        } else if (resultKeyA == 2 || resultKeyB == 2) {
-            result = 2
-        } else if (resultKeyA == -1 || resultKeyB == -1) {
-            result = -1
-        }
-
-        when (result) {
-            2 -> {
-                Toast.makeText(this, R.string.info_block_not_in_sector, Toast.LENGTH_LONG).show()
-                return
+        val activity: Activity = this
+        val handler = Handler(Looper.getMainLooper())
+        Thread {
+            var resultKeyA = -1
+            var resultKeyB = -1
+            try {
+                if (keys[1] != null) {
+                    resultKeyB = reader.writeBlock(sector, block, blockData, keys[1]!!, true)
+                }
+                if (keys[0] != null) {
+                    resultKeyA = reader.writeBlock(sector, block, blockData, keys[0]!!, false)
+                }
+            } catch (ignored: Exception) {
+                resultKeyA = -1
+                resultKeyB = -1
+            } finally {
+                reader.close()
             }
-            -1 -> {
-                Toast.makeText(this, R.string.info_error_writing_block, Toast.LENGTH_LONG).show()
-                return
+
+            val result = when {
+                resultKeyA == 0 || resultKeyB == 0 -> 0
+                resultKeyA == 2 || resultKeyB == 2 -> 2
+                else -> -1
             }
-        }
-        Toast.makeText(this, R.string.info_write_successful, Toast.LENGTH_LONG).show()
-        finish()
+            handler.post {
+                mUiState.value = mUiState.value.copy(progress = null)
+                when (result) {
+                    2 -> Toast.makeText(activity, R.string.info_block_not_in_sector, Toast.LENGTH_LONG).show()
+                    -1 -> Toast.makeText(activity, R.string.info_error_writing_block, Toast.LENGTH_LONG).show()
+                    else -> {
+                        Toast.makeText(activity, R.string.info_write_successful, Toast.LENGTH_LONG).show()
+                        activity.finish()
+                    }
+                }
+            }
+        }.start()
     }
 
     // ---------------------------------------------------------------------

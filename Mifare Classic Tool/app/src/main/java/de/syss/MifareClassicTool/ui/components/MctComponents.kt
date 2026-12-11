@@ -561,49 +561,6 @@ fun MctActionButton(
 }
 
 /**
- * Danger / Destructive Action Button for high-risk operations (write card, clear logs).
- */
-@Composable
-fun MctDangerButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    iconPainter: Painter? = null,
-    testTag: String = ""
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.error,
-            contentColor = MaterialTheme.colorScheme.onError
-        ),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(50.dp)
-            .testTag(testTag)
-    ) {
-        if (iconPainter != null) {
-            Image(
-                painter = iconPainter,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onError)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontWeight = FontWeight.SemiBold
-            )
-        )
-    }
-}
-
-/**
  * Monospace Field for technical data (UID, Hex, Block addresses).
  */
 @Composable
@@ -778,58 +735,6 @@ fun MctSelectionDialog(
         }
     )
 }
-
-/**
- * Modern Confirmation Dialog.
- */
-@Composable
-fun MctConfirmDialog(
-    title: String,
-    message: String,
-    confirmText: String = stringResource(R.string.action_ok),
-    dismissText: String = stringResource(R.string.action_cancel),
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    isDanger: Boolean = false
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = if (isDanger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-            )
-        },
-        text = {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                shape = RoundedCornerShape(8.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isDanger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                    contentColor = if (isDanger) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
-                )
-            ) {
-                Text(text = confirmText, fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = dismissText, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    )
-}
-
 /**
  * Placeholder for empty lists / states.
  */

@@ -49,6 +49,12 @@ class DiffTool : BasicActivity() {
         const val EXTRA_DUMP: String = "de.syss.MifareClassicTool.Activity.DUMP"
         private const val FILE_CHOOSER_DUMP_FILE_1: Int = 1
         private const val FILE_CHOOSER_DUMP_FILE_2: Int = 2
+        private const val SIS_DUMP1 = "diff_dump1"
+        private const val SIS_DUMP2 = "diff_dump2"
+        private const val SIS_DUMP1_NAME = "diff_dump1_name"
+        private const val SIS_DUMP2_NAME = "diff_dump2_name"
+        private const val SIS_DUMP1_FROM_EDITOR = "diff_dump1_from_editor"
+        private const val SIS_HIDE_IDENTICAL = "diff_hide_identical"
 
         @JvmStatic
         fun convertDumpFormat(dump: Array<String>): SparseArray<Array<String>> {
@@ -103,18 +109,24 @@ class DiffTool : BasicActivity() {
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
 
-        // Check test sample extra (1k or 4k)
-        val sampleType = intent.getStringExtra("extra_test_sample")
-        if (sampleType != null) {
-            setupSampleData(sampleType)
-        } else if (intent.hasExtra(EXTRA_DUMP)) {
-            val dumpExtra = intent.getStringArrayExtra(EXTRA_DUMP)
-            if (dumpExtra != null) {
-                mDump1 = convertDumpFormat(dumpExtra)
+        if (savedInstanceState != null) {
+            // 旋转/进程重建：恢复已加载的原始 dump，避免用户重新选文件，
+            // 也避免大文件 diff 需要重跑。（审计 P1-3）
+            restoreDumps(savedInstanceState)
+        } else {
+            // Check test sample extra (1k or 4k)
+            val sampleType = intent.getStringExtra("extra_test_sample")
+            if (sampleType != null) {
+                setupSampleData(sampleType)
+            } else if (intent.hasExtra(EXTRA_DUMP)) {
+                val dumpExtra = intent.getStringArrayExtra(EXTRA_DUMP)
+                if (dumpExtra != null) {
+                    mDump1 = convertDumpFormat(dumpExtra)
+                }
+                mIsDump1FromEditor = true
+                mDump1Name = getString(R.string.text_dump_from_editor)
+                onChooseDump2(null)
             }
-            mIsDump1FromEditor = true
-            mDump1Name = getString(R.string.text_dump_from_editor)
-            onChooseDump2(null)
         }
 
         runDiff()
@@ -382,5 +394,24 @@ class DiffTool : BasicActivity() {
         intent.putExtra(FileChooser.EXTRA_TITLE, getString(R.string.text_open_dump_title))
         intent.putExtra(FileChooser.EXTRA_BUTTON_TEXT, getString(R.string.action_open_dump_file))
         return intent
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        mDump1?.let { outState.putStringArray(SIS_DUMP1, sparseToRaw(it)) }
+        mDump2?.let { outState.putStringArray(SIS_DUMP2, sparseToRaw(it)) }
+        outState.putString(SIS_DUMP1_NAME, mDump1Name)
+        outState.putString(SIS_DUMP2_NAME, mDump2Name)
+        outState.putBoolean(SIS_DUMP1_FROM_EDITOR, mIsDump1FromEditor)
+        outState.putBoolean(SIS_HIDE_IDENTICAL, mHideIdentical)
+    }
+
+    private fun restoreDumps(savedInstanceState: Bundle) {
+        savedInstanceState.getStringArray(SIS_DUMP1)?.let { mDump1 = convertDumpFormat(it) }
+        savedInstanceState.getStringArray(SIS_DUMP2)?.let { mDump2 = convertDumpFormat(it) }
+        mDump1Name = savedInstanceState.getString(SIS_DUMP1_NAME)
+        mDump2Name = savedInstanceState.getString(SIS_DUMP2_NAME)
+        mIsDump1FromEditor = savedInstanceState.getBoolean(SIS_DUMP1_FROM_EDITOR, false)
+        mHideIdentical = savedInstanceState.getBoolean(SIS_HIDE_IDENTICAL, false)
     }
 }
