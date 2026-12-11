@@ -11,8 +11,8 @@ android {
         applicationId "de.syss.MifareClassicTool"
         minSdk 21
         targetSdk 35
-        versionCode 73
-        versionName '1.0.1'
+        versionCode 74
+        versionName '1.1.0-diag.1'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 

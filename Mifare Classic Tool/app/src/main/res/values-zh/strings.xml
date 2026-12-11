@@ -586,4 +586,22 @@
     <string name="diff_stat_value_changes">值块变化</string>
     <string name="diff_stat_ac_changes">AC 变化</string>
 
+    <!-- P18 路线 D：HCE 帧可达性诊断（预发布） -->
+    <string name="title_activity_hce_diag">HCE 帧诊断</string>
+    <string name="hce_diag_subtitle">检查 14443-3A 帧能否到达本应用。全程手机本地完成，日志可直接分享，无需电脑。</string>
+    <string name="hce_diag_service_desc">MCT HCE 帧诊断（只记录，不模拟）</string>
+    <string name="hce_diag_aid_desc">MCT 诊断测试 AID</string>
+    <string name="hce_diag_btn_start">开始记录</string>
+    <string name="hce_diag_btn_stop">结束并保存</string>
+    <string name="hce_diag_btn_clear">清空屏幕</string>
+    <string name="hce_diag_btn_share">分享日志</string>
+    <string name="hce_diag_btn_save_as">另存为…</string>
+    <string name="hce_diag_ready_nfc">NFC 已开启</string>
+    <string name="hce_diag_ready_hce">HCE (ISO-DEP) 硬件支持</string>
+    <string name="hce_diag_ready_aid">测试 AID 已路由到本应用</string>
+    <string name="hce_diag_ready_preferred">前台优先服务已注册</string>
+    <string name="hce_diag_ready_file">日志目录可写</string>
+    <string name="hce_diag_empty">还没有任何帧。点「开始记录」后把手机贴到读卡器上。</string>
+    <string name="hce_diag_hint">读卡器固定且只有 M1 模式：预期结果是长时间窗口内零帧到达。建议持续记录 3-5 分钟，证据更扎实。</string>
+
 </resources>

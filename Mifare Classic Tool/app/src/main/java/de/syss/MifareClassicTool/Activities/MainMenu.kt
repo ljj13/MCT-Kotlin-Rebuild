@@ -164,6 +164,7 @@ class MainMenu : AppCompatActivity() {
                     onDataConversionToolClick = { startActivity(Intent(this, DataConversionTool::class.java)) },
                     onUidLogToolClick = { startActivity(Intent(this, UidLogTool::class.java)) },
                     onImportExportToolClick = { startActivity(Intent(this, ImportExportTool::class.java)) },
+                    onHceDiagClick = { startActivity(Intent(this, de.syss.MifareClassicTool.ui.hcediag.HceDiagActivity::class.java)) },
                 )
 
                 if (mShowNfcEnableDialogState.value) {

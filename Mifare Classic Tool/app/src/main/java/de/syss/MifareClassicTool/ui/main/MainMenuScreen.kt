@@ -102,7 +102,8 @@ fun MainMenuScreen(
     onBccToolClick: () -> Unit,
     onDataConversionToolClick: () -> Unit,
     onUidLogToolClick: () -> Unit,
-    onImportExportToolClick: () -> Unit
+    onImportExportToolClick: () -> Unit,
+    onHceDiagClick: () -> Unit
 ) {
     var showToolsDialog by remember { mutableStateOf(false) }
 
@@ -323,7 +324,8 @@ fun MainMenuScreen(
             ToolItem(R.string.action_show_bcc_tool, R.drawable.ic_bcc_calc, true, "tool_bcc", onBccToolClick),
             ToolItem(R.string.action_show_data_conversion_tool, R.drawable.ic_data_conversion, true, "tool_data_conversion", onDataConversionToolClick),
             ToolItem(R.string.action_show_uid_log_tool, R.drawable.ic_uid_log, true, "tool_uid_log", onUidLogToolClick),
-            ToolItem(R.string.action_show_import_export_tool, R.drawable.ic_import_export, true, "tool_import_export", onImportExportToolClick)
+            ToolItem(R.string.action_show_import_export_tool, R.drawable.ic_import_export, true, "tool_import_export", onImportExportToolClick),
+            ToolItem(R.string.title_activity_hce_diag, R.drawable.ic_nfc_scan, true, "tool_hce_diag", onHceDiagClick)
         )
 
         AlertDialog(

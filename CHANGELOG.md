@@ -4,6 +4,31 @@
 
 ---
 
+## [v1.1.0-diag.1] - 2026-12-11 (预发布：HCE 帧可达性诊断, versionCode 74)
+
+> 预发布（pre-release），用于在固定安装的 M1 读卡器环境下**留证**：判断读卡器的 14443-3A 帧能否到达 Android 应用层。不承诺任何卡模拟能力，也不改变读卡/写卡/解密主链路。
+
+### 新增
+
+- **HCE 帧诊断页**：主菜单「工具」→「HCE 帧诊断」进入（`ui/hcediag/HceDiagScreen.kt`）。一屏完成「就绪自检 → 开始记录 → 贴卡 → 结束保存 → 分享/另存」，**全程不需要连接电脑**；
+- **就绪自检 5 项**：NFC 开关、`android.hardware.nfc.hce` 硬件特性、测试 AID 是否路由到本应用、前台优先服务（`setPreferredService`）是否注册成功、日志目录是否可写；
+- **日志落盘**：`filesDir/MifareClassicTool/hce-diag/hce-diag-<时间戳>.log`，逐条记录 `APDU`（到达 HostApduService 的指令）/ `LIFECYCLE`（Service 绑定、链路丢失、取消选择）/ `HEARTBEAT`（记录期间每 5s 一条，用于证明"窗口内确实零帧"）/ `SYSTEM` / `MARK`；
+- **纯手机导出**：一键分享（FileProvider，复用既有 `file_provider_paths.xml` 的 `MifareClassicTool/` 目录）或「另存为…」（SAF `CreateDocument`），也可清空屏幕（不影响已保存文件）；
+- **探针服务**：`emulation/diag/DiagApduService.kt`（HOST_APDU_SERVICE，AID `F04D4354444941473031` = "MCTDIAG01"，category `other`，不模拟任何卡）；首字节为 `0x60`/`0x61` 时标注为「越过 ISO-DEP 边界的异常帧」，因为那是 M1 认证指令；
+- **文案**：`values` / `values-zh` / `values-zh-rTW` 各新增 16 条 `hce_diag_*` 文案。
+
+### 说明
+
+- 诊断页只记录、不模拟：即便收到帧也只回固定 FCI（`6F0C840AF04D43544449414730319000`）以便读卡端不挂死；
+- 读卡器固定安装且只有 M1 模式时，**预期结果是长时间窗口内零帧到达**；建议持续记录 3-5 分钟后结束并分享日志，作为"路线 D 不可行"的证据；
+- 若日志里真的出现 `APDU` 行，说明有帧越过了 ISO-DEP 边界，属于需要抓 hex 细看的异常发现。
+
+### 兼容性
+
+- `versionCode` 74、`versionName` 1.1.0-diag.1，可直接覆盖安装到 73 之上；除新增诊断页与探针服务外，主链路代码未改动。
+
+---
+
 ## [v1.0.1 重发] - 2026-12-11 (移除 P18 HCE 实验线, versionCode 73)
 
 > 本次为 `v1.0.1` 的重发包：`versionName` 保持 `1.0.1`，`versionCode` 由 72 提升至 73，用于替换首发包；首发记录（versionCode 72）保留在下方历史中。

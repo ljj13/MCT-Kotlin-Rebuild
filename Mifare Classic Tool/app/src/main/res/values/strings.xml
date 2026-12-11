@@ -815,4 +815,22 @@
     <string name="text_key_files">Key Files</string>
     <string name="text_choose_file_type">Choose File Format</string>
 
+    <!-- P18 route D: HCE frame reachability diagnostics (prerelease) -->
+    <string name="title_activity_hce_diag">HCE Frame Diagnostics</string>
+    <string name="hce_diag_subtitle">Checks whether 14443-3A frames reach this app. Runs entirely on the phone; the log can be shared directly, no PC required.</string>
+    <string name="hce_diag_service_desc">MCT HCE frame diagnostics (records only, emulates nothing)</string>
+    <string name="hce_diag_aid_desc">MCT diagnostics test AID</string>
+    <string name="hce_diag_btn_start">Start Recording</string>
+    <string name="hce_diag_btn_stop">Stop and Save</string>
+    <string name="hce_diag_btn_clear">Clear Screen</string>
+    <string name="hce_diag_btn_share">Share Log</string>
+    <string name="hce_diag_btn_save_as">Save As…</string>
+    <string name="hce_diag_ready_nfc">NFC enabled</string>
+    <string name="hce_diag_ready_hce">HCE (ISO-DEP) hardware</string>
+    <string name="hce_diag_ready_aid">Test AID routed to this app</string>
+    <string name="hce_diag_ready_preferred">Preferred service registered</string>
+    <string name="hce_diag_ready_file">Log directory writable</string>
+    <string name="hce_diag_empty">No frames yet. Tap Start Recording, then hold the phone against the reader.</string>
+    <string name="hce_diag_hint">The reader is fixed and M1-only: the expected outcome is a long window in which zero frames reach the app. Record for 3-5 minutes to make that evidence solid.</string>
+
 </resources>

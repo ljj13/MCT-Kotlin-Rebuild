@@ -90,6 +90,20 @@
                 android:value="true" />
         </service>
 
+        <!-- P18 路线 D: HCE 帧可达性诊断（只记录到达的 APDU，不模拟任何卡片） -->
+        <service
+            android:name=".emulation.diag.DiagApduService"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.BIND_NFC_SERVICE">
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.nfc.cardemulation.host_apdu_service"
+                android:resource="@xml/hce_diag_aid" />
+        </service>
+
         <!-- Other Activities -->
         <activity
             android:name=".Activities.KeyMapCreator"
@@ -216,6 +230,14 @@
             android:configChanges="orientation|screenSize"
             android:icon="@drawable/hex_to_ascii"
             android:label="@string/title_activity_data_conversion_tool" >
+        </activity>
+        <!-- P18 路线 D: HCE 帧诊断页（手机端记录/保存/分享，无需电脑） -->
+        <activity
+            android:name=".ui.hcediag.HceDiagActivity"
+            android:configChanges="orientation|screenSize"
+            android:icon="@drawable/ic_nfc_scan"
+            android:label="@string/title_activity_hce_diag"
+            android:exported="false" >
         </activity>
 
     </application>

@@ -732,4 +732,22 @@
     <string name="text_key_files">金鑰檔案</string>
     <string name="text_choose_file_type">選擇檔案格式</string>
 
+    <!-- P18 路線 D：HCE 訊框可達性診斷（預發布） -->
+    <string name="title_activity_hce_diag">HCE 訊框診斷</string>
+    <string name="hce_diag_subtitle">檢查 14443-3A 訊框能否到達本應用程式。全程手機本地完成，記錄可直接分享，無需電腦。</string>
+    <string name="hce_diag_service_desc">MCT HCE 訊框診斷（僅記錄，不模擬）</string>
+    <string name="hce_diag_aid_desc">MCT 診斷測試 AID</string>
+    <string name="hce_diag_btn_start">開始記錄</string>
+    <string name="hce_diag_btn_stop">結束並儲存</string>
+    <string name="hce_diag_btn_clear">清除畫面</string>
+    <string name="hce_diag_btn_share">分享記錄</string>
+    <string name="hce_diag_btn_save_as">另存為…</string>
+    <string name="hce_diag_ready_nfc">NFC 已開啟</string>
+    <string name="hce_diag_ready_hce">HCE (ISO-DEP) 硬體支援</string>
+    <string name="hce_diag_ready_aid">測試 AID 已路由到本應用程式</string>
+    <string name="hce_diag_ready_preferred">前台優先服務已註冊</string>
+    <string name="hce_diag_ready_file">記錄目錄可寫入</string>
+    <string name="hce_diag_empty">尚無任何訊框。點「開始記錄」後把手機貼近讀卡機。</string>
+    <string name="hce_diag_hint">讀卡機固定且僅有 M1 模式：預期結果是長時間視窗內零訊框到達。建議持續記錄 3-5 分鐘，證據更紮實。</string>
+
 </resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HCE 帧诊断探针的 AID 路由声明。
+
+  只声明一个测试 AID（F04D4354444941473031 = "MCTDIAG01"），category 为 other，
+  与支付类 AID 无交集；服务本身不模拟任何卡，只记录到达的 ISO-DEP APDU。
+-->
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/hce_diag_service_desc"
+    android:requireDeviceUnlock="false">
+
+    <aid-group
+        android:category="other"
+        android:description="@string/hce_diag_aid_desc">
+        <aid-filter android:name="F04D4354444941473031" />
+    </aid-group>
+
+</host-apdu-service>
