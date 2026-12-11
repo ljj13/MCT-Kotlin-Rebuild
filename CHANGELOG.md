@@ -32,6 +32,7 @@
 - 新增 GitHub Actions CI（单测/lint/assembleDebug + 失败上传报告）；
 - `assembleRelease` 缺少签名配置时在打包前直接失败，杜绝静默产出未签名 APK（`MCT_ALLOW_UNSIGNED_RELEASE=true` 可显式放行）；
 - `build_all.ps1` 的 Release 产物名改为从 `app/build.gradle` 读取 `versionName`，避免版本号与文件名脱节。
+- **正式包剔除 P18 实验室组件**：新增 `app/src/release/AndroidManifest.xml` 清单覆盖，release 变体不包含 `HceEmulationService`（HOST_APDU_SERVICE 卡模拟）与 `HceActivity`；主菜单在组件不存在时自动隐藏 HCE 入口；`build_all.ps1` 增加合并清单后置校验（剥离注释后断言无 `HOST_APDU_SERVICE`/`HceEmulationService`），实验能力仅保留在 Debug/P18 包。
 
 ### 测试
 

@@ -165,7 +165,8 @@ class MainMenu : AppCompatActivity() {
                     onDataConversionToolClick = { startActivity(Intent(this, DataConversionTool::class.java)) },
                     onUidLogToolClick = { startActivity(Intent(this, UidLogTool::class.java)) },
                     onImportExportToolClick = { startActivity(Intent(this, ImportExportTool::class.java)) },
-                    onHceClick = { startActivity(Intent(this, HceActivity::class.java)) }
+                    onHceClick = { startActivity(Intent(this, HceActivity::class.java)) },
+                    hceAvailable = isHceUiAvailable(),
                 )
 
                 if (mShowNfcEnableDialogState.value) {
@@ -649,6 +650,19 @@ class MainMenu : AppCompatActivity() {
     private fun onShowPreferences() {
         val intent = Intent(this, Preferences::class.java)
         startActivity(intent)
+    }
+
+    /**
+     * Release 变体通过清单覆盖剔除了 HCE 实验组件，此时不展示入口，
+     * 避免点击后 ActivityNotFoundException。
+     */
+    private fun isHceUiAvailable(): Boolean = try {
+        packageManager.getActivityInfo(
+            android.content.ComponentName(this, HceActivity::class.java), 0
+        )
+        true
+    } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+        false
     }
 
     private fun onShowAboutDialog() {

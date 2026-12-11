@@ -145,9 +145,12 @@ if ($Target -in @("Release", "All")) {
 
     # 检查实验性组件是否混入 Release Manifest
     $manifestPath = Join-Path $mctDir "app\src\main\AndroidManifest.xml"
+    $releaseManifestPath = Join-Path $mctDir "app\src\release\AndroidManifest.xml"
     if (Test-Path $manifestPath) {
         $manifestText = Get-Content $manifestPath -Raw
-        if ($manifestText -match "HceEmulationService" -and -not $AllowExperimentalRelease) {
+        $releaseOverlay = if (Test-Path $releaseManifestPath) { Get-Content $releaseManifestPath -Raw } else { "" }
+        $overlayRemovesHce = ($releaseOverlay -match "HceEmulationService") -and ($releaseOverlay -match 'tools:node="remove"') -and ($releaseOverlay -match "HceActivity")
+        if ($manifestText -match "HceEmulationService" -and -not $overlayRemovesHce -and -not $AllowExperimentalRelease) {
             Write-Host ""
             Write-Host "********************************************************************************" -ForegroundColor Red
             Write-Host " [安全拦截] 检测到主应用 Manifest 中存在实验组件声明 (HceEmulationService)！" -ForegroundColor Red
@@ -244,6 +247,23 @@ try {
             [System.Environment]::SetEnvironmentVariable("MCT_REQUIRE_SIGNING", $null, "Process")
             & $gradlew --stop | Out-Null
         }
+
+        # 合并清单校验：正式包必须已剔除 HCE 实验组件（app/src/release 覆盖生效）
+        $mergedCandidates = Get-ChildItem -Path (Join-Path $mctDir "app\build\intermediates") -Recurse -Filter "AndroidManifest.xml" -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match "merged_manifest" -and $_.FullName -match "release" } |
+            Sort-Object LastWriteTime -Descending
+        if (-not $mergedCandidates) {
+            Write-Error "未能定位 Release 合并清单，无法校验实验组件是否已剔除，构建终止。"
+            exit 1
+        }
+        $mergedText = Get-Content $mergedCandidates[0].FullName -Raw
+        # 注释会被清单合并器原样复制到产物，先剥离 XML 注释再匹配真实组件声明
+        $mergedText = [regex]::Replace($mergedText, '<!--.*?-->', '', [System.Text.RegularExpressions.RegexOptions]::Singleline)
+        if ($mergedText -match "HOST_APDU_SERVICE" -or $mergedText -match "HceEmulationService") {
+            Write-Error "合并清单仍包含 HCE 实验组件 ($($mergedCandidates[0].FullName))，已终止发布。"
+            exit 1
+        }
+        Write-Host ">>> 合并清单校验通过：无 HOST_APDU_SERVICE / HceEmulationService" -ForegroundColor Green
 
         $gradleReleaseApk = Join-Path $mctDir "app\build\outputs\apk\release\app-release.apk"
         $releaseVersion = Get-ReleaseVersionName
