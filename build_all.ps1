@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     MCT-Kotlin-Rebuild 自动化构建、自动签名与安全校验系统 (P1.1 安全收口版)
 
@@ -32,6 +32,14 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+# 从 app/build.gradle 读取 versionName，保证产物名与版本号单一来源
+function Get-ReleaseVersionName {
+    $gradleFile = Join-Path (Join-Path $PSScriptRoot "Mifare Classic Tool") "app\build.gradle"
+    $m = Select-String -Path $gradleFile -Pattern "versionName\s+['`"]([^'`"]+)['`"]" | Select-Object -First 1
+    if (-not $m) { throw "无法从 app/build.gradle 解析 versionName" }
+    return $m.Matches[0].Groups[1].Value
+}
 
 $rootDir = $PSScriptRoot
 $mctDir = Join-Path $rootDir "Mifare Classic Tool"
@@ -238,7 +246,8 @@ try {
         }
 
         $gradleReleaseApk = Join-Path $mctDir "app\build\outputs\apk\release\app-release.apk"
-        $targetReleaseApk = Join-Path $distReleaseDir "MCT-Kotlin-v1.0.0.apk"
+        $releaseVersion = Get-ReleaseVersionName
+        $targetReleaseApk = Join-Path $distReleaseDir "MCT-Kotlin-v$releaseVersion.apk"
 
         if (-not (Test-Path $gradleReleaseApk)) {
             Write-Error "未能找到 Gradle 产出的 Release APK (app-release.apk)！"
@@ -259,7 +268,7 @@ try {
         Write-Host "Release 官方证书指纹验证严格通过！" -ForegroundColor Green
 
         $builtArtifacts += [PSCustomObject]@{
-            Name = "MCT-Kotlin-v1.0.0.apk"
+            Name = "MCT-Kotlin-v$releaseVersion.apk"
             Path = $targetReleaseApk
             Type = "Official Release (PKCS12 Signed)"
             TargetDir = $distReleaseDir
