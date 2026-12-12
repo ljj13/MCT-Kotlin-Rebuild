@@ -78,6 +78,24 @@ class HceDiagActivity : BasicActivity() {
             }
         }
     }
+
+    /**
+     * 音量键打点：贴卡的那一下手在忙，屏幕按钮不好按，音量键是同一只手能盲按到的位置。
+     * 只在记录期间拦截，其余时候音量键照常工作。
+     */
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        val isVolume = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP ||
+            keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN
+        if (isVolume && DiagLog.isRecording()) {
+            DiagLog.record(
+                DiagChannel.MARK,
+                "打点（音量键）",
+                note = "用户按下音量键，表示此刻正贴近读卡器"
+            )
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
 }
 
 private data class Ready(
