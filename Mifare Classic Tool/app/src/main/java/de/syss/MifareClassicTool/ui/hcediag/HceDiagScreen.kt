@@ -84,6 +84,7 @@ private data class Ready(
     val nfcOn: Boolean,
     val hceA: Boolean,
     val aidRouted: Boolean,
+    val aidCount: Int,
     val preferred: Boolean,
     val dirWritable: Boolean
 )
@@ -105,6 +106,8 @@ fun HceDiagScreen(onBack: () -> Unit) {
     var preferred by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf(checkReady(context, preferred)) }
     var startedAt by remember { mutableStateOf(0L) }
+    // 0 表示手动结束；其余为自动停止的分钟数。
+    var durationMin by remember { mutableIntStateOf(3) }
 
     LaunchedEffect(tick) {
         if (tick % 3 == 0) {
@@ -202,11 +205,60 @@ fun HceDiagScreen(onBack: () -> Unit) {
             // ---- 就绪自检 ----
             ReadyLine(R.string.hce_diag_ready_nfc, ready.nfcOn)
             ReadyLine(R.string.hce_diag_ready_hce, ready.hceA)
-            ReadyLine(R.string.hce_diag_ready_aid, ready.aidRouted)
+            ReadyLine(
+                labelRes = R.string.hce_diag_ready_aid,
+                ok = ready.aidRouted,
+                status = when {
+                    ready.aidCount > 0 -> "已路由 ${ready.aidCount}"
+                    ready.preferred -> "服务已注册"
+                    else -> "不可用"
+                }
+            )
             ReadyLine(R.string.hce_diag_ready_preferred, ready.preferred)
             ReadyLine(R.string.hce_diag_ready_file, ready.dirWritable)
 
             Spacer(Modifier.height(8.dp))
+
+            // ---- 记录时长（到点自动结束，避免手忙脚乱） ----
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "时长",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                listOf(1, 3, 5, 0).forEach { minutes ->
+                    TextButton(onClick = { durationMin = minutes }, enabled = !recording) {
+                        Text(
+                            text = if (minutes == 0) "手动" else "${minutes}分",
+                            fontSize = 12.sp,
+                            fontWeight = if (durationMin == minutes) FontWeight.Bold
+                            else FontWeight.Normal,
+                            color = if (durationMin == minutes) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            val stopAndSave: (String) -> Unit = { reason ->
+                val file = DiagLog.stopSession(reason)
+                (context as? Activity)?.let { unregisterPreferred(it) }
+                preferred = false
+                startedAt = 0L
+                ready = checkReady(context, false)
+                Toast.makeText(
+                    context,
+                    file?.let { "已保存 ${DiagLog.snapshot().size} 条：${it.name}" } ?: "已结束",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+
+            LaunchedEffect(recording, durationMin) {
+                if (recording && durationMin > 0) {
+                    delay(durationMin * 60_000L)
+                    if (DiagLog.isRecording()) stopAndSave("自动停止（${durationMin} 分钟）")
+                }
+            }
 
             // ---- 操作 ----
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -217,26 +269,30 @@ fun HceDiagScreen(onBack: () -> Unit) {
                         startedAt = System.currentTimeMillis()
                         DiagLog.startSession(context)
                         ready = checkReady(context, preferred)
-                        Toast.makeText(context, "已开始记录，无需电脑", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            if (durationMin > 0) "已开始记录，${durationMin} 分钟后自动停止"
+                            else "已开始记录（手动结束）",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     },
                     enabled = !recording
                 ) { Text(stringResourceLabel(R.string.hce_diag_btn_start)) }
 
+                OutlinedButton(onClick = { stopAndSave("用户手动结束") }, enabled = recording) {
+                    Text(stringResourceLabel(R.string.hce_diag_btn_stop))
+                }
+
                 OutlinedButton(
                     onClick = {
-                        val file = DiagLog.stopSession("用户手动结束")
-                        (context as? Activity)?.let { unregisterPreferred(it) }
-                        preferred = false
-                        startedAt = 0L
-                        ready = checkReady(context, false)
-                        Toast.makeText(
-                            context,
-                            file?.let { "已保存 ${DiagLog.snapshot().size} 条：${it.name}" } ?: "已结束",
-                            Toast.LENGTH_LONG
-                        ).show()
+                        DiagLog.record(
+                            DiagChannel.MARK,
+                            "打点（此刻贴近读卡器）",
+                            note = "打点时窗口内 RF 帧=$apduFrames"
+                        )
                     },
                     enabled = recording
-                ) { Text(stringResourceLabel(R.string.hce_diag_btn_stop)) }
+                ) { Text("打点") }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -297,7 +353,7 @@ fun HceDiagScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ReadyLine(labelRes: Int, ok: Boolean) {
+private fun ReadyLine(labelRes: Int, ok: Boolean, status: String = if (ok) "就绪" else "不可用") {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(
             text = if (ok) "● " else "○ ",
@@ -312,7 +368,7 @@ private fun ReadyLine(labelRes: Int, ok: Boolean) {
             modifier = Modifier.weight(1f)
         )
         Text(
-            text = if (ok) "就绪" else "不可用",
+            text = status,
             fontSize = 11.sp,
             color = if (ok) Color(0xFF1B5E20) else Color(0xFFB00020)
         )
@@ -335,10 +391,14 @@ private fun checkReady(context: Context, preferred: Boolean): Ready {
     }
     val dir = File(context.filesDir, "MifareClassicTool/hce-diag")
     val writable = (dir.exists() || dir.mkdirs()) && dir.canWrite()
+    // getAidsForService() 只是向 NFC 框架要一份路由表快照，部分 OEM 栈在服务不是
+    // 当前首选服务、或刚安装/刚重启缓存未刷新时会返回空；而 setPreferredService()
+    // 成功本身就说明框架已经认得这个组件，因此两者取或，避免误报。
     return Ready(
         nfcOn = adapter?.isEnabled == true,
         hceA = pm.hasSystemFeature("android.hardware.nfc.hce"),
-        aidRouted = aids > 0,
+        aidRouted = aids > 0 || preferred,
+        aidCount = aids,
         preferred = preferred,
         dirWritable = writable
     )
