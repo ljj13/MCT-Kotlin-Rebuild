@@ -1,6 +1,6 @@
 package de.syss.MifareClassicTool.ui.main
 
-import androidx.annotation.StringRes
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import de.syss.MifareClassicTool.R
@@ -34,7 +34,7 @@ data class HomeStatusPresentation(
     val title: String,
     val subtitle: String,
     val tone: StatusTone,
-    @StringRes val iconRes: Int,
+    @DrawableRes val iconRes: Int,
     val showSettingsAction: Boolean
 )
 

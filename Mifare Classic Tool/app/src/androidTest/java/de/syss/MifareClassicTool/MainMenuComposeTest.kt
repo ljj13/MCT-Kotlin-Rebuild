@@ -42,7 +42,10 @@ class MainMenuComposeTest {
                     onBccToolClick = {},
                     onDataConversionToolClick = {},
                     onUidLogToolClick = {},
-                    onImportExportToolClick = {}
+                    onImportExportToolClick = {},
+                    showAboutDialog = false,
+                    onAboutDismiss = {},
+                    onHceDiagClick = {}
                 )
             }
         }
@@ -84,7 +87,10 @@ class MainMenuComposeTest {
                     onBccToolClick = {},
                     onDataConversionToolClick = {},
                     onUidLogToolClick = {},
-                    onImportExportToolClick = {}
+                    onImportExportToolClick = {},
+                    showAboutDialog = false,
+                    onAboutDismiss = {},
+                    onHceDiagClick = {}
                 )
             }
         }
@@ -106,6 +112,7 @@ class MainMenuComposeTest {
 
     @Test
     fun testAboutDialogOpensAndClosesAndReopens() {
+        val showAbout = androidx.compose.runtime.mutableStateOf(false)
         composeTestRule.setContent {
             MctTheme {
                 MainMenuScreen(
@@ -118,7 +125,7 @@ class MainMenuComposeTest {
                     onOpenKeyEditorClick = {},
                     onHelpClick = {},
                     onPreferencesClick = {},
-                    onAboutClick = {},
+                    onAboutClick = { showAbout.value = true },
                     onEnableNfcClick = {},
                     onTagInfoClick = {},
                     onCloneUidClick = {},
@@ -128,7 +135,10 @@ class MainMenuComposeTest {
                     onBccToolClick = {},
                     onDataConversionToolClick = {},
                     onUidLogToolClick = {},
-                    onImportExportToolClick = {}
+                    onImportExportToolClick = {},
+                    showAboutDialog = showAbout.value,
+                    onAboutDismiss = { showAbout.value = false },
+                    onHceDiagClick = {}
                 )
             }
         }

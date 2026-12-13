@@ -332,9 +332,6 @@ fun MainMenuScreen(
     // Tools Dialog (Listing all 9 sub-tools with unified vector icons and identical indentation)
     if (showToolsDialog) {
         val toolsList = listOf(
-            ToolItem(R.string.library_title, R.drawable.ic_library, true, "tool_library", onLibraryClick),
-            ToolItem(R.string.tool_migrate_label, R.drawable.ic_import_export, true, "tool_migrate", onMigrateClick),
-            ToolItem(R.string.tool_trash_label, R.drawable.ic_delete, true, "tool_trash", onTrashClick),
             ToolItem(R.string.action_show_tag_info, R.drawable.ic_tag_info, !isEditorOnly, "tool_tag_info", onTagInfoClick),
             ToolItem(R.string.action_show_clone_uid, R.drawable.ic_clone_uid, !isEditorOnly, "tool_clone_uid", onCloneUidClick),
             ToolItem(R.string.action_show_diff_tool, R.drawable.ic_dump_edit, true, "tool_diff", onDiffToolClick),
