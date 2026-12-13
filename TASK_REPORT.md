@@ -136,3 +136,11 @@
 
 **结论**：v1.1.0 具备正式发布条件。剩余风险为 `dist/` 产物未纳入版本库（构建后可复现）与
 真机 NFC 读写需用户按 `docs/DEVICE_ACCEPTANCE` 自测，均不阻塞发布。
+
+## 13. 发布结果
+
+- 提交：`d1557e5`（P20.12 修复）、`02887f9`（报告补录哈希），分支 `release/v1.1.0`；
+- 标签：`v1.1.0`（附注标签 `8c169ec` → `02887f9`）；
+- Release：<https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.1.0>（正式发布，标记 Latest）；
+- 资产：`MCT-Kotlin-v1.1.0.apk`（11,650,689 B）+ `SHA256SUMS.txt`，下载回验哈希一致；
+- 已删除被取代的预发行 `v1.1.0-pre.1` 及其标签，Release 列表现为 v1.1.0 / v1.0.2 / v1.0.1 / v1.0.0。
