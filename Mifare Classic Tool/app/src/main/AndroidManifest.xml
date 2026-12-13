@@ -239,6 +239,37 @@
             android:label="@string/title_activity_hce_diag"
             android:exported="false" >
         </activity>
+        <!-- v1.1.0 卡片资料库 -->
+        <activity
+            android:name=".library.ui.LibraryActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:label="@string/library_title" />
+        <activity
+            android:name=".library.ui.CardDetailActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:label="@string/library_title" />
+        <activity
+            android:name=".library.ui.TrashActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:label="@string/tool_trash_label" />
+        <activity
+            android:name=".library.ui.LegacyImportActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:label="@string/tool_migrate_label" />
+        <activity
+            android:name=".library.ui.SnapshotCompareActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:label="@string/library_title" />
+        <activity
+            android:name=".library.ui.BackupActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:label="@string/backup_title" />
 
     </application>
 

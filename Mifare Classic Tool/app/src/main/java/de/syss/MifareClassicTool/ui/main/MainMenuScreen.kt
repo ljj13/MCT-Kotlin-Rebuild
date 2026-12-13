@@ -105,7 +105,11 @@ fun MainMenuScreen(
     onDataConversionToolClick: () -> Unit,
     onUidLogToolClick: () -> Unit,
     onImportExportToolClick: () -> Unit,
-    onHceDiagClick: () -> Unit
+    onHceDiagClick: () -> Unit,
+    onLibraryClick: () -> Unit = {},
+    onBackupClick: () -> Unit = {},
+    onMigrateClick: () -> Unit = {},
+    onTrashClick: () -> Unit = {}
 ) {
     var showToolsDialog by remember { mutableStateOf(false) }
 
@@ -191,6 +195,35 @@ fun MainMenuScreen(
             )
 
             Spacer(modifier = Modifier.height(10.dp))
+
+            // 1.5 卡片资料库（v1.1.0）：本地资料管理 + 加密备份
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CoreActionCard(
+                    title = stringResource(R.string.library_title),
+                    subtitle = stringResource(R.string.home_action_library_desc),
+                    icon = painterResource(R.drawable.ic_library),
+                    enabled = true,
+                    modifier = Modifier.weight(1f),
+                    testTag = "btn_card_library",
+                    onClick = onLibraryClick,
+                    accentColor = MaterialTheme.colorScheme.secondary
+                )
+                CoreActionCard(
+                    title = stringResource(R.string.backup_title),
+                    subtitle = stringResource(R.string.home_action_backup_desc),
+                    icon = painterResource(R.drawable.ic_import_export),
+                    enabled = true,
+                    modifier = Modifier.weight(1f),
+                    testTag = "btn_encrypted_backup",
+                    onClick = onBackupClick,
+                    accentColor = MaterialTheme.colorScheme.tertiary
+                )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
 
             // 2. Core NFC Operations (Vertical-Centered Cards, No Squeezed Horizontal Wrapping)
             MctSectionHeader(title = stringResource(R.string.text_rf_tech))
@@ -299,6 +332,9 @@ fun MainMenuScreen(
     // Tools Dialog (Listing all 9 sub-tools with unified vector icons and identical indentation)
     if (showToolsDialog) {
         val toolsList = listOf(
+            ToolItem(R.string.library_title, R.drawable.ic_library, true, "tool_library", onLibraryClick),
+            ToolItem(R.string.tool_migrate_label, R.drawable.ic_import_export, true, "tool_migrate", onMigrateClick),
+            ToolItem(R.string.tool_trash_label, R.drawable.ic_delete, true, "tool_trash", onTrashClick),
             ToolItem(R.string.action_show_tag_info, R.drawable.ic_tag_info, !isEditorOnly, "tool_tag_info", onTagInfoClick),
             ToolItem(R.string.action_show_clone_uid, R.drawable.ic_clone_uid, !isEditorOnly, "tool_clone_uid", onCloneUidClick),
             ToolItem(R.string.action_show_diff_tool, R.drawable.ic_dump_edit, true, "tool_diff", onDiffToolClick),

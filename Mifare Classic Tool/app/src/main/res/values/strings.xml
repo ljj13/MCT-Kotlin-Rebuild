@@ -837,5 +837,11 @@
     <string name="home_status_limited_title">NFC Available</string>
     <string name="home_status_limited_desc">NFC is on, but MIFARE Classic support is not declared by the system. Results depend on the actual tag test.</string>
     <string name="home_status_nohw_title">NFC Unavailable</string>
-    <string name="home_status_nohw_desc">This device has no NFC hardware.</string>
+    <string name="home_status_nohw_desc">This device has no NFC hardware.</string>    <!-- v1.1.0 卡片资料库 -->
+    <string name="library_title">Card Library</string>
+    <string name="home_action_library_desc">Local card profiles and version history</string>
+    <string name="backup_title">Encrypted Backup</string>
+    <string name="home_action_backup_desc">AES-256-GCM backup and restore</string>
+    <string name="tool_migrate_label">Migrate legacy dumps</string>
+    <string name="tool_trash_label">Recycle bin</string>
 </resources>

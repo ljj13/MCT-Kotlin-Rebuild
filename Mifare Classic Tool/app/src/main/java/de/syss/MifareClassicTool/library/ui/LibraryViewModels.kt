@@ -1,0 +1,563 @@
+package de.syss.MifareClassicTool.library.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import de.syss.MifareClassicTool.Common
+import de.syss.MifareClassicTool.library.backup.BackupEngine
+import de.syss.MifareClassicTool.library.backup.BackupOpenResult
+import de.syss.MifareClassicTool.library.backup.BackupProgress
+import de.syss.MifareClassicTool.library.backup.RestoreSession
+import de.syss.MifareClassicTool.library.backup.RestoreStrategy
+import de.syss.MifareClassicTool.library.data.LibraryDatabaseProvider
+import de.syss.MifareClassicTool.library.data.LibraryRepository
+import de.syss.MifareClassicTool.library.data.SnapshotEntity
+import de.syss.MifareClassicTool.library.data.TagEntity
+import de.syss.MifareClassicTool.library.data.FolderEntity
+import de.syss.MifareClassicTool.library.domain.CardListItem
+import de.syss.MifareClassicTool.library.domain.CardType
+import de.syss.MifareClassicTool.library.domain.DumpInspector
+import de.syss.MifareClassicTool.library.domain.FolderFilter
+import de.syss.MifareClassicTool.library.domain.LibraryFilter
+import de.syss.MifareClassicTool.library.domain.LibraryQuery
+import de.syss.MifareClassicTool.library.domain.SnapshotSource
+import de.syss.MifareClassicTool.library.domain.SnapshotWriteResult
+import de.syss.MifareClassicTool.library.files.DumpText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+data class LibraryUiState(
+    val loading: Boolean = true,
+    val allItems: List<CardListItem> = emptyList(),
+    val visibleItems: List<CardListItem> = emptyList(),
+    val tags: List<TagEntity> = emptyList(),
+    val folders: List<FolderEntity> = emptyList(),
+    val filter: LibraryFilter = LibraryFilter(),
+    val gridMode: Boolean = false,
+    val stats: LibraryRepository.Stats? = null,
+    val message: String? = null,
+    val error: String? = null
+) {
+    val isEmpty: Boolean get() = !loading && visibleItems.isEmpty()
+    val isFiltered: Boolean get() = filter.isActive
+}
+
+class LibraryViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repo = LibraryRepository(application, LibraryDatabaseProvider.get(application))
+    val repository: LibraryRepository get() = repo
+
+    private val _state = MutableStateFlow(LibraryUiState())
+    val state: StateFlow<LibraryUiState> = _state.asStateFlow()
+
+    private val _filter = MutableStateFlow(LibraryFilter())
+
+    init {
+        viewModelScope.launch {
+            combine(repo.observeItems(), repo.observeTags(), repo.observeFolders(), _filter) { items, tags, folders, filter ->
+                val visible = LibraryQuery.apply(items, filter)
+                _state.value.copy(
+                    loading = false,
+                    allItems = items,
+                    visibleItems = visible,
+                    tags = tags,
+                    folders = folders,
+                    filter = filter
+                )
+            }.collect { next ->
+                _state.value = next
+            }
+        }
+        viewModelScope.launch {
+            runCatching { repo.recover() }
+                .onSuccess { report ->
+                    val stats = repo.stats()
+                    _state.value = _state.value.copy(stats = stats)
+                    if (report.missingSnapshotFiles > 0) {
+                        _state.value = _state.value.copy(
+                            error = "检测到 ${report.missingSnapshotFiles} 个快照文件缺失，可在资料详情页处理"
+                        )
+                    }
+                }
+        }
+        refreshStats()
+    }
+
+    fun setFilter(filter: LibraryFilter) {
+        _filter.value = filter
+    }
+
+    fun updateQuery(query: String) = setFilter(_filter.value.copy(query = query))
+
+    fun toggleTag(tagId: String) {
+        val current = _filter.value.tagIds
+        val next = if (tagId in current) current - tagId else current + tagId
+        setFilter(_filter.value.copy(tagIds = next))
+    }
+
+    fun setFolderFilter(folderFilter: FolderFilter) = setFilter(_filter.value.copy(folder = folderFilter))
+
+    fun setType(type: CardType?) = setFilter(_filter.value.copy(cardType = type))
+
+    fun setFavoritesOnly(enabled: Boolean) = setFilter(_filter.value.copy(favoritesOnly = enabled))
+
+    fun setSort(sortKind: de.syss.MifareClassicTool.library.domain.CardSort) =
+        setFilter(_filter.value.copy(sort = sortKind))
+
+    fun clearFilters() = setFilter(_filter.value.cleared())
+
+    fun toggleGrid() {
+        _state.value = _state.value.copy(gridMode = !_state.value.gridMode)
+    }
+
+    fun showMessage(message: String?) {
+        _state.value = _state.value.copy(message = message, error = null)
+    }
+
+    fun showError(message: String?) {
+        _state.value = _state.value.copy(error = message)
+    }
+
+    fun refreshStats() {
+        viewModelScope.launch {
+            val stats = runCatching { repo.stats() }.getOrNull()
+            if (stats != null) _state.value = _state.value.copy(stats = stats)
+        }
+    }
+
+    fun createCard(name: String, notes: String, folderId: String?, onCreated: (String) -> Unit) {
+        viewModelScope.launch {
+            runCatching { repo.createCard(name, notes, folderId) }
+                .onSuccess { card ->
+                    refreshStats()
+                    onCreated(card.id)
+                }
+                .onFailure { showError("创建失败：${it.message}") }
+        }
+    }
+
+    fun toggleFavorite(cardId: String, favorite: Boolean) {
+        viewModelScope.launch { runCatching { repo.setFavorite(cardId, favorite) } }
+    }
+
+    fun moveToTrash(cardId: String) {
+        viewModelScope.launch {
+            runCatching { repo.moveToTrash(cardId) }
+                .onSuccess { showMessage("已移入回收站"); refreshStats() }
+                .onFailure { showError("移入回收站失败：${it.message}") }
+        }
+    }
+
+    /** 从外部文件（SAF）导入为一条新资料。 */
+    fun importFromUri(uri: Uri, displayName: String?) {
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            }
+            if (bytes == null) {
+                showError("无法读取所选文件")
+                return@launch
+            }
+            val name = displayName?.substringBeforeLast('.')?.ifBlank { "导入的卡片" } ?: "导入的卡片"
+            runCatching {
+                val card = repo.createCard(name = name, notes = "从文件导入：${displayName ?: name}")
+                when (val result = repo.addSnapshotFromBytes(
+                    cardId = card.id,
+                    bytes = bytes,
+                    source = SnapshotSource.IMPORT_FILE,
+                    note = "导入 ${displayName ?: "文件"}",
+                    originalName = displayName
+                )) {
+                    is SnapshotWriteResult.Created -> showMessage("已导入「$name」")
+                    is SnapshotWriteResult.Duplicate -> showMessage("相同内容已存在，未重复导入")
+                    is SnapshotWriteResult.Failed -> showError("导入失败：${result.reason}")
+                }
+            }.onFailure { showError("导入失败：${it.message}") }
+            refreshStats()
+        }
+    }
+
+    fun scanLegacy(): LegacyScanState {
+        return LegacyScanState(emptyList(), true)
+    }
+
+    fun loadLegacyFiles(onLoaded: (List<LibraryRepository.LegacyDumpFile>) -> Unit) {
+        viewModelScope.launch {
+            val files = runCatching { repo.scanLegacyDumps() }.getOrDefault(emptyList())
+            onLoaded(files)
+        }
+    }
+
+    fun importLegacy(files: List<LibraryRepository.LegacyDumpFile>, onDone: (LibraryRepository.ImportOutcome) -> Unit) {
+        viewModelScope.launch {
+            val outcome = runCatching { repo.importLegacyDumps(files) }
+                .getOrElse { LibraryRepository.ImportOutcome(0, 0, files.size, listOf(it.message ?: "导入异常")) }
+            refreshStats()
+            onDone(outcome)
+        }
+    }
+
+    fun checkIntegrity(onResult: (IntegrityReport) -> Unit) {
+        viewModelScope.launch {
+            val missing = runCatching { repo.findMissingFiles() }.getOrDefault(emptyList())
+            val orphans = runCatching { repo.findOrphanFiles() }.getOrDefault(emptyList())
+            onResult(IntegrityReport(missing, orphans))
+        }
+    }
+
+    fun deleteOrphans(files: List<File>, onDone: (Int) -> Unit) {
+        viewModelScope.launch {
+            val removed = withContext(Dispatchers.IO) { repo.deleteOrphanFiles(files) }
+            showMessage("已清理 $removed 个孤立文件")
+            onDone(removed)
+        }
+    }
+
+    data class IntegrityReport(val missing: List<SnapshotEntity>, val orphans: List<File>)
+
+    data class LegacyScanState(val files: List<LibraryRepository.LegacyDumpFile>, val scanning: Boolean)
+}
+
+// ---------------------------------------------------------------------------
+
+data class CardDetailUiState(
+    val loading: Boolean = true,
+    val card: de.syss.MifareClassicTool.library.data.CardEntity? = null,
+    val snapshots: List<SnapshotEntity> = emptyList(),
+    val tags: List<TagEntity> = emptyList(),
+    val allTags: List<TagEntity> = emptyList(),
+    val folders: List<FolderEntity> = emptyList(),
+    val missingSnapshotFiles: Set<String> = emptySet(),
+    val message: String? = null,
+    val error: String? = null
+) {
+    val cardType: CardType get() = CardType.fromName(card?.cardType)
+    val maskedUid: String? get() = card?.uidDigest?.let { "•• •• •• ••" }
+}
+
+class CardDetailViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val repo = LibraryRepository(application, LibraryDatabaseProvider.get(application))
+    private val app = application
+
+    private val _state = MutableStateFlow(CardDetailUiState())
+    val state: StateFlow<CardDetailUiState> = _state.asStateFlow()
+
+    private var cardId: String? = null
+
+    fun start(cardId: String) {
+        if (this.cardId == cardId) return
+        this.cardId = cardId
+        viewModelScope.launch {
+            combine(repo.observeCard(cardId), repo.observeSnapshots(cardId), repo.observeTags(), repo.observeFolders()) { card, snapshots, allTags, folders ->
+                CardDetailUiState(
+                    loading = false,
+                    card = card,
+                    snapshots = snapshots,
+                    tags = repo.tagsOf(cardId),
+                    allTags = allTags,
+                    folders = folders,
+                    missingSnapshotFiles = snapshots.filter { snap -> isMissingOnDisk(snap) }.map { it.id }.toSet()
+                )
+            }.collect { next -> _state.value = next }
+        }
+        viewModelScope.launch { runCatching { repo.touch(cardId) } }
+    }
+
+    private fun isMissingOnDisk(snapshot: SnapshotEntity): Boolean {
+        val file = de.syss.MifareClassicTool.library.files.LibraryPaths
+            .resolveInside(app, snapshot.relativePath) ?: return true
+        return !file.exists()
+    }
+
+    fun saveMetadata(name: String, notes: String, folderId: String?) {
+        val id = cardId ?: return
+        viewModelScope.launch {
+            runCatching { repo.updateMetadata(id, name, notes, folderId) }
+                .onSuccess { _state.value = _state.value.copy(message = "已保存") }
+                .onFailure { _state.value = _state.value.copy(error = "保存失败：${it.message}") }
+        }
+    }
+
+    fun toggleFavorite() {
+        val card = _state.value.card ?: return
+        viewModelScope.launch { runCatching { repo.setFavorite(card.id, !card.isFavorite) } }
+    }
+
+    fun setTags(tagIds: Set<String>) {
+        val id = cardId ?: return
+        viewModelScope.launch { runCatching { repo.setTags(id, tagIds) } }
+    }
+
+    fun createTag(name: String) {
+        viewModelScope.launch {
+            runCatching { repo.createTag(name) }
+                .onSuccess { tag ->
+                    if (tag != null && cardId != null) {
+                        repo.setTags(cardId!!, repo.tagsOf(cardId!!).map { it.id }.toSet() + tag.id)
+                    }
+                }
+                .onFailure { _state.value = _state.value.copy(error = "标签创建失败：${it.message}") }
+        }
+    }
+
+    fun ensureFolder(name: String, onDone: (String?) -> Unit) {
+        viewModelScope.launch {
+            val folder = runCatching { repo.ensureFolder(name) }.getOrNull()
+            onDone(folder?.id)
+        }
+    }
+
+    fun deleteSnapshot(snapshotId: String) {
+        viewModelScope.launch {
+            val ok = runCatching { repo.deleteSnapshot(snapshotId) }.getOrDefault(false)
+            _state.value = _state.value.copy(
+                message = if (ok) "已删除快照" else null,
+                error = if (ok) null else "删除快照失败"
+            )
+        }
+    }
+
+    fun restoreSnapshot(snapshotId: String) {
+        val id = cardId ?: return
+        viewModelScope.launch {
+            val snapshot = repo.getSnapshot(snapshotId)
+            if (snapshot == null) {
+                _state.value = _state.value.copy(error = "快照不存在")
+                return@launch
+            }
+            when (val result = repo.addSnapshotFromSnapshot(id, snapshot, SnapshotSource.RESTORE, "恢复自 ${snapshot.createdAt}")) {
+                is SnapshotWriteResult.Created -> _state.value = _state.value.copy(message = "已恢复为新版本")
+                is SnapshotWriteResult.Duplicate -> _state.value = _state.value.copy(message = "该版本内容已是当前版本")
+                is SnapshotWriteResult.Failed -> _state.value = _state.value.copy(error = "恢复失败：${result.reason}")
+            }
+        }
+    }
+
+    fun setCurrent(snapshotId: String) {
+        val id = cardId ?: return
+        viewModelScope.launch { runCatching { repo.setCurrentSnapshot(id, snapshotId) } }
+    }
+
+    fun updateSnapshotNote(snapshotId: String, note: String) {
+        viewModelScope.launch { runCatching { repo.updateSnapshotNote(snapshotId, note) } }
+    }
+
+    fun addSnapshotFromUri(uri: Uri, displayName: String?, note: String) {
+        val id = cardId ?: return
+        viewModelScope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching { app.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            }
+            if (bytes == null) {
+                _state.value = _state.value.copy(error = "无法读取所选文件")
+                return@launch
+            }
+            when (val result = repo.addSnapshotFromBytes(id, bytes, SnapshotSource.IMPORT_FILE, note, displayName)) {
+                is SnapshotWriteResult.Created -> _state.value = _state.value.copy(message = "已添加历史版本")
+                is SnapshotWriteResult.Duplicate -> _state.value = _state.value.copy(message = "相同内容已存在")
+                is SnapshotWriteResult.Failed -> _state.value = _state.value.copy(error = "添加失败：${result.reason}")
+            }
+        }
+    }
+
+    fun clearMessage() {
+        _state.value = _state.value.copy(message = null)
+    }
+
+    fun clearError() {
+        _state.value = _state.value.copy(error = null)
+    }
+
+    fun showError(message: String) {
+        _state.value = _state.value.copy(error = message)
+    }
+
+    suspend fun snapshotText(snapshot: SnapshotEntity): List<String>? = repo.readSnapshotText(snapshot)
+
+    /** 读取快照文本（回调版，供 Compose 调用）。 */
+    fun snapshotText(snapshot: SnapshotEntity, onResult: (List<String>?) -> Unit) {
+        viewModelScope.launch { onResult(repo.readSnapshotText(snapshot)) }
+    }
+
+    /** 读取快照文本用于 M1 诊断。 */
+    fun readSnapshotForDiagnostics(snapshot: SnapshotEntity, onResult: (Array<String>?) -> Unit) {
+        viewModelScope.launch {
+            val lines = repo.readSnapshotText(snapshot)
+            onResult(lines?.toTypedArray())
+        }
+    }
+
+    fun snapshotFile(snapshot: SnapshotEntity, onResolved: (File?) -> Unit) {
+        viewModelScope.launch { onResolved(repo.snapshotAbsolutePath(snapshot)) }
+    }
+
+    fun moveToTrash(onDone: () -> Unit) {
+        val id = cardId ?: return
+        viewModelScope.launch {
+            runCatching { repo.moveToTrash(id) }
+                .onSuccess { onDone() }
+        }
+    }
+
+    /** 诊断摘要：从当前快照文本重新生成，便于展示在详情页。 */
+    fun diagnosisFor(snapshot: SnapshotEntity, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val lines = repo.readSnapshotText(snapshot)
+            if (lines == null) {
+                onResult(null)
+                return@launch
+            }
+            val summary = de.syss.MifareClassicTool.library.files.SnapshotAnalyzer.summarize(lines)
+            onResult(summary?.compact())
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+
+data class BackupUiState(
+    val busy: Boolean = false,
+    val phase: String = "",
+    val progress: Float = 0f,
+    val message: String? = null,
+    val error: String? = null,
+    val preview: de.syss.MifareClassicTool.library.backup.RestorePreview? = null,
+    val sessionActive: Boolean = false,
+    val lastBackupPath: String? = null
+)
+
+class BackupViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val app = application
+    private val db = LibraryDatabaseProvider.get(application)
+    private val repo = LibraryRepository(application, db)
+    private val engine = BackupEngine(application, db)
+
+    private val _state = MutableStateFlow(BackupUiState())
+    val state: StateFlow<BackupUiState> = _state.asStateFlow()
+
+    private var session: RestoreSession? = null
+
+    fun reset() {
+        session?.discard()
+        session = null
+        _state.value = BackupUiState()
+    }
+
+    fun clearMessage() {
+        _state.value = _state.value.copy(message = null)
+    }
+
+    fun clearError() {
+        _state.value = _state.value.copy(error = null)
+    }
+
+    fun showLocalError(message: String) {
+        _state.value = _state.value.copy(error = message)
+    }
+
+    fun createBackup(target: File, password: CharArray, scope: de.syss.MifareClassicTool.library.backup.BackupScope) {
+        _state.value = _state.value.copy(busy = true, error = null, message = null, progress = 0f)
+        viewModelScope.launch {
+            val versionName = runCatching { Common.getVersionName() }.getOrNull() ?: "1.1.0"
+            val result = engine.createBackup(
+                targetFile = target,
+                password = password,
+                scope = scope,
+                appVersion = versionName
+            ) { progress: BackupProgress ->
+                _state.value = _state.value.copy(
+                    phase = progress.phase,
+                    progress = if (progress.total > 0) progress.current.toFloat() / progress.total else 0f
+                )
+            }
+            result.onSuccess { created ->
+                _state.value = _state.value.copy(
+                    busy = false,
+                    progress = 1f,
+                    phase = "",
+                    message = "备份完成：${created.cards} 条资料 / ${created.snapshots} 个快照（${created.sizeBytes / 1024} KB）",
+                    lastBackupPath = created.file.absolutePath
+                )
+            }.onFailure {
+                _state.value = _state.value.copy(busy = false, error = "备份失败：${it.message}")
+            }
+            password.fill('\u0000')
+        }
+    }
+
+    fun forgetBackupPath() {
+        _state.value = _state.value.copy(lastBackupPath = null)
+    }
+
+    fun openBackup(file: File, password: CharArray) {
+        _state.value = _state.value.copy(busy = true, progress = 0f, preview = null, error = null, message = null)
+        viewModelScope.launch {
+            when (val result = engine.open(file, password)) {
+                is BackupOpenResult.Failure -> {
+                    _state.value = _state.value.copy(busy = false, error = result.reason)
+                }
+                is BackupOpenResult.Success -> {
+                    session?.discard()
+                    session = result.session
+                    _state.value = _state.value.copy(
+                        busy = false,
+                        preview = result.session.preview,
+                        sessionActive = true
+                    )
+                }
+            }
+            password.fill('\u0000')
+        }
+    }
+
+    fun applyRestore(strategy: RestoreStrategy) {
+        val active = session ?: run {
+            _state.value = _state.value.copy(error = "没有待恢复的备份")
+            return
+        }
+        _state.value = _state.value.copy(busy = true, phase = "恢复中", progress = 0f)
+        viewModelScope.launch {
+            val result = engine.apply(active, strategy) { progress ->
+                _state.value = _state.value.copy(
+                    phase = progress.phase,
+                    progress = if (progress.total > 0) progress.current.toFloat() / progress.total else 0f
+                )
+            }
+            result.onSuccess { restored ->
+                session = null
+                _state.value = _state.value.copy(
+                    busy = false,
+                    progress = 1f,
+                    phase = "",
+                    sessionActive = false,
+                    preview = null,
+                    message = "恢复完成：新增 ${restored.importedCards} 条资料 / ${restored.importedSnapshots} 个快照" +
+                        if (restored.skippedCards > 0) "，跳过 ${restored.skippedCards} 条" else ""
+                )
+            }.onFailure {
+                _state.value = _state.value.copy(busy = false, error = "恢复失败：${it.message}")
+            }
+        }
+    }
+
+    fun cancelRestore() {
+        session?.discard()
+        session = null
+        _state.value = _state.value.copy(sessionActive = false, preview = null, busy = false)
+    }
+
+    override fun onCleared() {
+        session?.discard()
+        super.onCleared()
+    }
+}

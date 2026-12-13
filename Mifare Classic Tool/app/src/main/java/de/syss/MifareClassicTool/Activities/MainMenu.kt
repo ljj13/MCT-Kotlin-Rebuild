@@ -165,6 +165,18 @@ class MainMenu : AppCompatActivity() {
                     onUidLogToolClick = { startActivity(Intent(this, UidLogTool::class.java)) },
                     onImportExportToolClick = { startActivity(Intent(this, ImportExportTool::class.java)) },
                     onHceDiagClick = { startActivity(Intent(this, de.syss.MifareClassicTool.ui.hcediag.HceDiagActivity::class.java)) },
+                    onLibraryClick = {
+                        startActivity(Intent(this, de.syss.MifareClassicTool.library.ui.LibraryActivity::class.java))
+                    },
+                    onBackupClick = {
+                        startActivity(Intent(this, de.syss.MifareClassicTool.library.ui.BackupActivity::class.java))
+                    },
+                    onMigrateClick = {
+                        startActivity(Intent(this, de.syss.MifareClassicTool.library.ui.LegacyImportActivity::class.java))
+                    },
+                    onTrashClick = {
+                        startActivity(Intent(this, de.syss.MifareClassicTool.library.ui.TrashActivity::class.java))
+                    },
                 )
 
                 if (mShowNfcEnableDialogState.value) {

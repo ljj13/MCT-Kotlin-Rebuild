@@ -608,5 +608,11 @@
     <string name="home_status_limited_title">NFC 可用</string>
     <string name="home_status_limited_desc">当前设备已启用 NFC，但系统未声明 MIFARE Classic 支持，读卡结果请以实测为准。</string>
     <string name="home_status_nohw_title">NFC 不可用</string>
-    <string name="home_status_nohw_desc">当前设备没有 NFC 硬件，只能进行离线编辑。</string>
+    <string name="home_status_nohw_desc">当前设备没有 NFC 硬件，只能进行离线编辑。</string>    <!-- v1.1.0 卡片资料库 -->
+    <string name="library_title">卡片资料库</string>
+    <string name="home_action_library_desc">本地资料与历史版本管理</string>
+    <string name="backup_title">加密备份</string>
+    <string name="home_action_backup_desc">AES-256-GCM 备份与恢复</string>
+    <string name="tool_migrate_label">迁入旧 Dump 文件</string>
+    <string name="tool_trash_label">回收站</string>
 </resources>
