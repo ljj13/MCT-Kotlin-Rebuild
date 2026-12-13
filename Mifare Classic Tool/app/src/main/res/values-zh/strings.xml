@@ -609,17 +609,4 @@
     <string name="home_status_limited_desc">当前设备已启用 NFC，但系统未声明 MIFARE Classic 支持，读卡结果请以实测为准。</string>
     <string name="home_status_nohw_title">NFC 不可用</string>
     <string name="home_status_nohw_desc">当前设备没有 NFC 硬件，只能进行离线编辑。</string>
-    <string name="home_info_section">设备与 NFC</string>
-    <string name="home_info_device">设备</string>
-    <string name="home_info_android">Android</string>
-    <string name="home_info_nfc">NFC</string>
-    <string name="home_info_capability">能力</string>
-    <string name="home_info_nfc_on">已开启</string>
-    <string name="home_info_nfc_off">已关闭</string>
-    <string name="home_info_nfc_absent">无 NFC 硬件</string>
-    <string name="home_cap_reader_on">Reader 可用</string>
-    <string name="home_cap_reader_off">Reader 不可用</string>
-    <string name="home_cap_hce_on">HCE 可用</string>
-    <string name="home_cap_hce_off">HCE 不可用</string>
-    <string name="home_cap_m1_pending">M1 需实测</string>
 </resources>

@@ -6,18 +6,18 @@
 
 ## [v1.0.2] - 2026-12-13 (首页状态卡产品化, versionCode 77)
 
-> 首页顶部「NFC 已就绪」小提示条升级为 GhostLock 风格的大号状态卡，并在其下方新增设备 / NFC 信息概览。只动首页状态区，读卡、写卡、Dump、M1 诊断与签名流程均未改动。
+> 首页顶部「NFC 已就绪」小提示条升级为 GhostLock 风格的大号状态卡。只动首页状态区，读卡、写卡、Dump、M1 诊断与签名流程均未改动。
 
 ### 新增
 
 - **统一首页状态模型**：`HomeStatus { Ready, NfcDisabled, Limited, NoHardware }`，由既有 `NfcHardwareState` 映射，UI 不再散落 if-else 拼文案；
 - **大号状态卡**：24dp 圆角、状态色底 + 描边、左标题右大图标的"系统概览"样式，就绪绿 / 受限橙 / 不可用红三档语气，浅色与深色主题各一套配色；
-- **设备与 NFC 信息卡**：设备（系统设备名优先，缺失退回品牌 + 型号）、Android（版本 + API）、NFC（已开启 / 已关闭 / 无硬件）、能力（Reader / HCE / M1 需实测）四行两列概览；
 - 三支状态图标 `ic_status_check` / `ic_status_alert` / `ic_status_blocked`，受限但硬件存在时复用 NFC 扫描图标。
 
 ### 说明
 
-- MIFARE Classic 没有可靠的静态探测 API，能力行统一显示「M1 需实测」，不做"支持 / 不支持"的绝对断言；
+- 设备 / NFC 信息卡按需求取消，首页只表达"NFC 能不能用"，不堆字段；
+- MIFARE Classic 没有可靠的静态探测 API，`Ready` 仅表示"NFC 已开且系统声明支持"；
 - 读 / 写入口的可用性判据（`nfcState == Ready`）保持不变，既有 testTag（`nfc_status_card`、`btn_*`）全部保留。
 
 ### 兼容性

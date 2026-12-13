@@ -63,7 +63,6 @@ import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.ui.components.MctSectionHeader
 import de.syss.MifareClassicTool.ui.components.MctSettingGroup
 import de.syss.MifareClassicTool.ui.components.MctSettingItem
-import de.syss.MifareClassicTool.ui.components.MctDeviceInfoCard
 import de.syss.MifareClassicTool.ui.components.MctHeroStatusCard
 
 enum class NfcHardwareState {
@@ -189,21 +188,6 @@ fun MainMenuScreen(
                     .semantics {
                         contentDescription = "${hero.title}, ${hero.subtitle}"
                     }
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // 2. 设备与 NFC 信息卡（左标签右取值的两列概览）
-            val info = rememberDeviceNfcInfo(nfcState)
-            MctDeviceInfoCard(
-                title = stringResource(R.string.home_info_section),
-                rows = listOf(
-                    stringResource(R.string.home_info_device) to info.deviceName,
-                    stringResource(R.string.home_info_android) to info.androidVersion,
-                    stringResource(R.string.home_info_nfc) to info.nfcStatus,
-                    stringResource(R.string.home_info_capability) to info.capability
-                ),
-                modifier = Modifier.testTag("device_info_card")
             )
 
             Spacer(modifier = Modifier.height(10.dp))

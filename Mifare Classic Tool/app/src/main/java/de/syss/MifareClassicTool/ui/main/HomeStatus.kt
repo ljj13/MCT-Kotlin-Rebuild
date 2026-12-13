@@ -1,14 +1,7 @@
 package de.syss.MifareClassicTool.ui.main
 
-import android.content.Context
-import android.content.pm.PackageManager
-import android.nfc.NfcAdapter
-import android.os.Build
-import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.ui.components.StatusTone
@@ -115,68 +108,4 @@ fun rememberHomeStatusPresentation(
             )
         }
     }
-}
-
-/**
- * 设备与 NFC 信息。全部取自 Android 公开 API，不依赖 root、危险权限或私有接口。
- */
-data class DeviceNfcInfo(
-    val deviceName: String,
-    val androidVersion: String,
-    val nfcStatus: String,
-    val capability: String
-)
-
-@Composable
-fun rememberDeviceNfcInfo(nfcState: NfcHardwareState): DeviceNfcInfo {
-    val context = LocalContext.current
-    return remember(nfcState) {
-        val adapter = NfcAdapter.getDefaultAdapter(context)
-        val features = context.packageManager
-        val readerReady = adapter != null
-        val hceReady = features.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)
-
-        val nfcStatus = when {
-            adapter == null -> context.getString(R.string.home_info_nfc_absent)
-            adapter.isEnabled -> context.getString(R.string.home_info_nfc_on)
-            else -> context.getString(R.string.home_info_nfc_off)
-        }
-
-        val capability = listOf(
-            context.getString(
-                if (readerReady) R.string.home_cap_reader_on else R.string.home_cap_reader_off
-            ),
-            context.getString(
-                if (hceReady) R.string.home_cap_hce_on else R.string.home_cap_hce_off
-            ),
-            // MIFARE Classic 没有可靠的静态 API，统一提示以实测为准。
-            context.getString(R.string.home_cap_m1_pending)
-        ).joinToString(" · ")
-
-        DeviceNfcInfo(
-            deviceName = resolveDeviceName(context),
-            androidVersion = "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}",
-            nfcStatus = nfcStatus,
-            capability = capability
-        )
-    }
-}
-
-/**
- * 优先取系统"设备名称"（ColorOS / MIUI 等通常存的是营销名），
- * 取不到再退回 `品牌 + 型号`。系统名称读取失败时静默降级。
- */
-private fun resolveDeviceName(context: Context): String {
-    val manufacturer = Build.MANUFACTURER.orEmpty().trim()
-    val model = Build.MODEL.orEmpty().trim()
-
-    val systemName = runCatching {
-        Settings.Global.getString(context.contentResolver, "device_name")
-    }.getOrNull()?.trim()
-
-    if (!systemName.isNullOrBlank()) return systemName
-    if (model.isBlank()) return manufacturer.ifBlank { "Android" }
-    if (manufacturer.isBlank()) return model
-    if (model.startsWith(manufacturer, ignoreCase = true)) return model
-    return "$manufacturer $model"
 }
