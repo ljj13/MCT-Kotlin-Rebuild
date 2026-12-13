@@ -5,6 +5,8 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.io.InputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -266,6 +268,33 @@ object BackupArchive {
         return buffer.toByteArray()
     }
 
+    /**
+     * 流式打包：manifest + 直接来自磁盘的快照文件，全程不把内容整体载入内存。
+     * 返回生成的 zip 字节数。
+     */
+    fun buildZipToFile(manifest: BackupManifest, sources: Map<String, File>, target: File): Long {
+        val parent = target.parentFile
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw java.io.IOException("无法创建临时目录")
+        }
+        FileOutputStream(target).use { fileOut ->
+            ZipOutputStream(fileOut).use { zip ->
+                zip.putNextEntry(ZipEntry(MANIFEST_NAME))
+                zip.write(manifest.toJson().toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+                manifest.entries.forEach { entry ->
+                    val source = sources[entry.snapshotId] ?: return@forEach
+                    if (!source.exists()) return@forEach
+                    zip.putNextEntry(ZipEntry(entry.path))
+                    source.inputStream().use { input -> input.copyTo(zip, 64 * 1024) }
+                    zip.closeEntry()
+                }
+            }
+            fileOut.fd.sync()
+        }
+        return target.length()
+    }
+
     sealed class ExtractResult {
         data class Success(val dir: File, val manifest: BackupManifest, val entryCount: Int) : ExtractResult()
         data class Failure(val reason: String) : ExtractResult()
@@ -279,6 +308,16 @@ object BackupArchive {
      */
     fun extractTo(zipBytes: ByteArray, targetDir: File): ExtractResult {
         if (zipBytes.size > BackupCrypto.MAX_BACKUP_BYTES) return ExtractResult.Failure("备份内容过大")
+        return extractStream(ByteArrayInputStream(zipBytes), targetDir)
+    }
+
+    /** 流式解包：直接从磁盘读取 zip，语义与 [extractTo] 完全一致。 */
+    fun extractFileTo(zipFile: File, targetDir: File): ExtractResult {
+        if (zipFile.length() > BackupCrypto.MAX_BACKUP_BYTES) return ExtractResult.Failure("备份内容过大")
+        return zipFile.inputStream().use { extractStream(it, targetDir) }
+    }
+
+    private fun extractStream(source: InputStream, targetDir: File): ExtractResult {
         if (!targetDir.exists() && !targetDir.mkdirs()) return ExtractResult.Failure("无法创建临时目录")
 
         val canonicalTarget = targetDir.canonicalFile
@@ -287,7 +326,7 @@ object BackupArchive {
         val seen = HashSet<String>()
 
         try {
-            ZipInputStream(ByteArrayInputStream(zipBytes)).use { zip ->
+            ZipInputStream(source).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
                     count++

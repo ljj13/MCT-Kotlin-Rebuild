@@ -4,7 +4,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.syss.MifareClassicTool.ui.diff.DiffBlockItem
 import de.syss.MifareClassicTool.ui.diff.DiffSectorItem
@@ -123,8 +125,10 @@ class DiffToolComposeTest {
         composeTestRule.onNodeWithTag("sector_card_0").assertIsDisplayed()
         composeTestRule.onNodeWithTag("sector_card_1").assertIsDisplayed()
 
-        // Toggle checkbox
-        composeTestRule.onNodeWithTag("cb_hide_identical").performClick()
+        // 切换复选框。Checkbox 自身 onCheckedChange = null（语义动作挂在可点击的整行上），
+        // 模拟器触摸注入又不可用，因此对整行执行 OnClick 语义动作——仍然验证真实回调。
+        composeTestRule.onNodeWithTag("row_hide_identical")
+            .performSemanticsAction(SemanticsActions.OnClick)
         assertTrue(hideToggled)
     }
 }

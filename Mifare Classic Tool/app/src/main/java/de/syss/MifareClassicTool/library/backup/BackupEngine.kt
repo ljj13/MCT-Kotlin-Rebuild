@@ -37,7 +37,9 @@ data class BackupCreateResult(
     val sizeBytes: Long,
     val cards: Int,
     val snapshots: Int,
-    val skippedMissingFiles: Int
+    val skippedMissingFiles: Int,
+    /** 已纳入本次备份的资料 id：导出到用户选定位置成功后再据此更新"最近备份时间"。 */
+    val includedCardIds: List<String> = emptyList()
 )
 
 /** 恢复预览：全部在暂存区计算，不触碰现有资料库。 */
@@ -119,6 +121,8 @@ class BackupEngine(
         scope: BackupScope = BackupScope(),
         iterations: Int = BackupHeader.DEFAULT_ITERATIONS,
         appVersion: String,
+        /** false 时由调用方在"导出到用户位置"成功后再调用 [markBackedUp]。 */
+        markBackedUp: Boolean = true,
         onProgress: (suspend (BackupProgress) -> Unit)? = null
     ): Result<BackupCreateResult> {
         if (password.size < 8) return Result.failure(IllegalArgumentException("密码至少 8 位"))
@@ -137,77 +141,82 @@ class BackupEngine(
         var current = 0
         var skipped = 0
         val entries = mutableListOf<BackupEntry>()
-        val contents = mutableMapOf<String, ByteArray>()
+        val sources = mutableMapOf<String, File>()
+        val stagingZip = File(LibraryPaths.tmpRoot(context), "backup-${UUID.randomUUID()}.zip")
 
-        for (snapshot in includedSnapshots) {
-            current++
-            onProgress?.invoke(BackupProgress("读取快照", current, total))
-            val file = LibraryPaths.resolveInside(context, snapshot.relativePath)
-            if (file == null || !file.exists()) {
-                skipped++
-                continue
+        return try {
+            for (snapshot in includedSnapshots) {
+                current++
+                onProgress?.invoke(BackupProgress("读取快照", current, total))
+                val file = LibraryPaths.resolveInside(context, snapshot.relativePath)
+                if (file == null || !file.exists()) {
+                    skipped++
+                    continue
+                }
+                val digest = runCatching { Hashing.sha256(file) }.getOrNull()
+                if (digest == null) {
+                    skipped++
+                    continue
+                }
+                val entryPath = "${BackupArchive.FILES_PREFIX}${snapshot.id}.dump"
+                entries.add(BackupEntry(entryPath, digest, file.length(), snapshot.id))
+                sources[snapshot.id] = file
             }
-            val bytes = runCatching { file.readBytes() }.getOrNull()
-            if (bytes == null) {
-                skipped++
-                continue
-            }
-            val entryPath = "${BackupArchive.FILES_PREFIX}${snapshot.id}.dump"
-            entries.add(BackupEntry(entryPath, Hashing.sha256(bytes), bytes.size.toLong(), snapshot.id))
-            contents[snapshot.id] = bytes
-        }
 
-        onProgress?.invoke(BackupProgress("生成清单", current, total))
-        val tagList = if (scope.includeTags) tagDao.getAll() else emptyList()
-        val folderList = if (scope.includeFolders) folderDao.getAll() else emptyList()
-        val includedTagIds = tagList.map { it.id }.toHashSet()
-        val includedFolderIds = folderList.map { it.id }.toHashSet()
+            onProgress?.invoke(BackupProgress("生成清单", current, total))
+            val tagList = if (scope.includeTags) tagDao.getAll() else emptyList()
+            val folderList = if (scope.includeFolders) folderDao.getAll() else emptyList()
+            val includedTagIds = tagList.map { it.id }.toHashSet()
+            val includedFolderIds = folderList.map { it.id }.toHashSet()
 
-        val manifest = BackupManifest(
-            formatVersion = BackupManifest.CURRENT_FORMAT,
-            appVersion = appVersion,
-            createdAt = clock(),
-            dbSchemaVersion = LibraryDatabase.VERSION,
-            cards = allCards.map { it.toBackupCard(includedFolderIds) },
-            snapshots = includedSnapshots.mapNotNull { it.toBackupSnapshot(entries) },
-            tags = tagList.map { BackupTag(it.id, it.name, it.color, it.createdAt) },
-            folders = folderList.map { BackupFolder(it.id, it.name, it.sortOrder, it.createdAt) },
-            refs = refDao.all()
-                .filter { it.cardId in includedIds && it.tagId in includedTagIds }
-                .map { BackupRef(it.cardId, it.tagId) },
-            entries = entries
-        )
-
-        val zipBytes = BackupArchive.buildZip(manifest, contents)
-        onProgress?.invoke(BackupProgress("加密打包", total, total))
-
-        val encrypted = try {
-            BackupCrypto.encrypt(zipBytes, password, iterations)
-        } catch (t: Throwable) {
-            return Result.failure(IllegalStateException("加密失败：${t.message ?: t.javaClass.simpleName}"))
-        }
-
-        val parent = targetFile.parentFile
-        if (parent != null && !parent.exists() && !parent.mkdirs()) {
-            return Result.failure(IllegalStateException("无法创建输出目录"))
-        }
-        val write = AtomicFileStore.writeBytes(targetFile, encrypted)
-        if (!write.ok) {
-            return Result.failure(IllegalStateException(write.error ?: "写入备份文件失败"))
-        }
-
-        cardDao.markBackedUp(includedIds.toList(), clock())
-        return Result.success(
-            BackupCreateResult(
-                file = targetFile,
-                sizeBytes = encrypted.size.toLong(),
-                cards = allCards.size,
-                snapshots = entries.size,
-                skippedMissingFiles = skipped
+            val manifest = BackupManifest(
+                formatVersion = BackupManifest.CURRENT_FORMAT,
+                appVersion = appVersion,
+                createdAt = clock(),
+                dbSchemaVersion = LibraryDatabase.VERSION,
+                cards = allCards.map { it.toBackupCard(includedFolderIds) },
+                snapshots = includedSnapshots.mapNotNull { it.toBackupSnapshot(entries) },
+                tags = tagList.map { BackupTag(it.id, it.name, it.color, it.createdAt) },
+                folders = folderList.map { BackupFolder(it.id, it.name, it.sortOrder, it.createdAt) },
+                refs = refDao.all()
+                    .filter { it.cardId in includedIds && it.tagId in includedTagIds }
+                    .map { BackupRef(it.cardId, it.tagId) },
+                entries = entries
             )
-        )
+
+            // 流式打包到临时 zip，再流式加密到目标文件：全程不把整库内容载入内存。
+            BackupArchive.buildZipToFile(manifest, sources, stagingZip)
+            onProgress?.invoke(BackupProgress("加密打包", total, total))
+
+            val size = try {
+                BackupCrypto.encryptFile(stagingZip, targetFile, password, iterations)
+            } catch (t: Throwable) {
+                return Result.failure(IllegalStateException("加密失败：${t.message ?: t.javaClass.simpleName}"))
+            }
+
+            val included = includedIds.toList()
+            // 备份文件写成功 ≠ 用户已拿到文件；SAF 导出路径由调用方在成功后补记。
+            if (markBackedUp) cardDao.markBackedUp(included, clock())
+            Result.success(
+                BackupCreateResult(
+                    file = targetFile,
+                    sizeBytes = size,
+                    cards = allCards.size,
+                    snapshots = entries.size,
+                    skippedMissingFiles = skipped,
+                    includedCardIds = included
+                )
+            )
+        } finally {
+            stagingZip.delete()
+        }
     }
 
+    /** 导出到用户选定位置成功后补写"最近备份时间"。 */
+    suspend fun markBackedUp(cardIds: List<String>) {
+        if (cardIds.isEmpty()) return
+        cardDao.markBackedUp(cardIds, clock())
+    }
     private fun CardEntity.toBackupCard(includedFolderIds: Set<String>) = BackupCard(
         id = id,
         name = name,
@@ -254,22 +263,24 @@ class BackupEngine(
         if (backupFile.length() > BackupCrypto.MAX_BACKUP_BYTES) {
             return BackupOpenResult.Failure("备份文件超过大小上限")
         }
-        val bytes = runCatching { backupFile.readBytes() }.getOrNull()
-            ?: return BackupOpenResult.Failure("无法读取备份文件")
-
-        val decrypted = when (val result = BackupCrypto.decrypt(bytes, password)) {
-            is BackupCryptoResult.Failure -> return BackupOpenResult.Failure(result.reason, result.tampered)
-            is BackupCryptoResult.Success -> result.plaintext
+        LibraryPaths.ensureDirs(context)
+        val stagingZip = File(LibraryPaths.tmpRoot(context), "restore-${UUID.randomUUID()}.zip")
+        val decrypted = BackupCrypto.decryptFile(backupFile, stagingZip, password)
+        if (decrypted is BackupCryptoResult.Failure) {
+            stagingZip.delete()
+            return BackupOpenResult.Failure(decrypted.reason, decrypted.tampered)
         }
 
         val staging = File(LibraryPaths.tmpRoot(context), "restore-${UUID.randomUUID()}")
-        val extracted = when (val result = BackupArchive.extractTo(decrypted, staging)) {
+        val extracted = when (val result = BackupArchive.extractFileTo(stagingZip, staging)) {
             is BackupArchive.ExtractResult.Failure -> {
                 staging.deleteRecursively()
+                stagingZip.delete()
                 return BackupOpenResult.Failure(result.reason)
             }
             is BackupArchive.ExtractResult.Success -> result
         }
+        stagingZip.delete()
 
         val manifest = extracted.manifest
         if (manifest.dbSchemaVersion > LibraryDatabase.VERSION) {
@@ -459,26 +470,20 @@ class BackupEngine(
                         continue
                     }
                     val entry = manifest.entries.firstOrNull { it.snapshotId == backupSnapshot.id }
-                    if (entry == null) {
-                        warnings.add("快照缺少文件条目：${backupSnapshot.id}")
-                        continue
-                    }
+                        ?: throw IllegalStateException("快照缺少文件条目：${backupSnapshot.id}")
                     val sourceFile = File(session.stagingDir, entry.path)
                     if (!sourceFile.exists()) {
-                        warnings.add("暂存文件丢失：${entry.path}")
-                        continue
+                        throw IllegalStateException("暂存文件丢失：${entry.path}")
                     }
                     val newSnapshotId = idFactory()
                     val relative = "${LibraryPaths.SNAPSHOTS_DIR}/$targetCardId/$newSnapshotId.dump"
                     val target = LibraryPaths.resolveInside(context, relative)
-                    if (target == null) {
-                        warnings.add("非法的目标路径")
-                        continue
-                    }
+                        ?: throw IllegalStateException("非法的目标路径")
                     val write = AtomicFileStore.copyInto(sourceFile, target)
                     if (!write.ok) {
-                        warnings.add("写入失败：${write.error}")
-                        continue
+                        // 任一必要快照写入失败都必须整体中止：否则 OVERWRITE 策略下会把旧卡
+                        // 连同旧文件一起删掉，造成不可恢复的数据丢失。
+                        throw IllegalStateException("快照写入失败：${entry.path}（${write.error}）")
                     }
                     writtenFiles.add(target)
                     snapshotIdMap[backupSnapshot.id] = newSnapshotId

@@ -432,7 +432,11 @@ data class BackupUiState(
     val error: String? = null,
     val preview: de.syss.MifareClassicTool.library.backup.RestorePreview? = null,
     val sessionActive: Boolean = false,
-    val lastBackupPath: String? = null
+    val lastBackupPath: String? = null,
+    /** 本次备份包含的资料 id，等待"导出成功"后再用于更新最近备份时间。 */
+    val lastBackupCardIds: List<String> = emptyList(),
+    /** 导出是否成功：false 时不得宣称"最近备份"已更新。 */
+    val lastExportSucceeded: Boolean = false
 )
 
 class BackupViewModel(application: Application) : AndroidViewModel(application) {
@@ -469,24 +473,29 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         _state.value = _state.value.copy(busy = true, error = null, message = null, progress = 0f)
         viewModelScope.launch {
             val versionName = runCatching { Common.getVersionName() }.getOrNull() ?: "1.1.0"
-            val result = engine.createBackup(
-                targetFile = target,
-                password = password,
-                scope = scope,
-                appVersion = versionName
-            ) { progress: BackupProgress ->
-                _state.value = _state.value.copy(
-                    phase = progress.phase,
-                    progress = if (progress.total > 0) progress.current.toFloat() / progress.total else 0f
-                )
+            val result = withContext(Dispatchers.IO) {
+                engine.createBackup(
+                    targetFile = target,
+                    password = password,
+                    scope = scope,
+                    appVersion = versionName,
+                    markBackedUp = false
+                ) { progress: BackupProgress ->
+                    _state.value = _state.value.copy(
+                        phase = progress.phase,
+                        progress = if (progress.total > 0) progress.current.toFloat() / progress.total else 0f
+                    )
+                }
             }
             result.onSuccess { created ->
                 _state.value = _state.value.copy(
                     busy = false,
                     progress = 1f,
                     phase = "",
-                    message = "备份完成：${created.cards} 条资料 / ${created.snapshots} 个快照（${created.sizeBytes / 1024} KB）",
-                    lastBackupPath = created.file.absolutePath
+                    message = "备份已生成：${created.cards} 条资料 / ${created.snapshots} 个快照（${created.sizeBytes / 1024} KB）",
+                    lastBackupPath = created.file.absolutePath,
+                    lastBackupCardIds = created.includedCardIds,
+                    lastExportSucceeded = false
                 )
             }.onFailure {
                 _state.value = _state.value.copy(busy = false, error = "备份失败：${it.message}")
@@ -496,13 +505,31 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun forgetBackupPath() {
-        _state.value = _state.value.copy(lastBackupPath = null)
+        _state.value = _state.value.copy(
+            lastBackupPath = null,
+            lastBackupCardIds = emptyList(),
+            lastExportSucceeded = false
+        )
+    }
+
+    /** 由界面在把备份文件真正写到用户选定位置后调用。 */
+    fun markExportFinished(success: Boolean) {
+        val ids = _state.value.lastBackupCardIds
+        if (!success) {
+            _state.value = _state.value.copy(lastExportSucceeded = false)
+            return
+        }
+        _state.value = _state.value.copy(lastExportSucceeded = true)
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { engine.markBackedUp(ids) }
+        }
     }
 
     fun openBackup(file: File, password: CharArray) {
         _state.value = _state.value.copy(busy = true, progress = 0f, preview = null, error = null, message = null)
         viewModelScope.launch {
-            when (val result = engine.open(file, password)) {
+            when (val result = withContext(Dispatchers.IO) { engine.open(file, password) }) {
                 is BackupOpenResult.Failure -> {
                     _state.value = _state.value.copy(busy = false, error = result.reason)
                 }
@@ -527,11 +554,13 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         }
         _state.value = _state.value.copy(busy = true, phase = "恢复中", progress = 0f)
         viewModelScope.launch {
-            val result = engine.apply(active, strategy) { progress ->
-                _state.value = _state.value.copy(
-                    phase = progress.phase,
-                    progress = if (progress.total > 0) progress.current.toFloat() / progress.total else 0f
-                )
+            val result = withContext(Dispatchers.IO) {
+                engine.apply(active, strategy) { progress ->
+                    _state.value = _state.value.copy(
+                        phase = progress.phase,
+                        progress = if (progress.total > 0) progress.current.toFloat() / progress.total else 0f
+                    )
+                }
             }
             result.onSuccess { restored ->
                 session = null

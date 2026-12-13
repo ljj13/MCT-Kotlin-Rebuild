@@ -42,7 +42,8 @@ An Android NFC app for reading, writing and analyzing MIFARE Classic RFID tags �
 - Trash with explicit purge, orphan/missing file detection and a startup consistency check.
 - Password-protected `.mctbackup` archives: AES-256-GCM + PBKDF2-HMAC-SHA256 (210k rounds),
   authenticated manifest, verified restore preview with skip / keep-both / dedupe / overwrite.
-- Optional app lock (biometric + device credential) guarding the library and backup screens.
+- Library data lives in app-private storage (`filesDir/library`); no account, no cloud, no network.
+  An on-screen lock (biometric / device credential) is **not** part of v1.1.0 — see Known limitations.
 
 **UI**
 
@@ -64,7 +65,9 @@ Grab the latest APK from [Releases](https://github.com/ljj13/MCT-Kotlin-Rebuild/
 
 | Version | versionCode | Notes |
 |---|---|---|
-| **v1.0.1** | 73 | Current stable: audit fixes + UI modernization |
+| **v1.1.0** | 79 | Card Library: local card records, immutable history, encrypted backup |
+| v1.0.2 | 77 | Home status card productization |
+| v1.0.1 | 73 | Audit fixes + UI modernization |
 | v1.0.0 (4.3.1) | 71 | First Kotlin rebuild |
 
 - Requires **Android 5.0 (API 21)** or newer.
@@ -135,6 +138,19 @@ Signing setup is documented in [docs/build/BUILD_SIGNING_GUIDE.md](docs/build/BU
 | [docs/experiment/hce-frame-diagnosis.md](docs/experiment/hce-frame-diagnosis.md) | Why a phone cannot emulate MIFARE Classic |
 | [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md) | Privacy policy |
 | [CHANGELOG.md](CHANGELOG.md) | Changelog (upstream history in [docs/legacy](docs/legacy)) |
+
+---
+
+## Known limitations
+
+- **No app lock in v1.1.0.** The planned biometric / device-credential lock was never implemented;
+  the library relies on app-private storage and the OS sandbox. Earlier drafts of this README and of the
+  `v1.1.0-pre.1` notes described it as shipped — that was wrong and is corrected here.
+- Seven legacy instrumentation tests (`DeviceAcceptanceTest`, `CloneUidToolComposeTest`, `DiffToolComposeTest`,
+  `KeyEditorComposeTest`) are environment-bound: they need a real device with pre-loaded `std.keys` / dumps,
+  or a touch-injection-capable emulator. They are isolated, not deleted; see `TASK_REPORT.md`.
+- Backup export / restore and the SAF round-trip are unit-tested but have not been walked through on a
+  physical device yet.
 
 ---
 

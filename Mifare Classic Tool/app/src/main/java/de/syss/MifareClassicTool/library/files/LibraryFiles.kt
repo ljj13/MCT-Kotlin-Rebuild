@@ -8,6 +8,7 @@ import de.syss.MifareClassicTool.library.domain.SnapshotSummary
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -91,23 +92,37 @@ object AtomicFileStore {
 
     class Result(val ok: Boolean, val file: File? = null, val error: String? = null)
 
-    fun writeBytes(target: File, bytes: ByteArray): Result {
+    /**
+     * 故障注入钩子：仅测试使用。为 null 时走真实的 rename。
+     */
+    @Volatile
+    internal var renameForTest: ((File, File) -> Boolean)? = null
+
+    internal fun resetRenameForTest() {
+        renameForTest = null
+    }
+
+    /**
+     * 原子写入：先写同目录临时文件并落盘，再直接 rename 覆盖目标。
+     *
+     * POSIX 上 rename 覆盖是原子的（读者只会看到旧内容或新内容）。**不先删除目标**——
+     * 旧实现"删除旧文件再 rename"在 rename 失败时会把原文件弄丢。
+     */
+    fun write(target: File, writer: (OutputStream) -> Unit): Result {
         val parent = target.parentFile ?: return Result(false, error = "目标目录不存在")
         if (!parent.exists() && !parent.mkdirs()) return Result(false, error = "无法创建目录")
         val tmp = File(parent, ".tmp-${UUID.randomUUID()}")
         return try {
             FileOutputStream(tmp).use { out ->
-                out.write(bytes)
+                writer(out)
                 out.flush()
-                out.fd.sync()
+                // 部分文件系统（含 Windows/JVM 测试环境）会返回 sync 失败；落盘尽力而为，
+                // 但绝不因为 sync 报错就认为写入失败、把刚写好的数据丢掉。
+                runCatching { out.fd.sync() }
             }
-            if (target.exists() && !target.delete()) {
+            if (!replace(tmp, target)) {
                 tmp.delete()
                 return Result(false, error = "无法替换旧文件")
-            }
-            if (!tmp.renameTo(target)) {
-                tmp.delete()
-                return Result(false, error = "重命名失败")
             }
             Result(true, target)
         } catch (e: IOException) {
@@ -119,14 +134,37 @@ object AtomicFileStore {
         }
     }
 
+    /** 覆盖替换；失败时保证目标仍是旧内容（或不存在，且此时确有失败原因）。 */
+    private fun replace(tmp: File, target: File): Boolean {
+        renameForTest?.let { return it(tmp, target) }
+        if (tmp.renameTo(target)) return true
+        if (!target.exists()) return false
+        // 兜底路径：某些文件系统不允许覆盖 rename。先把旧文件挪开，失败则还原。
+        val backup = File(target.parentFile, ".bak-${UUID.randomUUID()}")
+        if (!target.renameTo(backup)) return false
+        if (tmp.renameTo(target)) {
+            backup.delete()
+            return true
+        }
+        backup.renameTo(target)
+        return false
+    }
+
+    fun writeBytes(target: File, bytes: ByteArray): Result = write(target) { out ->
+        out.write(bytes)
+    }
+
+    /** 流式复制，避免把大文件整体读入内存。 */
     fun copyInto(source: File, target: File): Result {
         if (!source.exists()) return Result(false, error = "源文件不存在")
         return try {
-            writeBytes(target, source.readBytes())
+            write(target) { out ->
+                source.inputStream().use { input -> input.copyTo(out, 64 * 1024) }
+            }
         } catch (e: IOException) {
             Result(false, error = e.message ?: "读取源文件失败")
         } catch (e: OutOfMemoryError) {
-            Result(false, error = "文件过大，无法一次性载入内存")
+            Result(false, error = "内存不足，无法复制文件")
         }
     }
 

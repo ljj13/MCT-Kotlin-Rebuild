@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.syss.MifareClassicTool.ui.cloneuid.CloneUidScreen
@@ -83,20 +84,21 @@ class CloneUidToolComposeTest {
         }
 
         // Advanced options inputs visible when showOptions = true
-        composeTestRule.onNodeWithTag("input_block0_rest").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("btn_info_block0_rest").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("input_write_key").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("btn_info_write_key").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("rb_key_a").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("rb_key_b").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("cb_sak_atqa").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("btn_info_sak_atqa").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("input_block0_rest").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_info_block0_rest").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("input_write_key").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_info_write_key").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("rb_key_a").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("rb_key_b").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("cb_sak_atqa", useUnmergedTree = true).assertExists()
+        composeTestRule.onNodeWithTag("row_sak_atqa").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_info_sak_atqa").performScrollTo().assertIsDisplayed()
 
         // Block 0 complete preview is visible
-        composeTestRule.onNodeWithTag("text_block0_complete").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("text_block0_complete").performScrollTo().assertIsDisplayed()
 
         // Calculate click
-        composeTestRule.onNodeWithTag("btn_calc_block0").performClick()
+        composeTestRule.onNodeWithTag("btn_calc_block0").performScrollTo().performClick()
         assertTrue(calculated)
     }
 }

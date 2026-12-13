@@ -285,6 +285,7 @@ fun CloneUidScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .testTag("row_sak_atqa")
                                 .clickable { onStateChange(state.copy(autoCalcSakAtqa = !state.autoCalcSakAtqa)) }
                                 .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically

@@ -1,9 +1,9 @@
 package de.syss.MifareClassicTool
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.syss.MifareClassicTool.ui.components.SaveConflictAction
@@ -60,8 +60,10 @@ class KeyEditorComposeTest {
         composeTestRule.onNodeWithTag("btn_key_share").assertIsDisplayed()
         composeTestRule.onNodeWithTag("btn_key_more").assertIsDisplayed()
         composeTestRule.onNodeWithTag("card_key_editor_stats").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("card_key_editor_stats").assertTextContains("std.keys")
-        composeTestRule.onNodeWithTag("card_key_editor_stats").assertTextContains("2 个密钥")
+        // 统计卡是不可点击的 Card，子 Text 不会被合并进 Card 节点的语义树，
+        // 因此直接断言两个文本子节点（比断言父节点更强）。
+        composeTestRule.onNodeWithText("std.keys").assertIsDisplayed()
+        composeTestRule.onNodeWithText("共 4 行 · 2 个密钥").assertIsDisplayed()
         composeTestRule.onNodeWithTag("card_key_editor_content").assertIsDisplayed()
     }
 

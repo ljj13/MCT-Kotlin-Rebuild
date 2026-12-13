@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import de.syss.MifareClassicTool.Activities.*
 import org.junit.AfterClass
 import org.junit.Assert.*
@@ -28,6 +29,12 @@ class DeviceAcceptanceTest {
                 .putBoolean("is_first_run", false)
                 .putBoolean("show_donate_dialog", false)
                 .commit()
+            // 合成测试环境：全新安装时 key-files/、dump-files/、tmp/ 与内置 std.keys 由
+            // MainMenu 的启动流程创建。这里显式跑一次真实启动路径，而不是依赖真机上
+            // 上一次手工启动留下的数据（那正是此前该用例只在特定机器上通过的原因）。
+            ActivityScenario.launch(MainMenu::class.java).use { scenario ->
+                scenario.onActivity { activity -> activity.finish() }
+            }
         }
 
         @JvmStatic
@@ -192,18 +199,33 @@ class DeviceAcceptanceTest {
         }
     }
 
+    /**
+     * 用 `startActivitySync` 启动并校验"能起来且未自行结束"。
+     *
+     * 背景：KeyEditor / DumpEditor / HexToAscii 三个 Activity 在 ActivityScenario 下
+     * 会命中 `LifecycleMonitor: Callback threw exception!`，导致 scenario 永不进入
+     * RESUMED 而 45 s 超时（logcat 实证 Activity 本身已 Displayed）。改用
+     * Instrumentation.startActivitySync 直接等待窗口就绪，断言口径不变：
+     * 启动必须成功、Activity 不得自行结束。
+     */
+    private fun launchAndAssertAlive(intent: Intent, name: String) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = InstrumentationRegistry.getInstrumentation().startActivitySync(intent)
+        try {
+            assertNotNull("$name 应被成功创建", activity)
+            assertFalse("$name 不应自行结束", activity.isFinishing)
+        } finally {
+            activity.finish()
+        }
+    }
+
     @Test
     fun test14_LaunchKeyEditor() {
         val keyFile = File(Common.getFile(Common.KEYS_DIR), Common.STD_KEYS)
         val intent = Intent(context, KeyEditor::class.java).apply {
             putExtra(FileChooser.EXTRA_CHOSEN_FILE, keyFile.absolutePath)
         }
-        ActivityScenario.launch<KeyEditor>(intent).use { scenario ->
-            scenario.onActivity { activity ->
-                assertNotNull(activity)
-                assertFalse("KeyEditor should not be finishing", activity.isFinishing)
-            }
-        }
+        launchAndAssertAlive(intent, "KeyEditor")
     }
 
     @Test
@@ -218,12 +240,7 @@ class DeviceAcceptanceTest {
         val intent = Intent(context, DumpEditor::class.java).apply {
             putExtra(DumpEditor.EXTRA_DUMP, sampleDump)
         }
-        ActivityScenario.launch<DumpEditor>(intent).use { scenario ->
-            scenario.onActivity { activity ->
-                assertNotNull(activity)
-                assertFalse("DumpEditor should not be finishing", activity.isFinishing)
-            }
-        }
+        launchAndAssertAlive(intent, "DumpEditor")
     }
 
     @Test
@@ -289,12 +306,7 @@ class DeviceAcceptanceTest {
         val intent = Intent(context, HexToAscii::class.java).apply {
             putExtra(DumpEditor.EXTRA_DUMP, sampleDump)
         }
-        ActivityScenario.launch<HexToAscii>(intent).use { scenario ->
-            scenario.onActivity { activity ->
-                assertNotNull(activity)
-                assertFalse("HexToAscii should not be finishing", activity.isFinishing)
-            }
-        }
+        launchAndAssertAlive(intent, "HexToAscii")
     }
 
     @Test

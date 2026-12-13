@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import de.syss.MifareClassicTool.Activities.BasicActivity
 import de.syss.MifareClassicTool.library.backup.BackupScope
 import de.syss.MifareClassicTool.library.backup.RestoreStrategy
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -101,6 +105,7 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
     var pendingCreateUri by remember { mutableStateOf<Uri?>(null) }
     var pendingRestoreFile by remember { mutableStateOf<File?>(null) }
     var selectedStrategy by remember { mutableStateOf(RestoreStrategy.KEEP_BOTH) }
+    val scope = rememberCoroutineScope()
 
     val nowStamp = remember { SimpleDateFormat("yyyyMMdd-HHmm", Locale.getDefault()).format(Date()) }
     val suggestedName = "mct-backup-$nowStamp.mctbackup"
@@ -113,12 +118,17 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
     }
     val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            val file = copyUriToCache(context, uri, "restore.mctbackup")
-            if (file == null) {
-                vm.showLocalError("无法读取所选备份文件")
-            } else {
-                pendingRestoreFile = file
-                restorePasswordDialog = true
+            // 读取 SAF 文件可能很大，必须在后台线程完成，否则主线程会卡住甚至有 ANR 风险。
+            scope.launch {
+                val file = withContext(Dispatchers.IO) {
+                    copyUriToCache(context, uri, "restore.mctbackup")
+                }
+                if (file == null) {
+                    vm.showLocalError("无法读取所选备份文件")
+                } else {
+                    pendingRestoreFile = file
+                    restorePasswordDialog = true
+                }
             }
         }
     }
@@ -127,13 +137,25 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
         val path = state.lastBackupPath ?: return@LaunchedEffect
         val uri = pendingCreateUri
         val file = File(path)
+        var exported = true
         if (uri != null && file.exists()) {
-            val ok = copyFileToUri(context, file, uri)
-            if (!ok) vm.showLocalError("备份已生成但写入所选位置失败")
+            exported = withContext(Dispatchers.IO) { copyFileToUri(context, file, uri) }
+            if (!exported) vm.showLocalError("备份已生成但写入所选位置失败")
         }
-        file.delete()
+        // 只有真正写到用户选定位置之后，才把"最近备份时间"记到资料上。
+        vm.markExportFinished(exported)
+        withContext(Dispatchers.IO) { file.delete() }
         pendingCreateUri = null
         vm.forgetBackupPath()
+    }
+
+    LaunchedEffect(state.preview, state.error) {
+        // 解锁流程结束（成功得到预览，或失败报错）后，回收 SAF 复制到缓存的大文件。
+        val leftover = pendingRestoreFile ?: return@LaunchedEffect
+        if (state.preview != null || state.error != null) {
+            pendingRestoreFile = null
+            withContext(Dispatchers.IO) { leftover.delete() }
+        }
     }
 
     LaunchedEffect(state.message) {
@@ -296,10 +318,17 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
             title = "输入备份密码",
             confirmLabel = "解锁",
             requireConfirm = false,
-            onDismiss = { restorePasswordDialog = false; pendingRestoreFile = null },
+            onDismiss = {
+                restorePasswordDialog = false
+                // 取消时删掉 SAF 复制到缓存的大文件，避免几十 MB 的临时文件长期滞留。
+                val leftover = pendingRestoreFile
+                pendingRestoreFile = null
+                if (leftover != null) scope.launch(Dispatchers.IO) { leftover.delete() }
+            },
             onConfirm = { password ->
                 val file = pendingRestoreFile
                 restorePasswordDialog = false
+                // 文件的删除交给 open 完成后的 LaunchedEffect，避免与后台读取竞争。
                 if (file != null) vm.openBackup(file, password)
             }
         )
@@ -354,7 +383,7 @@ private fun PasswordDialog(
                     Text("两次输入不一致", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("密码不会保存在任何地方；忘记密码将无法恢复该备份。", fontSize = 10.sp)
+                Text("密码不写入磁盘、不记日志；它只用于本次密钥派生。输入框基于 String，进程内存中无法保证彻底擦除。忘记密码将无法恢复该备份。", fontSize = 10.sp)
             }
         },
         confirmButton = {

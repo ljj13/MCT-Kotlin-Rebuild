@@ -183,6 +183,7 @@ fun DiffToolScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .testTag("row_hide_identical")
                         .clickable { onHideIdenticalChanged(!state.hideIdenticalSectors) }
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
