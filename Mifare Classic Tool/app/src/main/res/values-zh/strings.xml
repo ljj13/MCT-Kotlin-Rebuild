@@ -604,4 +604,22 @@
     <string name="hce_diag_empty">还没有任何帧。点「开始记录」后把手机贴到读卡器上。</string>
     <string name="hce_diag_hint">读卡器固定且只有 M1 模式：预期结果是长时间窗口内零帧到达。建议持续记录 3-5 分钟，证据更扎实。</string>
 
+    <!-- v1.0.2 首页状态卡：设备与 NFC 信息 -->
+    <string name="home_status_limited_title">NFC 可用</string>
+    <string name="home_status_limited_desc">当前设备已启用 NFC，但系统未声明 MIFARE Classic 支持，读卡结果请以实测为准。</string>
+    <string name="home_status_nohw_title">NFC 不可用</string>
+    <string name="home_status_nohw_desc">当前设备没有 NFC 硬件，只能进行离线编辑。</string>
+    <string name="home_info_section">设备与 NFC</string>
+    <string name="home_info_device">设备</string>
+    <string name="home_info_android">Android</string>
+    <string name="home_info_nfc">NFC</string>
+    <string name="home_info_capability">能力</string>
+    <string name="home_info_nfc_on">已开启</string>
+    <string name="home_info_nfc_off">已关闭</string>
+    <string name="home_info_nfc_absent">无 NFC 硬件</string>
+    <string name="home_cap_reader_on">Reader 可用</string>
+    <string name="home_cap_reader_off">Reader 不可用</string>
+    <string name="home_cap_hce_on">HCE 可用</string>
+    <string name="home_cap_hce_off">HCE 不可用</string>
+    <string name="home_cap_m1_pending">M1 需实测</string>
 </resources>

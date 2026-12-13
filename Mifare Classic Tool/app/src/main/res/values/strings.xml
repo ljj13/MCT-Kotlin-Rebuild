@@ -833,4 +833,22 @@
     <string name="hce_diag_empty">No frames yet. Tap Start Recording, then hold the phone against the reader.</string>
     <string name="hce_diag_hint">The reader is fixed and M1-only: the expected outcome is a long window in which zero frames reach the app. Record for 3-5 minutes to make that evidence solid.</string>
 
+    <!-- v1.0.2 首页状态卡：设备与 NFC 信息 -->
+    <string name="home_status_limited_title">NFC Available</string>
+    <string name="home_status_limited_desc">NFC is on, but MIFARE Classic support is not declared by the system. Results depend on the actual tag test.</string>
+    <string name="home_status_nohw_title">NFC Unavailable</string>
+    <string name="home_status_nohw_desc">This device has no NFC hardware.</string>
+    <string name="home_info_section">Device &amp; NFC</string>
+    <string name="home_info_device">Device</string>
+    <string name="home_info_android">Android</string>
+    <string name="home_info_nfc">NFC</string>
+    <string name="home_info_capability">Capability</string>
+    <string name="home_info_nfc_on">On</string>
+    <string name="home_info_nfc_off">Off</string>
+    <string name="home_info_nfc_absent">No NFC hardware</string>
+    <string name="home_cap_reader_on">Reader available</string>
+    <string name="home_cap_reader_off">Reader unavailable</string>
+    <string name="home_cap_hce_on">HCE available</string>
+    <string name="home_cap_hce_off">HCE unavailable</string>
+    <string name="home_cap_m1_pending">M1 needs a real-tag test</string>
 </resources>

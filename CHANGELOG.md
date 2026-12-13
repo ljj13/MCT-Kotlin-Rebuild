@@ -4,6 +4,28 @@
 
 ---
 
+## [v1.0.2] - 2026-12-13 (首页状态卡产品化, versionCode 77)
+
+> 首页顶部「NFC 已就绪」小提示条升级为 GhostLock 风格的大号状态卡，并在其下方新增设备 / NFC 信息概览。只动首页状态区，读卡、写卡、Dump、M1 诊断与签名流程均未改动。
+
+### 新增
+
+- **统一首页状态模型**：`HomeStatus { Ready, NfcDisabled, Limited, NoHardware }`，由既有 `NfcHardwareState` 映射，UI 不再散落 if-else 拼文案；
+- **大号状态卡**：24dp 圆角、状态色底 + 描边、左标题右大图标的"系统概览"样式，就绪绿 / 受限橙 / 不可用红三档语气，浅色与深色主题各一套配色；
+- **设备与 NFC 信息卡**：设备（系统设备名优先，缺失退回品牌 + 型号）、Android（版本 + API）、NFC（已开启 / 已关闭 / 无硬件）、能力（Reader / HCE / M1 需实测）四行两列概览；
+- 三支状态图标 `ic_status_check` / `ic_status_alert` / `ic_status_blocked`，受限但硬件存在时复用 NFC 扫描图标。
+
+### 说明
+
+- MIFARE Classic 没有可靠的静态探测 API，能力行统一显示「M1 需实测」，不做"支持 / 不支持"的绝对断言；
+- 读 / 写入口的可用性判据（`nfcState == Ready`）保持不变，既有 testTag（`nfc_status_card`、`btn_*`）全部保留。
+
+### 兼容性
+
+- `versionCode` 77、`versionName` 1.0.2，可直接覆盖 diag.3 安装；About 页仍走运行时版本号读取。
+
+---
+
 ## [v1.1.0-diag.3] - 2026-12-12 (预发布：音量键打点, versionCode 76)
 
 > 第二份真机日志（27.4 秒、5 次心跳、0 帧）依旧没有一条打点记录，说明"贴卡时去点屏幕按钮"这个动作在实际操作里不会发生——手在忙。

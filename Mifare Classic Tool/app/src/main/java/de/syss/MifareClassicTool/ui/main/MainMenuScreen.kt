@@ -1,5 +1,6 @@
 package de.syss.MifareClassicTool.ui.main
 
+import android.nfc.NfcAdapter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -61,7 +63,8 @@ import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.ui.components.MctSectionHeader
 import de.syss.MifareClassicTool.ui.components.MctSettingGroup
 import de.syss.MifareClassicTool.ui.components.MctSettingItem
-import de.syss.MifareClassicTool.ui.components.MctStatusCard
+import de.syss.MifareClassicTool.ui.components.MctDeviceInfoCard
+import de.syss.MifareClassicTool.ui.components.MctHeroStatusCard
 
 enum class NfcHardwareState {
     Ready,
@@ -164,47 +167,43 @@ fun MainMenuScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Top
         ) {
-            // 1. Hero NFC Status Card (KernelSU compact style)
-            val (statusTitle, statusDesc, isReady, isWarning) = when (nfcState) {
-                NfcHardwareState.Ready -> Quadruple(
-                    stringResource(R.string.nfc_status_ready_title),
-                    stringResource(R.string.nfc_status_ready_desc),
-                    true,
-                    false
-                )
-                NfcHardwareState.Disabled -> Quadruple(
-                    stringResource(R.string.nfc_status_disabled_title),
-                    stringResource(R.string.nfc_status_disabled_desc),
-                    false,
-                    true
-                )
-                NfcHardwareState.EditorOnly -> Quadruple(
-                    stringResource(R.string.nfc_status_editor_title),
-                    stringResource(R.string.nfc_status_editor_desc),
-                    false,
-                    false
-                )
-                NfcHardwareState.Unsupported -> Quadruple(
-                    stringResource(R.string.nfc_status_unsupported_title),
-                    stringResource(R.string.nfc_status_unsupported_desc),
-                    false,
-                    false
-                )
+            // 1. Hero NFC Status Card（GhostLock 风格：大圆角 + 左文右图 + 状态色）
+            val context = LocalContext.current
+            val adapterPresent = remember(nfcState) {
+                NfcAdapter.getDefaultAdapter(context) != null
             }
-
-            MctStatusCard(
-                title = statusTitle,
-                subtitle = statusDesc,
-                isReady = isReady,
-                isWarning = isWarning,
-                actionText = if (nfcState == NfcHardwareState.Disabled) stringResource(R.string.nfc_status_enable_button) else null,
-                onActionClick = if (nfcState == NfcHardwareState.Disabled) onEnableNfcClick else null,
-                iconPainter = painterResource(R.drawable.ic_nfc_scan),
+            val hero = rememberHomeStatusPresentation(nfcState, adapterPresent)
+            MctHeroStatusCard(
+                title = hero.title,
+                subtitle = hero.subtitle,
+                tone = hero.tone,
+                icon = painterResource(hero.iconRes),
+                actionText = if (hero.showSettingsAction) {
+                    stringResource(R.string.nfc_status_enable_button)
+                } else {
+                    null
+                },
+                onActionClick = if (hero.showSettingsAction) onEnableNfcClick else null,
                 modifier = Modifier
                     .testTag("nfc_status_card")
                     .semantics {
-                        contentDescription = "$statusTitle, $statusDesc"
+                        contentDescription = "${hero.title}, ${hero.subtitle}"
                     }
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 2. 设备与 NFC 信息卡（左标签右取值的两列概览）
+            val info = rememberDeviceNfcInfo(nfcState)
+            MctDeviceInfoCard(
+                title = stringResource(R.string.home_info_section),
+                rows = listOf(
+                    stringResource(R.string.home_info_device) to info.deviceName,
+                    stringResource(R.string.home_info_android) to info.androidVersion,
+                    stringResource(R.string.home_info_nfc) to info.nfcStatus,
+                    stringResource(R.string.home_info_capability) to info.capability
+                ),
+                modifier = Modifier.testTag("device_info_card")
             )
 
             Spacer(modifier = Modifier.height(10.dp))
