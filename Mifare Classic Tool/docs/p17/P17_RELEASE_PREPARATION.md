@@ -70,10 +70,10 @@
 ## 四、文档与开源元数据更新状态
 
 1. **项目说明文档**：
-   - 全新重构 [README.zh-CN.md](../../README.zh-CN.md)，包含现代化架构、KernelSU UI 2.0 特色、系统安装要求、已知限制与原作者致敬；
-   - 同步更新 [README.md](../../README.md)（英文主文档），提供双语切换。
+   - 全新重构 [README.zh-CN.md](../../../README.zh-CN.md)，包含现代化架构、KernelSU UI 2.0 特色、系统安装要求、已知限制与原作者致敬；
+   - 同步更新 [README.md](../../../README.md)（英文主文档），提供双语切换。
 2. **变更日志**：
-   - 编写全量演进日志 [CHANGELOG.md](../../CHANGELOG.md)，系统梳理自基线起的 75 个提交、8 大重构领域及已知限制。
+   - 编写全量演进日志 [CHANGELOG.md](../../../CHANGELOG.md)，系统梳理自基线起的 75 个提交、8 大重构领域及已知限制。
 3. **许可证与著作权**：
    - 完整保留 GPLv3 许可证全文，原作者 Gerhard Klostermeier 与 SySS GmbH 署名 100% 保留。
 

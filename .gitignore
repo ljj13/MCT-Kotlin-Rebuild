@@ -52,3 +52,5 @@ build
 /*.err
 uidump.xml
 keymap_*.txt
+# JVM crash dumps
+hs_err_pid*.log

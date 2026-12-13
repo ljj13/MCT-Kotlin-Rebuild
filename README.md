@@ -1,53 +1,135 @@
-# MIFARE Classic Tool (MCT) - Kotlin v1.0.0 (4.3.1) Modernization Fork
+# MIFARE Classic Tool — Kotlin Rebuild
 
-[![Release](https://img.shields.io/badge/Release-v1.0.0-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-purple.svg)](https://kotlinlang.org)
-[![Compose Material 3](https://img.shields.io/badge/Compose-Material%203-green.svg)](https://developer.android.com/jetpack/compose)
-[![MinSdk](https://img.shields.io/badge/minSdk-21%20(Android%205.0)-orange.svg)](https://developer.android.com)
+[![Release](https://img.shields.io/badge/release-v1.0.1-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE.txt)
+[![Kotlin](https://img.shields.io/badge/kotlin-2.2.10-purple.svg)](https://kotlinlang.org)
+[![Compose Material 3](https://img.shields.io/badge/UI-Compose%20Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
+[![minSdk](https://img.shields.io/badge/minSdk-21%20(Android%205.0)-orange.svg)](https://developer.android.com)
 
-A modernized, high-performance Android NFC application for reading, writing, and analyzing MIFARE Classic RFID tags, completely rewritten in **Kotlin** with a **KernelSU-inspired Material 3 UI 2.0**. Initial independent release milestone: **MCT Kotlin v1.0.0 (4.3.1) (versionCode 71)** based on upstream v4.3.1.
+An Android NFC app for reading, writing and analyzing MIFARE Classic RFID tags — rewritten in
+**Kotlin** with a **Jetpack Compose Material 3** UI on top of upstream MCT 4.3.1.
 
-> **Note**: This project is an independent modernization fork of the original open-source [MifareClassicTool](https://github.com/ikarus23/MifareClassicTool) created by Gerhard Klostermeier. It is licensed under the **GNU General Public License v3.0 (GPLv3)**.
+> Independent modernization fork of [ikarus23/MifareClassicTool](https://github.com/ikarus23/MifareClassicTool)
+> by Gerhard Klostermeier. Licensed under **GPLv3**.
 
-Read this information in other languages:
-* [简体中文说明 (Recommended / 完整中文文档)](README.zh-CN.md)
-* [English (This document)](README.md)
-* [正體中文](README.zh-TW.md)
-
----
-
-## Modernization Highlights
-
-- **100% Kotlin Rebuild**: All 26 core classes, activities, and cryptographic/diff algorithms migrated to idiomatic Kotlin 2.2.10 with full null-safety and zero Java compilation steps.
-- **KernelSU Style UI 2.0**: Sleek technical tool visual system with deep slate dark mode (`#0D1117`), elevated surface containers (`#161B22`), 1dp subtle outlines (`#30363D`), and full VectorDrawable icons.
-- **Enhanced Internationalization**: Complete bi-directional synchronization with `AppCompatDelegate.getApplicationLocales()`, full Chinese offline help documentation with dark-mode responsive CSS, and "Follow System" default.
-- **Protected Safety Architecture**: Production `DumpEditor` retains its multi-threaded native view core; `WriteTag` write state machine, retry sequences, and key fallback logic remain 100% frozen and protected.
-- **Zero Heavy Dependencies**: Built entirely on standard AndroidX and Jetpack Compose Material 3 without third-party UI framework bloat, preserving `minSdk 21` support.
+*中文说明：[README.zh-CN.md](README.zh-CN.md)*
 
 ---
 
-## Core Features
+## Features
 
-- Read MIFARE Classic 1K and 4K tags using dictionary-attack mapping.
-- Save, edit, share, and compare tag dumps.
-- Write data to tags (block-wise, full dump, factory format, value block increment/decrement).
-- Write to manufacturer block (block 0) of compatible magic tags (Gen2 / CUID).
-- Comprehensive toolbox: Tag Info, BCC Calculator, UID Clone, Value Block Decoder/Encoder, Access Condition Matrix Table, Data Format Converter, and UID Scan Logs.
-- Offline in-app documentation in English and Simplified Chinese.
+**Card operations**
+
+- Read MIFARE Classic 1K / 4K with dictionary-attack key mapping (Key A / Key B).
+- Write blocks, whole dumps, factory format, value blocks (increment / decrement / restore).
+- Write block 0 on magic tags (Gen2 / CUID); BCC handling; UID clone workflow (no writing to normal tags).
+- Save, edit, share and diff dumps; export/import key and dump files.
+
+**Analysis & tools**
+
+- **M1 semantic diagnostics** — read-only, offline sector/block analysis: capacity, AC verdicts,
+  value blocks, unknown-key sectors, sanitized report export (see [docs/m1](docs/m1)).
+- **Semantic diff** — sector-aware dump comparison with byte-level highlighting.
+- Tag Info (SAK/ATQA/ATS matrix), BCC calculator, access-condition matrix, value-block codec,
+  hex/ASCII/dec converter, UID log.
+
+**UI**
+
+- Material 3 with light/dark themes and a full vector icon set.
+- English, Simplified and Traditional Chinese; in-app offline help (WebView).
+- Locale switching through `AppCompatDelegate` ("follow system" by default).
+
+**Safety boundaries kept from upstream**
+
+- The `WriteTag` write state machine, retry sequences and key fallback are unchanged.
+- `DumpEditor` keeps its multi-threaded native view core.
+- HCE-related experiments are read-only observers and never participate in a release build.
 
 ---
 
-## Installation & Requirements
+## Download & install
 
-- **Operating System**: Android 5.0 (Lollipop, API 21) or higher.
-- **Hardware Requirement**: An Android device with an NFC controller that supports MIFARE Classic (typically NXP NFC chips).  
-  *Important*: NFC support in Android does **not** guarantee MIFARE Classic support (e.g. certain Broadcom NFC controllers cannot read physical MIFARE Classic cards). See the upstream [Incompatible Devices List](https://github.com/ikarus23/MifareClassicTool/blob/master/INCOMPATIBLE_DEVICES.md).
+Grab the latest APK from [Releases](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases):
+
+| Version | versionCode | Notes |
+|---|---|---|
+| **v1.0.1** | 73 | Current stable: audit fixes + UI modernization |
+| v1.0.0 (4.3.1) | 71 | First Kotlin rebuild |
+
+- Requires **Android 5.0 (API 21)** or newer.
+- NFC hardware must support MIFARE Classic — NFC support alone is not enough.
+  See [compatible](docs/COMPATIBLE_DEVICES.md) / [incompatible](docs/INCOMPATIBLE_DEVICES.md) lists.
+- Release APKs are signed with the project key; verify `SHA256SUMS.txt` and the certificate
+  `1B:5D:A7:2B:...` before installing.
+
+`master` additionally contains an experimental **HCE frame diagnosis** screen
+(`工具 → HCE 帧诊断`, versionCode 76) used to prove why a phone cannot emulate MIFARE Classic.
+It is not part of any release — see [docs/experiment](docs/experiment).
 
 ---
 
-## Authors & License
+## Build
 
-- **Original Project**: [ikarus23/MifareClassicTool](https://github.com/ikarus23/MifareClassicTool) by Gerhard Klostermeier & SySS GmbH / Aalen University (2012/2013-2024).
-- **Modernization Fork**: [ljj13/MCT-Kotlin-Rebuild](https://github.com/ljj13/MCT-Kotlin-Rebuild).
-- **License**: [GNU General Public License v3.0 (GPLv3)](LICENSE.txt).
+Requirements: JDK 17, Android SDK 35, Windows PowerShell 7 (for the helper scripts).
+
+```powershell
+cd "Mifare Classic Tool"
+.\gradlew.bat :app:testDebugUnitTest    # unit tests
+.\gradlew.bat :app:assembleDebug        # debug APK
+```
+
+Or use the project entry point from the repository root:
+
+```powershell
+.\build_all.ps1 -Target Debug      # debug APK + unit tests
+.\build_all.ps1 -Target Release    # signed release APK
+.\build_all.ps1 -Target VerifyOnly # verify existing artifacts
+```
+
+Signing setup is documented in [docs/build/BUILD_SIGNING_GUIDE.md](docs/build/BUILD_SIGNING_GUIDE.md)
+(credentials are stored with Windows DPAPI; nothing secret is committed).
+
+---
+
+## Repository layout
+
+```
+.
+├── Mifare Classic Tool/     Android project (Gradle: :app, :verifier)
+├── docs/                    documentation (see docs/README.md)
+│   ├── m1/                  MIFARE Classic semantic diagnostics series
+│   ├── ui/                  UI consolidation reports
+│   ├── build/               signing & build guide
+│   ├── experiment/          HCE frame-diagnosis experiment notes
+│   ├── history/             long-running task notes
+│   ├── legacy/              upstream changelog
+│   └── screenshots/         UI screenshots
+├── metadata/                store listing assets (upstream)
+├── tools/                   dump/key converter scripts (upstream)
+├── build_all.ps1            build & release entry point
+├── CHANGELOG.md             version history
+└── SHA256SUMS.txt           published artifact checksums
+```
+
+---
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [docs/README.md](docs/README.md) | Documentation index |
+| [docs/m1](docs/m1) | M1 semantic diagnostics research, audits and reports |
+| [docs/ui](docs/ui) | UI consolidation report |
+| [docs/build/BUILD_SIGNING_GUIDE.md](docs/build/BUILD_SIGNING_GUIDE.md) | Release signing, keystore and DPAPI setup |
+| [docs/experiment/hce-frame-diagnosis.md](docs/experiment/hce-frame-diagnosis.md) | Why a phone cannot emulate MIFARE Classic |
+| [docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md) | Privacy policy |
+| [CHANGELOG.md](CHANGELOG.md) | Changelog (upstream history in [docs/legacy](docs/legacy)) |
+
+---
+
+## License & credits
+
+- Original project: [ikarus23/MifareClassicTool](https://github.com/ikarus23/MifareClassicTool) —
+  Gerhard Klostermeier, SySS GmbH / Aalen University (2012–2024), GPLv3.
+- Kotlin rebuild: [ljj13/MCT-Kotlin-Rebuild](https://github.com/ljj13/MCT-Kotlin-Rebuild).
+- License: [GNU General Public License v3.0](LICENSE.txt).

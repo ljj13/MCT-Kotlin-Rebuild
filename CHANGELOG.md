@@ -186,4 +186,4 @@ Android HCE 仅承载 ISO-DEP/APDU 契约，无法承载 MIFARE Classic 的 1444
 
 ## 历史基线 (Upstream v4.3.1)
 - 对应上游官方 Git 提交：`50593d96e9478a4172488b948cd7bc921e31e8ed` (Tag `v4.3.1-kotlin-migration-baseline`)
-- 历史变更详见上游原始 [CHANGELOG.txt](CHANGELOG.txt)。
+- 历史变更详见上游原始 [CHANGELOG-upstream.txt](docs/legacy/CHANGELOG-upstream.txt)。
