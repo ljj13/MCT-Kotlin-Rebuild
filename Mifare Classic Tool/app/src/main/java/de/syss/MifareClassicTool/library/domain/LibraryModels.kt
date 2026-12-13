@@ -1,0 +1,254 @@
+package de.syss.MifareClassicTool.library.domain
+
+import de.syss.MifareClassicTool.library.data.CardEntity
+import de.syss.MifareClassicTool.library.data.SnapshotEntity
+import java.security.MessageDigest
+import java.util.Locale
+
+/**
+ * 卡片类型。只在有充分证据时给出具体类型，缺证据一律 [UNKNOWN]。
+ */
+enum class CardType(val sectors: Int?, val blocks: Int?) {
+    UNKNOWN(null, null),
+    CLASSIC_MINI(5, 20),
+    CLASSIC_1K(16, 64),
+    CLASSIC_2K(32, 128),
+    CLASSIC_4K(40, 256);
+
+    val isKnown: Boolean get() = this != UNKNOWN
+
+    /** 供 UI 展示的容量摘要，例如 "1K · 16 扇区 / 64 块"。 */
+    fun capacitySummary(sectorCount: Int? = sectors): String {
+        val s = sectorCount ?: sectors
+        return when {
+            s == null -> "类型未知"
+            this == UNKNOWN -> "$s 扇区（类型未确认）"
+            else -> "${label} · $s 扇区 / ${blocks} 块"
+        }
+    }
+
+    val label: String
+        get() = when (this) {
+            UNKNOWN -> "未知卡型"
+            CLASSIC_MINI -> "MIFARE Classic Mini"
+            CLASSIC_1K -> "MIFARE Classic 1K"
+            CLASSIC_2K -> "MIFARE Classic 2K"
+            CLASSIC_4K -> "MIFARE Classic 4K"
+        }
+
+    companion object {
+        fun fromName(name: String?): CardType =
+            entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: UNKNOWN
+
+        /** 由扇区数推断卡型：5/16/32/40 才有定论，其余一律未知。 */
+        fun fromSectorCount(sectorCount: Int?): CardType = when (sectorCount) {
+            5 -> CLASSIC_MINI
+            16 -> CLASSIC_1K
+            32 -> CLASSIC_2K
+            40 -> CLASSIC_4K
+            else -> UNKNOWN
+        }
+    }
+}
+
+/** 快照来源，用于时间线展示与审计。 */
+enum class SnapshotSource(val label: String) {
+    LIBRARY_CREATE("初始版本"),
+    IMPORT_FILE("导入文件"),
+    MIGRATION("旧文件迁移"),
+    MANUAL_SNAPSHOT("手动快照"),
+    SAVE_VERSION("保存新版本"),
+    RESTORE("恢复历史版本")
+}
+
+/** 原始文件格式。 */
+enum class SnapshotFormat(val extension: String) {
+    DUMP_TEXT("dump"),
+    DUMP_BINARY("mfd"),
+    UNKNOWN("dat");
+
+    companion object {
+        fun fromName(name: String?): SnapshotFormat =
+            entries.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: UNKNOWN
+
+        fun fromFileName(fileName: String?): SnapshotFormat {
+            val lower = fileName?.lowercase(Locale.ROOT) ?: return UNKNOWN
+            return when {
+                lower.endsWith(".mfd") || lower.endsWith(".bin") -> DUMP_BINARY
+                lower.endsWith(".dump") || lower.endsWith(".txt") -> DUMP_TEXT
+                else -> UNKNOWN
+            }
+        }
+    }
+}
+
+/** Dump 文本的纯函数解析工具（不触碰 Android / NFC）。 */
+object DumpInspector {
+
+    private val sectorHeader = Regex("^\\+Sector:\\s*(\\d{1,2})$")
+    private val hexBlock = Regex("^\\*?[0-9A-Fa-f-]{32}\\*?$")
+
+    /** 取出所有块行（不含扇区头 / 注释 / 纯 "+" 行）。 */
+    fun blockLines(lines: List<String>): List<String> = lines.map { it.trim() }.filter { line ->
+        line.isNotEmpty() &&
+            !line.startsWith("+") &&
+            !line.startsWith("#") &&
+            !line.startsWith("//")
+    }
+
+    /** 扇区数：优先按 `+Sector: n` 头计数，否则按 4 块/扇区推算。 */
+    fun sectorCount(lines: List<String>): Int? {
+        val headers = lines.count { sectorHeader.matches(it.trim()) }
+        if (headers > 0) return headers
+        val blocks = blockLines(lines).count { hexBlock.matches(it) }
+        return if (blocks > 0) blocks / 4 else null
+    }
+
+    /** 第一个块（Block 0）的十六进制内容，没有则返回 null。 */
+    fun block0(lines: List<String>): String? =
+        blockLines(lines).firstOrNull { hexBlock.matches(it) }?.trim()?.removePrefix("*")?.removeSuffix("*")
+
+    /**
+     * 从 Block 0 提取 UID 摘要。
+     *
+     * 4 字节 UID 时 BCC = XOR(uid[0..3])；7 字节 UID 时 BCC = XOR(uid[0..6])。
+     * 两个校验都对不上就当"没有可信证据"，返回 null —— 绝不猜。
+     */
+    fun uidDigest(lines: List<String>): String? {
+        val uidBytes = uidBytes(lines) ?: return null
+        val md = MessageDigest.getInstance("SHA-256")
+        return md.digest(uidBytes).joinToString("") { "%02x".format(it) }
+    }
+
+    fun uidBytes(lines: List<String>): ByteArray? {
+        val hex = block0(lines)?.replace("-", "") ?: return null
+        if (hex.length < 10 || hex.length % 2 != 0) return null
+        val bytes = runCatching {
+            ByteArray(hex.length / 2) { i -> hex.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
+        }.getOrNull() ?: return null
+
+        fun xor(range: IntRange): Byte {
+            var v = 0
+            for (i in range) v = v xor bytes[i].toInt()
+            return v.toByte()
+        }
+
+        return when {
+            bytes.size >= 5 && bytes[4] == xor(0..3) -> bytes.copyOfRange(0, 4)
+            bytes.size >= 8 && bytes[7] == xor(0..6) -> bytes.copyOfRange(0, 7)
+            else -> null
+        }
+    }
+
+    /** 默认展示用掩码；无证据时返回 null，由 UI 显示"未知"。 */
+    fun maskedUid(lines: List<String>): String? = if (uidBytes(lines) == null) null else "•• •• •• ••"
+
+    /** 判断文本是否像 MCT 的 Dump 文本格式。 */
+    fun looksLikeDumpText(lines: List<String>): Boolean {
+        val blocks = blockLines(lines).count { hexBlock.matches(it) }
+        return blocks >= 4
+    }
+}
+
+/** 快照诊断摘要（存进 snapshots.diagnostic_summary）。 */
+data class SnapshotSummary(
+    val totalBlocks: Int,
+    val readBlocks: Int,
+    val notReadBlocks: Int,
+    val noKeySectors: Int,
+    val accessRestrictedSectors: Int,
+    val invalidAcSectors: Int,
+    val valueBlocks: Int,
+    val sectors: Int
+) {
+    fun compact(): String =
+        "$sectors 扇区 · 已读 $readBlocks/$totalBlocks 块 · 无密钥 $noKeySectors · 受限 $accessRestrictedSectors · 非法 AC $invalidAcSectors · 值块 $valueBlocks"
+}
+
+/** 列表项：卡片 + 关联信息，供过滤 / 排序 / 展示使用。 */
+data class CardListItem(
+    val card: CardEntity,
+    val tags: List<String> = emptyList(),
+    val folderName: String? = null,
+    val snapshotCount: Int = 0,
+    val currentSnapshot: SnapshotEntity? = null
+)
+
+/** 分组筛选：全部 / 仅未分组 / 指定分组。 */
+sealed interface FolderFilter {
+    data object All : FolderFilter
+    data object Unfiled : FolderFilter
+    data class Only(val folderId: String) : FolderFilter
+}
+
+enum class CardSort(val label: String) {
+    UPDATED_DESC("最近修改"),
+    CREATED_DESC("创建时间"),
+    ACCESSED_DESC("最近访问"),
+    NAME_ASC("名称 A→Z"),
+    NAME_DESC("名称 Z→A")
+}
+
+/** 组合筛选条件。 */
+data class LibraryFilter(
+    val query: String = "",
+    val tagIds: Set<String> = emptySet(),
+    val folder: FolderFilter = FolderFilter.All,
+    val cardType: CardType? = null,
+    val favoritesOnly: Boolean = false,
+    val includeTrash: Boolean = false,
+    val sort: CardSort = CardSort.UPDATED_DESC
+) {
+    val isActive: Boolean
+        get() = query.isNotBlank() || tagIds.isNotEmpty() || folder != FolderFilter.All ||
+            cardType != null || favoritesOnly
+
+    fun cleared(): LibraryFilter = LibraryFilter(sort = sort)
+}
+
+/**
+ * 纯函数过滤 + 排序，便于 JVM 单测；数据量是"个人卡包"级别（几十到几百条），
+ * 元数据在内存里过滤完全够用，敏感内容不参与搜索。
+ */
+object LibraryQuery {
+
+    fun apply(items: List<CardListItem>, filter: LibraryFilter): List<CardListItem> {
+        val q = filter.query.trim().lowercase(Locale.ROOT)
+        val filtered = items.filter { item ->
+            val card = item.card
+            val inTrash = card.deletedAt != null
+            if (filter.includeTrash != inTrash) return@filter false
+            if (filter.favoritesOnly && !card.isFavorite) return@filter false
+            if (filter.cardType != null && CardType.fromName(card.cardType) != filter.cardType) return@filter false
+            when (val f = filter.folder) {
+                FolderFilter.All -> Unit
+                FolderFilter.Unfiled -> if (card.folderId != null) return@filter false
+                is FolderFilter.Only -> if (card.folderId != f.folderId) return@filter false
+            }
+            if (filter.tagIds.isNotEmpty() && item.tags.none { tag -> filter.tagIds.any { it.equals(tag, true) } }) {
+                return@filter false
+            }
+            if (q.isNotEmpty()) {
+                val hit = card.name.lowercase(Locale.ROOT).contains(q) ||
+                    card.notes.lowercase(Locale.ROOT).contains(q) ||
+                    item.tags.any { it.lowercase(Locale.ROOT).contains(q) }
+                if (!hit) return@filter false
+            }
+            true
+        }
+        return when (filter.sort) {
+            CardSort.UPDATED_DESC -> filtered.sortedByDescending { it.card.updatedAt }
+            CardSort.CREATED_DESC -> filtered.sortedByDescending { it.card.createdAt }
+            CardSort.ACCESSED_DESC -> filtered.sortedByDescending { it.card.lastAccessedAt ?: 0L }
+            CardSort.NAME_ASC -> filtered.sortedBy { it.card.name.lowercase(Locale.ROOT) }
+            CardSort.NAME_DESC -> filtered.sortedByDescending { it.card.name.lowercase(Locale.ROOT) }
+        }
+    }
+}
+
+/** 记录写入后返回的结果，供 UI 提示。 */
+sealed interface SnapshotWriteResult {
+    data class Created(val snapshot: SnapshotEntity) : SnapshotWriteResult
+    data class Duplicate(val existing: SnapshotEntity) : SnapshotWriteResult
+    data class Failed(val reason: String) : SnapshotWriteResult
+}
