@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Release 变体清单覆盖（v1.1.0 起生效）。
+
+  HCE 帧诊断探针属于实验性研究代码，只在 Debug 变体保留：
+    - DiagApduService（HOST_APDU_SERVICE 监听服务）
+    - HceDiagActivity（诊断控制页）
+
+  正式发布包必须剔除二者：既避免向用户暴露未收口的实验能力，
+  也避免在发布包中声明任何卡模拟服务。Debug / 内部测试包保持原样。
+
+  MainMenu 通过 PackageManager 探测入口是否存在（hceDiagAvailable），
+  因此在 Release 包中不会出现点进去即崩溃的菜单项。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <service
+            android:name=".emulation.diag.DiagApduService"
+            tools:node="remove" />
+
+        <activity
+            android:name=".ui.hcediag.HceDiagActivity"
+            tools:node="remove" />
+    </application>
+
+</manifest>

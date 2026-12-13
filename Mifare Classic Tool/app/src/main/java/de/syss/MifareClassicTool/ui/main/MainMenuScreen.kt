@@ -106,6 +106,7 @@ fun MainMenuScreen(
     onUidLogToolClick: () -> Unit,
     onImportExportToolClick: () -> Unit,
     onHceDiagClick: () -> Unit,
+    hceDiagAvailable: Boolean = true,
     onLibraryClick: () -> Unit = {},
     onBackupClick: () -> Unit = {},
     onMigrateClick: () -> Unit = {},
@@ -342,7 +343,10 @@ fun MainMenuScreen(
             ToolItem(R.string.action_show_uid_log_tool, R.drawable.ic_uid_log, true, "tool_uid_log", onUidLogToolClick),
             ToolItem(R.string.action_show_import_export_tool, R.drawable.ic_import_export, true, "tool_import_export", onImportExportToolClick),
             ToolItem(R.string.title_activity_hce_diag, R.drawable.ic_nfc_scan, true, "tool_hce_diag", onHceDiagClick)
-        )
+        ).let { base ->
+            // Release 变体通过清单覆盖剔除 HCE 诊断探针，此时不展示入口，避免点进去崩溃。
+            if (hceDiagAvailable) base else base.filterNot { it.testTag == "tool_hce_diag" }
+        }
 
         AlertDialog(
             onDismissRequest = { showToolsDialog = false },

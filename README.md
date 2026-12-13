@@ -33,6 +33,17 @@ An Android NFC app for reading, writing and analyzing MIFARE Classic RFID tags â
 - Tag Info (SAK/ATQA/ATS matrix), BCC calculator, access-condition matrix, value-block codec,
   hex/ASCII/dec converter, UID log.
 
+**Card Library** (`v1.1.0`)
+
+- Local-only card records: name, notes, folder, custom tags, favourite, access time.
+- Immutable snapshot history per card (`SHA-256` + diagnostic summary), restore-by-new-version.
+- Search / filter / sort over metadata only â€” never indexes dump content or keys.
+- Non-destructive import of existing dump files, dry-run preview, duplicate detection.
+- Trash with explicit purge, orphan/missing file detection and a startup consistency check.
+- Password-protected `.mctbackup` archives: AES-256-GCM + PBKDF2-HMAC-SHA256 (210k rounds),
+  authenticated manifest, verified restore preview with skip / keep-both / dedupe / overwrite.
+- Optional app lock (biometric + device credential) guarding the library and backup screens.
+
 **UI**
 
 - Material 3 with light/dark themes and a full vector icon set.

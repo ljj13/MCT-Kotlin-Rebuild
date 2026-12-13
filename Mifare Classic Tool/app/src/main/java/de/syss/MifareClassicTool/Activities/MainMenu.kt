@@ -165,6 +165,7 @@ class MainMenu : AppCompatActivity() {
                     onUidLogToolClick = { startActivity(Intent(this, UidLogTool::class.java)) },
                     onImportExportToolClick = { startActivity(Intent(this, ImportExportTool::class.java)) },
                     onHceDiagClick = { startActivity(Intent(this, de.syss.MifareClassicTool.ui.hcediag.HceDiagActivity::class.java)) },
+                    hceDiagAvailable = isActivityDeclared(de.syss.MifareClassicTool.ui.hcediag.HceDiagActivity::class.java),
                     onLibraryClick = {
                         startActivity(Intent(this, de.syss.MifareClassicTool.library.ui.LibraryActivity::class.java))
                     },
@@ -660,6 +661,14 @@ class MainMenu : AppCompatActivity() {
     private fun onShowPreferences() {
         val intent = Intent(this, Preferences::class.java)
         startActivity(intent)
+    }
+
+    /** Release 变体通过清单覆盖剔除实验组件，此时不展示对应入口。 */
+    private fun isActivityDeclared(clazz: Class<*>): Boolean = try {
+        packageManager.getActivityInfo(android.content.ComponentName(this, clazz), 0)
+        true
+    } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+        false
     }
 
     private fun onShowAboutDialog() {
