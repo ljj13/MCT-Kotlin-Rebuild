@@ -106,7 +106,13 @@
 
 ## 10. 产物与哈希
 
-（Release 构建完成后补录：文件名、字节数、SHA-256、签名指纹）
+| 产物 | 字节数 | SHA-256 |
+|---|---|---|
+| `dist/release/MCT-Kotlin-v1.1.0.apk`（正式签名） | 11,650,689 | `839A6A37A16670DF587A802C8D960ED03BFA7F421123258F17DD8058DC125844` |
+| `Mifare Classic Tool/app/build/outputs/apk/debug/app-debug.apk` | 16,039,757 | `60E32F2357AA57F0A63E6032321E8B6EE705BA7E3943680169672D8E38961E46` |
+
+- Release 包：`package de.syss.MifareClassicTool`，`versionCode 79 / versionName 1.1.0`，minSdk 21，targetSdk 35；
+- 签名证书 SHA-256：`1b5da72b57859771a75175e64d825472075fc6016ae6c18f1ba5cedea4769104`（与历史发布同一把正式密钥）。
 
 ## 11. 文档与预发行说明修正
 
