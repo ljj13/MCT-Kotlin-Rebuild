@@ -224,6 +224,11 @@ fun MainMenuScreen(
                 )
             }
 
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 1.6 专业编辑器（v1.2.0）：本地 Dump 深度编辑与分析
+            ProfessionalEditorEntry()
+
             Spacer(modifier = Modifier.height(4.dp))
 
             // 2. Core NFC Operations (Vertical-Centered Cards, No Squeezed Horizontal Wrapping)
@@ -453,7 +458,7 @@ private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third:
  * Solves horizontal text squeezing on 2-column layouts while keeping clean visual prominence.
  */
 @Composable
-private fun CoreActionCard(
+internal fun CoreActionCard(
     title: String,
     subtitle: String,
     icon: Painter,

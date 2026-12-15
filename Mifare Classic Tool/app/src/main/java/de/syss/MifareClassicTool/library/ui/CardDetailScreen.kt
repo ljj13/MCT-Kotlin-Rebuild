@@ -1,5 +1,6 @@
 package de.syss.MifareClassicTool.library.ui
 
+import de.syss.MifareClassicTool.editor.ui.EditorActivity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -252,6 +253,17 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
                                 TextButton(onClick = { vm.setCurrent(snapshot.id) }) { Text("设为当前") }
                             }
                             TextButton(onClick = { vm.restoreSnapshot(snapshot.id) }) { Text("恢复为新版本") }
+                            TextButton(onClick = {
+                                context.startActivity(
+                                    EditorActivity.intentForSnapshot(
+                                        context = context,
+                                        cardId = card!!.id,
+                                        snapshotId = snapshot.id,
+                                        title = "${card.name} · ${snapshot.createdAt}",
+                                        readOnly = !isCurrent
+                                    )
+                                )
+                            }) { Text(if (isCurrent) "在编辑器中打开" else "只读查看") }
                             TextButton(onClick = {
                                 compareBase?.let { base ->
                                     if (base.id == snapshot.id) {

@@ -117,6 +117,13 @@
             android:icon="@drawable/edit_dump"
             android:label="@string/title_activity_dump_editor" >
         </activity>
+        <!-- P21: Professional Editor (local files only, no NFC I/O) -->
+        <activity
+            android:name=".editor.ui.EditorActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false"
+            android:label="@string/editor_open" />
+
         <!-- P18-M1.1: read-only M1 semantic diagnostics (offline, no NFC I/O) -->
         <activity
             android:name=".ui.m1diagnostics.M1DiagnosticsActivity"
