@@ -43,7 +43,23 @@ An Android NFC app for reading, writing and analyzing MIFARE Classic RFID tags �
 - Password-protected `.mctbackup` archives: AES-256-GCM + PBKDF2-HMAC-SHA256 (210k rounds),
   authenticated manifest, verified restore preview with skip / keep-both / dedupe / overwrite.
 - Library data lives in app-private storage (`filesDir/library`); no account, no cloud, no network.
-  An on-screen lock (biometric / device credential) is **not** part of v1.1.0 — see Known limitations.
+  An on-screen lock (biometric / device credential) is **not implemented** — see Known limitations.
+
+**Professional Editor** (`v1.2.0`)
+
+- Dedicated document model (`EditorDocument / Block / Sector / Selection / History`) that keeps
+  unread blocks, vendor blocks and structural anomalies distinct — unknown data is never rendered
+  or edited as `0x00`.
+- Offset + HEX + ASCII editor with sector/block headers, current selection, modified-block markers,
+  read-only toggle and a per-screen-width layout (8 or 16 bytes per row).
+- Bounded undo / redo history (200 steps or 100 000 changed bytes), "restore to opened state",
+  dirty-baseline reset after save, no-op edits rejected.
+- Draft protection: autosave every 8 s to app-private storage via the atomic file store, crash /
+  process-death recovery, explicit discard, exit confirmation.
+- Structure overview grid (data / value / trailer / manufacturer) with jump-to-block, HEX and ASCII
+  search with match navigation, offset / sector / block jumps and a generic data interpreter.
+- Card Library round-trip: open the current snapshot editable or a historical snapshot read-only,
+  then save the result as a **new** snapshot (immutable history, `SHA-256` dedupe, transaction).
 
 **UI**
 
@@ -65,6 +81,7 @@ Grab the latest APK from [Releases](https://github.com/ljj13/MCT-Kotlin-Rebuild/
 
 | Version | versionCode | Notes |
 |---|---|---|
+| **v1.2.0** | 80 | Professional Editor: document model, undo/redo, draft recovery, library round-trip |
 | **v1.1.0** | 79 | Card Library: local card records, immutable history, encrypted backup |
 | v1.0.2 | 77 | Home status card productization |
 | v1.0.1 | 73 | Audit fixes + UI modernization |

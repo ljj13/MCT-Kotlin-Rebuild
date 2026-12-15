@@ -125,7 +125,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             draftId = existingDraft?.id ?: UUID.randomUUID().toString()
             val session = EditorSession(
                 initial = loaded,
-                readOnly = readOnly && librarySnapshotId != null,
+                readOnly = readOnly,
                 allowTrailerEdit = false
             )
             val selection = existingDraft?.selection ?: firstEditableSelection(loaded)
@@ -138,7 +138,7 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
                 interpretation = interpretOf(session, selection),
                 libraryCardId = libraryCardId,
                 librarySnapshotId = librarySnapshotId,
-                librarySnapshotLocked = librarySnapshotId != null,
+                librarySnapshotLocked = readOnly && librarySnapshotId != null,
                 revision = state.revision + 1,
                 busy = false,
                 panel = EditorPanel.NONE,
