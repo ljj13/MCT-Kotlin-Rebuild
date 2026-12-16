@@ -1,12 +1,65 @@
-# P21 / P21.1 — MCT Kotlin v1.2.0 Professional Editor 汇总报告
+# MCT Kotlin v1.2.0 — Professional Editor 汇总报告（P21 / P21.1 / P21.2）
 
-> 分支 `feature/professional-editor` · 2026-12-15 / 2026-12-16 · 基于已发布的 v1.1.0（`master` 基线 `f786398`）
-> 本报告是唯一汇总文档，覆盖 P21.0–P21.12 与 P21.1（Diff 2.0 / Data Inspector / 体验优化 / 发布收口）。
-> 发布状态：**RELEASE_READY**（候选产物已生成；未 push、未创建 Tag、未发布 Release）。
+> 分支 `feature/professional-editor` → 已合并 `master` · 2026-12-15 / 2026-12-16 · 基于已发布的 v1.1.0（`master` 基线 `f786398`）
+> 本报告是唯一汇总文档，覆盖 P21.0–P21.12、P21.1（Diff 2.0 / Data Inspector / 体验优化）与 P21.2（最终审查、签名、合并与发布）。
+> 发布状态：**V1_2_0_RELEASED**（2026-12-16）· 正式提交 `fae1c69` · annotated Tag `v1.2.0`（`c37c7cd` → `fae1c69`）
+> Release：https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.2.0（Latest，非预发行）
+> 正式 APK：`MCT-Kotlin-v1.2.0.apk` · 11,873,551 B · SHA-256 `BAAE2311D045E83C1A6BE1A6B58F318902518645E5141BAC8917DE8C1FAF6CFB`
+
+## 0. P21.2 正式发布结果（2026-12-16，最终状态）
+
+### 0.1 发布前最后审查
+
+- 敏感信息遮蔽复核通过：`DataInspector.isSensitiveByte/sensitiveMask`（trailer 字节 0–5、10–15；manufacturer 0–4）→ HEX/ASCII/Binary 输出 `**`/`*`，`uint()`/`utf8Field()` 遇遮蔽返回「含已遮蔽字节」；`EditorDiffer.exportReport()` 始终脱敏（`maskedHex`，AC 仅输出 6–9 字节）；`Diff2Screen` 默认遮蔽（`masked.contains(i) && !showSensitive`）。
+- 历史快照只读 / 草稿 / 异常保存路径复核：`EditorViewModel.openFromLines`（`readOnly && librarySnapshotId != null`）、`EditorDraftStore`、`AtomicFileStore` 未改动；模拟器实测快照进入编辑器显示「只读」并提示「历史快照以只读模式打开，可另存为新版本」（`docs/screenshots/p21/editor-snapshot-readonly.png`）。
+- 升级兼容（实测）：Android 16 模拟器安装 v1.1.0（`versionCode 79`）→ 创建资料库卡片并导入 `demo-1k.dump` 快照（2 KB，SHA 前缀 `f39c321f`）→ `adb install -r` v1.2.0（`versionCode 80`）→ 卡片、快照、哈希完整保留；「在编辑器中打开」以只读模式成功打开（`upgrade-after.png`）。DB 仍为 Room v2（无新迁移），备份格式版本 1 未变。
+- 界面状态：深色 / 横屏（自动显示 ASCII 列）/ 大字体 1.3× / 旋转后滚动位置与状态保持均已实测（`main-dark.png`、`editor-dark.png`、`editor-landscape.png`、`editor-largefont.png`）。
+
+### 0.2 最终修复（本轮发现并修复）
+
+| 问题 | 修复 | 提交 |
+| --- | --- | --- |
+| Android 16 SAF 下编辑器标题显示纯数字（`document:24`） | `ui/main/EditorEntryCard.kt` 改为 `queryDisplayName`（`OpenableColumns.DISPLAY_NAME`） | `784e59f` |
+| 从资料库打开快照时标题显示毫秒时间戳 `1797411324842` | `library/ui/CardDetailScreen.kt:262` 使用 `snapshot.createdAt.asReadableTime()` | `fae1c69` |
+
+其余：`README.md` / `README.zh-CN.md` 更新到 v1.2.0（功能、下载表、已知限制、HCE 仅 Debug）；`CHANGELOG.md` v1.2.0 日期 2026-12-16（`784e59f`）。
+
+### 0.3 最终自动化验收
+
+| 项目 | 结果 |
+| --- | --- |
+| JVM 单测 | 19 suites / 164 tests / 0 failures（`784e59f` 后与 `fae1c69` 后均通过） |
+| Android instrumentation（AVD test36 / Android 16） | 79 / 79 passed，0 failed（4m50s，`784e59f`） |
+| Lint | 0 errors / 116 warnings |
+| 正式签名构建 | `.\build_all.ps1 -Target Release`（master，DPAPI）：全量单测通过、证书指纹严格核验通过、BUILD SUCCESSFUL 2m50s |
+| Release 清单审计（签名 APK） | 31 activities；`debuggable=0`；权限仅 NFC（+ 动态接收器权限）；无 `DiagApduService`/`DiagNfcFService`/`HceDiagActivity`/`HceEmulationService`/`HceActivity`；Service 仅 `AppLocalesMetadataHolderService` 与 Room `MultiInstanceInvalidationService` |
+
+> `fae1c69`（1 行字符串格式化修复 + 证据截图）未重跑 instrumentation，已通过 JVM 单测与模拟器手动验收（标题显示为 `未命名卡片 · 2026-12-16 08:55`）。
+
+### 0.4 正式签名与发布
+
+| 项 | 值 |
+| --- | --- |
+| 版本 | `versionName 1.2.0` / `versionCode 80`；包名 `de.syss.MifareClassicTool`；label `MIFARE Classic Tool` |
+| 合并 | `feature/professional-editor` → `master` fast-forward（`f786398` → `784e59f` → `fae1c69`） |
+| 提交 | `9fc04ab` P21.1 收口；`784e59f` 发布前审查修正；`fae1c69` 标题时间修复 |
+| 推送 | `master` `f786398..fae1c69`；`refs/tags/v1.2.0` 新建（annotated `c37c7cd` → `fae1c69`） |
+| APK | `dist/release/MCT-Kotlin-v1.2.0.apk` · 11,873,551 B · SHA-256 `BAAE2311D045E83C1A6BE1A6B58F318902518645E5141BAC8917DE8C1FAF6CFB` |
+| SHA256SUMS.txt | 227 B · SHA-256 `945EF76DC5A7AEC8763F7D7A5DC9670BCDC4E1B23A7F470D2D390E66DB2C4A90` |
+| 签名证书 | SHA-256 `1b5da72b57859771a75175e64d825472075fc6016ae6c18f1ba5cedea4769104`（与 v1.1.0 / v1.0.x 一致） |
+| Release | 名称 `MCT Kotlin v1.2.0（4.3.1）— Professional Editor` · Latest · 非预发行 · https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.2.0 |
+| 下载回验 | 从 GitHub 重新下载 APK + SHA256SUMS：哈希一致（`BAAE2311…`），`aapt2` 版本 80/1.2.0，`apksigner` 证书一致 |
+| 历史 Tag | `v1.0.0` `fe9746a`、`v1.0.1` `03b7f5a`、`v1.0.2` `bf88ce5`、`v1.1.0` `8c169ec` 均未变动 |
+
+### 0.5 遗留 / 说明
+
+- 应用锁与数据库静态加密仍未实现（后续独立版本），文档已如实说明。
+- 未开始 v1.3.0 开发。
+- 旧 HCE 帧诊断页面仍仅存在于 Debug 清单（Release 由 `app/src/release/AndroidManifest.xml` 排除）。
 
 ## 1. 开发基线与范围
 
-- 开发分支：`feature/professional-editor`（未合并 master、未推送、未改动任何已发布 Tag）。
+- 开发分支：`feature/professional-editor`（P21.2 已 fast-forward 合并到 `master` 并推送；未改动任何已发布 Tag）。
 - 版本：`versionCode 80` / `versionName 1.2.0`（v1.1.0 为 79）。
 - 红线遵守：未改 NFC 读写核心与写卡状态机；未改 Dump/Key 文件格式；保留旧 `DiffTool` 与旧 `DumpEditor`；未引入网络；未读取生产签名凭据；未创建 Release；测试只用合成文件。
 
@@ -177,11 +230,13 @@
 | `8cac390` | chore(release): v1.2.0 收口：版本、文档、测试与模拟器验收证据 |
 | 本条提交（HEAD） | feat(editor): P21.1 Diff 2.0、Data Inspector 与发布收口 |
 
-基线：`f786398`（v1.1.0 同步 master 的提交）；未推送、未合并 master、未改 Tag。
+基线：`f786398`（v1.1.0 同步 master 的提交）；截至 P21.1 未推送、未合并 master、未改 Tag（P21.2 已合并并发布，见 §0）。
 
-## 13. 正式发布剩余条件
+## 13. 正式发布（已由 P21.2 完成）
 
-1. 评审并合并 `feature/professional-editor` 到 `master`（或 `release/v1.2.0`）。
-2. 运行 `.\build_all.ps1 -Target Release`（需在 master/release 分支）生成正式签名包，核对证书指纹 `1B5DA72B…`；生成 `MCT-Kotlin-v1.2.0.apk` 与 `SHA256SUMS.txt`。
-3. 创建 `v1.2.0` annotated Tag 并推送；用真实 SHA-256 与校验文件补全 Release Notes。
-4. 用户明确授权后方可推送/发布 Release；严禁移动、覆盖或删除历史 Tag（v1.1.0 / v1.0.x 保持不变）。
+1. ~~评审并合并 `feature/professional-editor` 到 `master`~~ → 已完成（fast-forward 到 `fae1c69`）。
+2. ~~运行 `.\build_all.ps1 -Target Release` 生成正式签名包，核对证书指纹 `1B5DA72B…`~~ → 已完成（`BAAE2311…`）。
+3. ~~创建 `v1.2.0` annotated Tag 并推送；补全 Release Notes~~ → 已完成（tag `c37c7cd`，Release 已发布）。
+4. ~~用户明确授权后推送 / 发布~~ → 用户已于 P21.2 正式授权；历史 Tag 未改动。
+
+详见 §0。
