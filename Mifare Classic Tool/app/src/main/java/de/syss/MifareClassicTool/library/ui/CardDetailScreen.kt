@@ -259,7 +259,7 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
                                         context = context,
                                         cardId = card!!.id,
                                         snapshotId = snapshot.id,
-                                        title = "${card.name} · ${snapshot.createdAt}",
+                                        title = "${card.name} · ${snapshot.createdAt.asReadableTime()}",
                                         readOnly = !isCurrent
                                     )
                                 )
