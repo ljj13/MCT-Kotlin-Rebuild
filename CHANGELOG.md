@@ -4,7 +4,7 @@
 
 ---
 
-## [v1.2.0] - 2026-12-15 (Professional Editor 大版本, versionCode 80)
+## [v1.2.0] - 2026-12-16 (Professional Editor 大版本, versionCode 80)
 
 > 里程碑版本：在 v1.1.0 Card Library 基础上引入独立的专业编辑器内核，把 Dump 编辑从
 > 「整段文本编辑」升级为「有文档模型、可撤销、可恢复、与资料库联动的本地编辑会话」。

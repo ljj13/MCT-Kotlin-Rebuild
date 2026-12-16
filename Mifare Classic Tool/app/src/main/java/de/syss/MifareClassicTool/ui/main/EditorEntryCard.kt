@@ -1,5 +1,6 @@
 package de.syss.MifareClassicTool.ui.main
 
+import android.content.Context
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -45,9 +46,11 @@ fun ProfessionalEditorEntry(modifier: Modifier = Modifier) {
                 Toast.makeText(context, R.string.editor_open_failed, Toast.LENGTH_LONG).show()
                 return@launch
             }
-            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "dump"
+            val name = queryDisplayName(context, uri)
+                ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
+                ?: "dump"
             context.startActivity(
-                EditorActivity.intentForLines(context, loaded, name.substringAfterLast(':'))
+                EditorActivity.intentForLines(context, loaded, name)
             )
         }
     }
@@ -65,3 +68,10 @@ fun ProfessionalEditorEntry(modifier: Modifier = Modifier) {
         )
     }
 }
+
+private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
+    context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+    }
+}.getOrNull()
+

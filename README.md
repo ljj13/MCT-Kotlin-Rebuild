@@ -1,6 +1,6 @@
 # MIFARE Classic Tool — Kotlin Rebuild
 
-[![Release](https://img.shields.io/badge/release-v1.0.1-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
+[![Release](https://img.shields.io/badge/release-v1.2.0-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE.txt)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.2.10-purple.svg)](https://kotlinlang.org)
 [![Compose Material 3](https://img.shields.io/badge/UI-Compose%20Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
@@ -57,7 +57,12 @@ An Android NFC app for reading, writing and analyzing MIFARE Classic RFID tags �
 - Draft protection: autosave every 8 s to app-private storage via the atomic file store, crash /
   process-death recovery, explicit discard, exit confirmation.
 - Structure overview grid (data / value / trailer / manufacturer) with jump-to-block, HEX and ASCII
-  search with match navigation, offset / sector / block jumps and a generic data interpreter.
+  search with match navigation, offset / sector / block jumps.
+- **Data Inspector**: HEX / ASCII / Binary / UInt8·16·32·64 / Int8·16·32·64 (LE + BE) / UTF-8,
+  refreshed live with the selection, never zero-padded, sensitive bytes masked by default, copyable.
+- **Diff 2.0**: read-only comparison of two local files or library snapshots — HEX/ASCII side by side,
+  changed-byte highlights, SAME / CHANGED / UNKNOWN / ONE_SIDED stats, only-differences and
+  per-sector filters, change navigation, masked by default, sanitized report export.
 - Card Library round-trip: open the current snapshot editable or a historical snapshot read-only,
   then save the result as a **new** snapshot (immutable history, `SHA-256` dedupe, transaction).
 
@@ -81,7 +86,7 @@ Grab the latest APK from [Releases](https://github.com/ljj13/MCT-Kotlin-Rebuild/
 
 | Version | versionCode | Notes |
 |---|---|---|
-| **v1.2.0** | 80 | Professional Editor: document model, undo/redo, draft recovery, library round-trip |
+| **v1.2.0** | 80 | Professional Editor: document model, undo/redo, draft recovery, Data Inspector, Diff 2.0, library round-trip (current release) |
 | **v1.1.0** | 79 | Card Library: local card records, immutable history, encrypted backup |
 | v1.0.2 | 77 | Home status card productization |
 | v1.0.1 | 73 | Audit fixes + UI modernization |
@@ -93,9 +98,8 @@ Grab the latest APK from [Releases](https://github.com/ljj13/MCT-Kotlin-Rebuild/
 - Release APKs are signed with the project key; verify `SHA256SUMS.txt` and the certificate
   `1B:5D:A7:2B:...` before installing.
 
-`master` additionally contains an experimental **HCE frame diagnosis** screen
-(`工具 → HCE 帧诊断`, versionCode 76) used to prove why a phone cannot emulate MIFARE Classic.
-It is not part of any release — see [docs/experiment](docs/experiment).
+An experimental **HCE frame diagnosis** screen exists in **Debug builds only** (used to prove why a
+phone cannot emulate MIFARE Classic). It is stripped from release builds — see [docs/experiment](docs/experiment).
 
 ---
 
@@ -160,14 +164,15 @@ Signing setup is documented in [docs/build/BUILD_SIGNING_GUIDE.md](docs/build/BU
 
 ## Known limitations
 
-- **No app lock in v1.1.0.** The planned biometric / device-credential lock was never implemented;
-  the library relies on app-private storage and the OS sandbox. Earlier drafts of this README and of the
+- **No app lock.** The planned biometric / device-credential lock was never implemented; the library
+  relies on app-private storage and the OS sandbox. Earlier drafts of this README and of the
   `v1.1.0-pre.1` notes described it as shipped — that was wrong and is corrected here.
-- Seven legacy instrumentation tests (`DeviceAcceptanceTest`, `CloneUidToolComposeTest`, `DiffToolComposeTest`,
-  `KeyEditorComposeTest`) are environment-bound: they need a real device with pre-loaded `std.keys` / dumps,
-  or a touch-injection-capable emulator. They are isolated, not deleted; see `TASK_REPORT.md`.
-- Backup export / restore and the SAF round-trip are unit-tested but have not been walked through on a
-  physical device yet.
+- Backup export / restore and the SAF round-trip are covered by unit tests and emulator verification,
+  but have not been walked through on a physical device by hand yet.
+- Data Inspector masking is based on manufacturer-block UID and trailer key positions; it may mask more
+  than necessary, never less.
+- Performance benchmarks use synthetic data on the JVM (1K/4K); no on-device profile or Compose frame
+  timing has been measured.
 
 ---
 

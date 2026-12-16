@@ -1,6 +1,6 @@
 # MIFARE Classic Tool — Kotlin 重建版
 
-[![Release](https://img.shields.io/badge/release-v1.0.1-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
+[![Release](https://img.shields.io/badge/release-v1.2.0-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE.txt)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.2.10-purple.svg)](https://kotlinlang.org)
 [![Compose Material 3](https://img.shields.io/badge/UI-Compose%20Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
@@ -30,7 +30,35 @@
 - **M1 语义诊断**：只读、离线，给出容量、访问控制判定、值块、无密钥扇区与脱敏报告导出
   （详见 [docs/m1](docs/m1)）。
 - **语义 Diff**：按扇区对齐的 dump 对比，字节级差异高亮。
+- **Diff 2.0**（`v1.2.0`）：本地文件或资料库历史快照作为 A/B 两侧，HEX/ASCII 对照、差异高亮、
+  差异统计（相同/变化/未知/单侧）、仅显示差异、按扇区筛选、上一处/下一处、默认遮蔽敏感字节、
+  导出脱敏报告；未读取块保留 UNKNOWN，不当作零值。
 - Tag Info（SAK/ATQA/ATS 矩阵）、BCC 计算、访问控制矩阵、值块编解码、Hex/ASCII/Dec 转换、UID 日志。
+
+**卡片资料库**（`v1.1.0`）
+
+- 仅本地的卡片记录：名称、备注、分组、自定义标签、收藏、访问时间。
+- 每张卡不可变的历史快照（`SHA-256` + 诊断摘要），恢复通过新建当前版本实现。
+- 搜索/筛选/排序只针对元数据，不索引 dump 内容或密钥。
+- 现有 dump 文件非破坏性导入、预览、重复检测；回收站需确认后彻底删除。
+- 密码保护的 `.mctbackup` 归档：AES-256-GCM + PBKDF2-HMAC-SHA256（210,000 轮）、
+  受认证的清单、恢复前预览与跳过/保留双方/去重/覆盖策略。
+- 资料库数据仅存于应用私有目录（`filesDir/library`），无账号、无云端、无网络。
+  **应用锁（生物识别/设备凭据）尚未实现**，详见「已知限制」。
+
+**专业编辑器**（`v1.2.0`）
+
+- 独立文档模型（`EditorDocument / Block / Sector / Selection / History`）：未读块、厂商块、
+  结构异常保持区分，未知数据永远不会被渲染或编辑为 `0x00`。
+- 偏移 + HEX + ASCII 编辑界面，带扇区/块标题、当前选区、修改标记、只读切换，按屏宽自适应
+  每行 8 或 16 字节。
+- 有界撤销/重做（200 步或 100,000 变更字节），「恢复打开时状态」，保存后重置脏基准。
+- 草稿保护：每 8 秒自动保存到应用私有目录（原子写入 + fsync），进程被杀后可恢复，
+  退出前确认，保存成功后清理。
+- 结构总览网格（数据/值块/Trailer/厂商）跳转、HEX/ASCII 搜索与命中导航、偏移/扇区/块跳转。
+- **数据解释面板**：HEX / ASCII / Binary / UInt8·16·32·64 / Int8·16·32·64（LE + BE）/ UTF-8，
+  随选区实时刷新，长度不足不补零，敏感字节默认遮蔽，可复制解释结果。
+- 与资料库联动：当前快照可编辑打开，历史快照只读；保存为新快照（不可变历史、`SHA-256` 去重、事务）。
 
 **界面**
 
@@ -42,7 +70,7 @@
 
 - `WriteTag` 写卡状态机、重试序列与密钥回退逻辑保持冻结。
 - `DumpEditor` 保留多线程原生视图内核。
-- HCE 相关实验为只读观测，不参与正式发布构建。
+- HCE 相关代码仅存在于 Debug 变体，正式发布包不包含 HCE 服务/页面。
 
 ---
 
@@ -52,7 +80,10 @@
 
 | 版本 | versionCode | 说明 |
 |---|---|---|
-| **v1.0.1** | 73 | 当前正式版：审计修复 + UI 现代化 |
+| **v1.2.0** | 80 | 专业编辑器：文档模型、撤销/重做、草稿恢复、Diff 2.0、数据解释、资料库联动（当前正式版） |
+| v1.1.0 | 79 | 卡片资料库：本地记录、不可变历史、加密备份 |
+| v1.0.2 | 77 | 首页状态卡产品化 |
+| v1.0.1 | 73 | 审计修复 + UI 现代化 |
 | v1.0.0 (4.3.1) | 71 | 首个 Kotlin 重建版 |
 
 - 需要 **Android 5.0（API 21）** 及以上。
@@ -60,14 +91,11 @@
   [兼容设备](docs/COMPATIBLE_DEVICES.md) / [不兼容设备](docs/INCOMPATIBLE_DEVICES.md)。
 - 正式包使用项目签名密钥，安装前请核对 `SHA256SUMS.txt` 与证书指纹 `1B:5D:A7:2B:...`。
 
-`master` 分支另外包含一个实验性的 **HCE 帧诊断**页（`工具 → HCE 帧诊断`，versionCode 76），
-用于验证"手机为什么无法模拟 M1 卡"。它不属于任何发布版本，结论见 [docs/experiment](docs/experiment)。
-
 ---
 
 ## 构建
 
-依赖：JDK 17、Android SDK 35、PowerShell 7（辅助脚本）。
+依赖：JDK 17、Android SDK 35、Windows PowerShell 7（辅助脚本）。
 
 ```powershell
 cd "Mifare Classic Tool"
@@ -124,9 +152,18 @@ cd "Mifare Classic Tool"
 
 ---
 
+## 已知限制
+
+- **未实现应用锁。** 原计划的生物识别/设备凭据锁至今未实现；资料库依赖系统沙箱与应用私有目录保护。
+- 备份导出/恢复与 SAF 路径已由单元测试与模拟器验收覆盖，尚未在真实机型上逐项手工走查。
+- Data Inspector 的敏感字节遮蔽基于厂商块 UID 与 trailer key 位置，可能偏保守（多遮蔽），不会漏遮蔽。
+- 性能基准为纯 JVM 合成数据（1K/4K），未做真机 profile 或 Compose 帧耗时测量。
+
+---
+
 ## 许可与致谢
 
 - 原项目：[ikarus23/MifareClassicTool](https://github.com/ikarus23/MifareClassicTool) ——
   Gerhard Klostermeier、SySS GmbH / 阿伦应用技术大学（2012–2024），GPLv3。
 - Kotlin 重建：[ljj13/MCT-Kotlin-Rebuild](https://github.com/ljj13/MCT-Kotlin-Rebuild)。
-- 协议：[GNU General Public License v3.0](LICENSE.txt)。
+- 许可：[GNU General Public License v3.0](LICENSE.txt)。
