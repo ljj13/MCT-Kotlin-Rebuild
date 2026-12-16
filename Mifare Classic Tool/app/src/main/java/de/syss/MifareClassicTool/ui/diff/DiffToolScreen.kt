@@ -116,6 +116,7 @@ fun DiffToolScreen(
     onBackClick: () -> Unit,
     onChooseDump1Click: () -> Unit,
     onChooseDump2Click: () -> Unit,
+    onOpenDiff2: () -> Unit = {},
     onHideIdenticalChanged: (Boolean) -> Unit
 ) {
     var expandedSectors by remember { mutableStateOf(setOf<Int>()) }
@@ -134,6 +135,17 @@ fun DiffToolScreen(
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
         ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                TextButton(
+                    onClick = onOpenDiff2,
+                    modifier = Modifier.testTag("btn_open_diff2")
+                ) {
+                    Text(text = stringResource(R.string.editor_diff2_entry))
+                }
+            }
             // 1. Dumps Selection and Options Panel
             MctSectionCard(
                 title = stringResource(R.string.text_open_dump_title),

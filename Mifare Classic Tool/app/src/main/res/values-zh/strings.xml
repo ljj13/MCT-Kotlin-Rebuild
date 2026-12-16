@@ -665,4 +665,6 @@
     <string name="editor_trailer_toggle">Trailer 解锁</string>
     <string name="home_action_editor_desc">HEX 编辑、结构总览、搜索与差异比较</string>
     <string name="editor_open_failed">无法读取所选文件</string>
+    <string name="editor_diff2_title">专业差异比较</string>
+    <string name="editor_diff2_entry">Diff 2.0</string>
 </resources>

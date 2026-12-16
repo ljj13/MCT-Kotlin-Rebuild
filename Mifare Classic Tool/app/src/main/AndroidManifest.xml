@@ -122,7 +122,13 @@
             android:name=".editor.ui.EditorActivity"
             android:configChanges="keyboardHidden|orientation|screenSize"
             android:exported="false"
+            android:windowSoftInputMode="adjustResize"
             android:label="@string/editor_open" />
+        <activity
+            android:name=".editor.diff.Diff2Activity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:exported="false"
+            android:label="@string/editor_diff2_title" />
 
         <!-- P18-M1.1: read-only M1 semantic diagnostics (offline, no NFC I/O) -->
         <activity

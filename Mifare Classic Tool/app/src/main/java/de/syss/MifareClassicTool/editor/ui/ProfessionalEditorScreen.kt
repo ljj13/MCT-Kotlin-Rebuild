@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,6 +68,7 @@ import de.syss.MifareClassicTool.editor.domain.EditorBlock
 import de.syss.MifareClassicTool.editor.domain.EditorCardKind
 import de.syss.MifareClassicTool.editor.domain.EditorDocument
 import de.syss.MifareClassicTool.editor.domain.EditorPosition
+import de.syss.MifareClassicTool.editor.domain.DataInspector
 import de.syss.MifareClassicTool.editor.domain.EditorSectorStatus
 import de.syss.MifareClassicTool.editor.domain.EditorSelection
 import de.syss.MifareClassicTool.editor.domain.StructureRole
@@ -350,7 +352,7 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
             )
         }
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
+        Column(Modifier.padding(padding).fillMaxSize().imePadding()) {
             EditorToolbar(
                 state = state,
                 onUndo = vm::undo,
@@ -362,6 +364,17 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
                 onDrafts = { vm.openDraftList() }
             )
             HorizontalDivider()
+            if (state.sourceConflict) {
+                Text(
+                    "源文件在草稿创建后已被外部修改：保存到原文件前请确认内容",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.tertiaryContainer)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer
+                )
+            }
             if (document == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("没有可显示的内容")
@@ -402,6 +415,8 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
                     }
                 },
                 onFill = { editDialog = true }
+                ,
+                onInspect = { vm.openPanel(EditorPanel.INSPECTOR) }
             )
         }
     }
@@ -593,6 +608,7 @@ private fun HexView(
                     is EditorRow.BlockLine -> BlockRow(
                         block = row.block,
                         selection = selection,
+                        hScroll = hScroll,
                         onSelect = onSelect
                     )
                 }
@@ -643,6 +659,7 @@ private fun SectorHeaderRow(row: EditorRow.SectorHeader) {
 private fun BlockRow(
     block: EditorBlock,
     selection: EditorSelection?,
+    hScroll: androidx.compose.foundation.ScrollState,
     onSelect: (Int, Boolean) -> Unit
 ) {
     val mono = FontFamily.Monospace
@@ -672,8 +689,7 @@ private fun BlockRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        val scroll = rememberScrollState()
-        Row(Modifier.horizontalScroll(scroll)) {
+        Row(Modifier.horizontalScroll(hScroll)) {
             for (index in 0 until 16) {
                 ByteCell(
                     block = block,
@@ -749,7 +765,8 @@ private fun SelectionBar(
     onEdit: () -> Unit,
     onCopy: () -> Unit,
     onPaste: () -> Unit,
-    onFill: () -> Unit
+    onFill: () -> Unit,
+    onInspect: () -> Unit
 ) {
     val selection = state.selection
     val document = state.document
@@ -777,10 +794,13 @@ private fun SelectionBar(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        TextButton(onClick = onEdit) { Text(str(R.string.editor_edit), fontSize = 12.sp) }
-        TextButton(onClick = onCopy) { Text(str(R.string.editor_copy), fontSize = 12.sp) }
-        TextButton(onClick = onPaste) { Text(str(R.string.editor_paste), fontSize = 12.sp) }
-        TextButton(onClick = onFill) { Text(str(R.string.editor_fill), fontSize = 12.sp) }
+        Row(Modifier.horizontalScroll(rememberScrollState())) {
+            TextButton(onClick = onEdit) { Text(str(R.string.editor_edit), fontSize = 12.sp) }
+            TextButton(onClick = onCopy) { Text(str(R.string.editor_copy), fontSize = 12.sp) }
+            TextButton(onClick = onPaste) { Text(str(R.string.editor_paste), fontSize = 12.sp) }
+            TextButton(onClick = onFill) { Text(str(R.string.editor_fill), fontSize = 12.sp) }
+            TextButton(onClick = onInspect) { Text("解释", fontSize = 12.sp) }
+        }
     }
 }
 
@@ -904,6 +924,7 @@ private fun PanelHost(vm: EditorViewModel) {
         EditorPanel.STRUCTURE -> StructurePanel(vm)
         EditorPanel.JUMP -> JumpPanel(vm)
         EditorPanel.HISTORY -> HistoryPanel(vm)
+        EditorPanel.INSPECTOR -> InspectorPanel(vm)
     }
 }
 
@@ -927,7 +948,10 @@ private fun SearchPanel(vm: EditorViewModel) {
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = {
+                        query = it
+                        vm.scheduleSearch(it, state.searchMode)
+                    },
                     label = { Text(str(R.string.editor_search_query)) },
                     singleLine = true
                 )
@@ -954,6 +978,90 @@ private fun SearchPanel(vm: EditorViewModel) {
             }
         },
         confirmButton = { TextButton(onClick = { vm.closePanel() }) { Text(str(R.string.editor_close)) } }
+    )
+}
+
+@Composable
+private fun MonoLine(label: String, value: String) {
+    Row(Modifier.padding(vertical = 1.dp)) {
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(56.dp)
+        )
+        Text(text = value, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+    }
+}
+
+@Composable
+private fun InspectorPanel(vm: EditorViewModel) {
+    val state = vm.state
+    val inspection = state.inspection
+    val clipboard = LocalClipboardManager.current
+    AlertDialog(
+        onDismissRequest = { vm.closePanel() },
+        title = { Text("数据解释") },
+        text = {
+            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+                val selection = state.selection
+                Text(
+                    text = when {
+                        selection == null -> "未选择字节"
+                        inspection == null -> "当前选区包含未读取数据，无法解释"
+                        else -> "选区 ${selection.length} 字节（解释 ${inspection.byteLength} 字节）"
+                    },
+                    fontSize = 12.sp
+                )
+                if (inspection != null) {
+                    Spacer(Modifier.height(6.dp))
+                    MonoLine("HEX", inspection.hex)
+                    MonoLine("ASCII", inspection.ascii)
+                    MonoLine("BIN", inspection.binary.take(192))
+                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                    for (field in inspection.fields) {
+                        Row(Modifier.padding(vertical = 1.dp)) {
+                            Text(
+                                text = field.label,
+                                fontSize = 11.sp,
+                                modifier = Modifier.width(84.dp)
+                            )
+                            Text(
+                                text = field.value ?: (field.unavailableReason ?: "不可解释"),
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = if (field.value != null) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                    if (inspection.maskedIndices.isNotEmpty()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "包含已遮蔽的敏感字节（密钥/UID），显示为 **",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Row {
+                TextButton(onClick = { vm.toggleRevealSensitive() }) {
+                    Text(if (state.revealSensitive) "遮蔽敏感字段" else "显示敏感字段")
+                }
+                TextButton(onClick = {
+                    clipboard.setText(AnnotatedString(vm.inspectionText()))
+                    vm.setMessage("已复制数据解释结果")
+                }) { Text("复制") }
+                TextButton(onClick = { vm.closePanel() }) { Text(str(R.string.editor_close)) }
+            }
+        }
     )
 }
 

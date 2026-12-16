@@ -28,6 +28,7 @@ import de.syss.MifareClassicTool.Common
 import de.syss.MifareClassicTool.M1Differ
 import de.syss.MifareClassicTool.MCDiffUtils
 import de.syss.MifareClassicTool.R
+import de.syss.MifareClassicTool.editor.diff.Diff2Activity
 import de.syss.MifareClassicTool.ui.diff.DiffBlockItem
 import de.syss.MifareClassicTool.ui.diff.DiffSectorItem
 import de.syss.MifareClassicTool.ui.diff.DiffToolScreen
@@ -138,6 +139,9 @@ class DiffTool : BasicActivity() {
                     onBackClick = { finish() },
                     onChooseDump1Click = { onChooseDump1(null) },
                     onChooseDump2Click = { onChooseDump2(null) },
+                    onOpenDiff2 = {
+                        startActivity(Intent(this@DiffTool, Diff2Activity::class.java))
+                    },
                     onHideIdenticalChanged = { hide ->
                         mHideIdentical = hide
                         runDiff()

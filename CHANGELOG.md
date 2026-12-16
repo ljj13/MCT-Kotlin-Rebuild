@@ -41,9 +41,27 @@
 
 ### 说明
 
-- 本轮未重建 Diff 页面：现有 DiffTool 继续复用 `M1Differ / MCDiffUtils` 的
-  SAME / CHANGED / UNKNOWN / ONE_SIDED 语义，不做错位比较。
+- 原「本轮未重建 Diff 页面」说明已由下方 P21.1 补全取代：Diff 2.0 基于 `M1Differ / MCDiffUtils` 的
+  SAME / CHANGED / UNKNOWN / ONE_SIDED 语义独立实现，旧 DiffTool 保留。
 - 未实现应用锁与数据库静态加密，相关文档已同步更正，不再宣称支持。
+
+### P21.1 补全（Diff 2.0 / Data Inspector / 编辑器体验）
+
+- **Diff 2.0**：新增只读 `Diff2Activity`（`editor/diff/`），支持本地文件或资料库历史快照作为 A/B 两侧；
+  HEX/ASCII 对照、变化字节高亮、差异统计（相同/变化/未知/单侧、变化字节、值块变化、AC 变化）、
+  「仅显示差异」与按扇区筛选、上一处/下一处跳转（列表自动滚动到对应块）；未读取数据保留 UNKNOWN
+  而非零值；默认遮蔽 Key A/B 与厂商块 UID（`**`），可手动显示；导出报告始终脱敏。
+  旧 DiffTool 保留，入口新增「差异比较 2.0」按钮。
+- **Data Inspector**：编辑器解释面板扩展为通用数据解释器（`DataInspector`）：HEX / ASCII / Binary /
+  UInt8·16·32·64 / Int8·16·32·64（LE + BE）/ UTF-8（严格解码，非法字节标为不可解释）；
+  长度不足或含遮蔽字节时标注原因而不补零；随选区实时刷新、可复制结果；敏感区域（trailer 密钥、
+  厂商块 UID）默认以 `**` 遮蔽，可切换显示。
+- **编辑器体验**：HEX 列与 ASCII 列共享横向滚动修复对齐；搜索输入 250ms 防抖；草稿记录源文件
+  SHA-256，源文件被外部修改时在编辑器顶部提示冲突；`imePadding` 避免软键盘遮挡；
+  保存/导出期间以 `busy` 防止重复点击。
+- **测试**：JVM 新增 `DataInspectorTest`（9 项）与 `EditorDifferTest`（6 项），JVM 全量 164 项通过；
+  instrumentation 新增 `Diff2AndInspectorTest`（3 项：Diff 2.0 汇总/过滤/遮蔽不泄露、仅显示差异开关、
+  Data Inspector 数值与遮蔽）。
 
 ---
 
