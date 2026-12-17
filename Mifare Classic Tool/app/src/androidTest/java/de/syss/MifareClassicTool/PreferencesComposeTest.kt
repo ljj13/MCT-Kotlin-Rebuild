@@ -1,12 +1,14 @@
 package de.syss.MifareClassicTool
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.syss.MifareClassicTool.ui.preferences.PreferencesScreen
 import de.syss.MifareClassicTool.ui.preferences.PreferencesUiState
@@ -90,10 +92,12 @@ class PreferencesComposeTest {
         composeTestRule.onNodeWithTag("input_custom_sector_count").assertDoesNotExist()
 
         // Toggle custom sector count
-        composeTestRule.onNodeWithTag("cb_use_custom_sector_count").performClick()
+        composeTestRule.onNodeWithTag("cb_use_custom_sector_count")
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
         assertTrue(state.value.useCustomSectorCount)
 
         // Now custom sector count input is displayed
-        composeTestRule.onNodeWithTag("input_custom_sector_count").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("input_custom_sector_count").performScrollTo().assertIsDisplayed()
     }
 }

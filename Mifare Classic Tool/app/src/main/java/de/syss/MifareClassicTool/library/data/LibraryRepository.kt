@@ -8,6 +8,20 @@ import de.syss.MifareClassicTool.library.domain.DumpInspector
 import de.syss.MifareClassicTool.library.domain.SnapshotFormat
 import de.syss.MifareClassicTool.library.domain.SnapshotSource
 import de.syss.MifareClassicTool.library.domain.SnapshotWriteResult
+import de.syss.MifareClassicTool.library.analysis.BatchHealthItem
+import de.syss.MifareClassicTool.library.analysis.DuplicateDetector
+import de.syss.MifareClassicTool.library.analysis.DuplicateGroup
+import de.syss.MifareClassicTool.library.analysis.FileIntegrityEvaluator
+import de.syss.MifareClassicTool.library.analysis.FileNamePolicy
+import de.syss.MifareClassicTool.library.analysis.HashOccurrence
+import de.syss.MifareClassicTool.library.analysis.HistoryTrend
+import de.syss.MifareClassicTool.library.analysis.IntegrityStatus
+import de.syss.MifareClassicTool.library.analysis.LocalFileAnalyzer
+import de.syss.MifareClassicTool.library.analysis.NotesBatchMode
+import de.syss.MifareClassicTool.library.analysis.NotesBatchPlanner
+import de.syss.MifareClassicTool.library.analysis.SnapshotIntegrity
+import de.syss.MifareClassicTool.library.analysis.TagBatchMode
+import de.syss.MifareClassicTool.library.analysis.TagBatchPlanner
 import de.syss.MifareClassicTool.library.files.AtomicFileStore
 import de.syss.MifareClassicTool.library.files.DumpText
 import de.syss.MifareClassicTool.library.files.Hashing
@@ -15,8 +29,13 @@ import de.syss.MifareClassicTool.library.files.LibraryPaths
 import de.syss.MifareClassicTool.library.files.SnapshotAnalyzer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
+import java.util.Locale
+import kotlin.coroutines.coroutineContext
 
 /**
  * 资料库仓库层。
@@ -59,12 +78,19 @@ class LibraryRepository(
         val tagsByCard = refs.groupBy({ it.cardId }, { tagNameById[it.tagId] ?: "" })
         cardList.map { card ->
             val cardSnapshots = snapshotsByCard[card.id].orEmpty()
+            val current = cardSnapshots.firstOrNull { it.id == card.currentSnapshotId }
+            val type = current?.let { snapshot ->
+                SnapshotFormat.fromName(snapshot.format).takeIf { it != SnapshotFormat.UNKNOWN }
+                    ?: SnapshotFormat.fromFileName(snapshot.originalFileName)
+            }
             CardListItem(
                 card = card,
                 tags = tagsByCard[card.id].orEmpty().filter { it.isNotEmpty() },
                 folderName = card.folderId?.let { folderNameById[it] },
                 snapshotCount = cardSnapshots.size,
-                currentSnapshot = cardSnapshots.firstOrNull { it.id == card.currentSnapshotId }
+                currentSnapshot = current,
+                totalBytes = cardSnapshots.sumOf { it.sizeBytes },
+                fileType = type
             )
         }
     }
@@ -75,7 +101,12 @@ class LibraryRepository(
     ) { cardList, snapshotList ->
         val counts = snapshotList.groupBy { it.cardId }
         cardList.map { card ->
-            CardListItem(card = card, snapshotCount = counts[card.id].orEmpty().size)
+            val cardSnapshots = counts[card.id].orEmpty()
+            CardListItem(
+                card = card,
+                snapshotCount = cardSnapshots.size,
+                totalBytes = cardSnapshots.sumOf { it.sizeBytes }
+            )
         }
     }
 
@@ -425,12 +456,419 @@ class LibraryRepository(
 
     /** 启动 / 打开资料库时的轻量自恢复：清临时文件 + 统计缺失文件。 */
     suspend fun recover(): RecoveryReport {
-        val temps = AtomicFileStore.cleanupTemps(context)
+        val exportTemps = withContext(Dispatchers.IO) {
+            context.cacheDir.listFiles()
+                ?.count { it.isFile && it.name.startsWith("mct-export-") && it.name.endsWith(".tmp") && it.delete() }
+                ?: 0
+        }
+        val temps = AtomicFileStore.cleanupTemps(context) + exportTemps
         val missing = findMissingFiles().size
         return RecoveryReport(removedTempFiles = temps, missingSnapshotFiles = missing)
     }
 
     data class RecoveryReport(val removedTempFiles: Int, val missingSnapshotFiles: Int)
+
+    // ------------------------------------------------------------------
+    // P22.1 / P22.2 批量文件管理与分析（全部为显式调用，无后台自动删除）
+    // ------------------------------------------------------------------
+
+    data class BulkOutcome(
+        val succeeded: Int = 0,
+        val failed: List<String> = emptyList(),
+        val cancelled: Boolean = false,
+        val skipped: Int = 0,
+        /** 实际已提交成功的资料 ID；用于仅清理成功项，不能按索引猜测。 */
+        val succeededIds: List<String> = emptyList()
+    ) {
+        val attempted: Int get() = succeeded + failed.size
+        val fullySucceeded: Boolean get() = !cancelled && failed.isEmpty()
+    }
+
+    /**
+     * 批量重命名。逐项事务提交；取消后停止处理剩余项，已成功项保留。
+     * 名称策略在此再次强制校验，不信任上层计划。
+     */
+    suspend fun renameCards(
+        updates: List<Pair<String, String>>,
+        isCancelled: () -> Boolean = { false },
+        onProgress: (Int, Int) -> Unit = { _, _ -> }
+    ): BulkOutcome {
+        val failures = ArrayList<String>()
+        val succeededIds = ArrayList<String>()
+        var succeeded = 0
+        var skipped = 0
+        var done = 0
+        for ((cardId, newName) in updates) {
+            coroutineContext.ensureActive()
+            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + updates.size - done, succeededIds = succeededIds)
+            val problem = FileNamePolicy.validate(newName)
+            if (problem != null) {
+                failures += "${FileNamePolicy.truncateCodePoints(newName, 24)}：$problem"
+            } else {
+                try {
+                    val card = cards.getById(cardId)
+                    if (card == null || card.deletedAt != null) {
+                        failures += "资料不存在或在回收站：${cardId.take(8)}"
+                    } else if (card.name == newName) {
+                        skipped++
+                    } else {
+                        cards.updateMetadata(
+                            id = cardId, name = newName, notes = card.notes, folderId = card.folderId,
+                            cardType = card.cardType, sectorCount = card.sectorCount, updatedAt = clock()
+                        )
+                        succeeded++
+                        succeededIds += cardId
+                    }
+                } catch (c: kotlinx.coroutines.CancellationException) {
+                    throw c
+                } catch (t: Throwable) {
+                    failures += "${FileNamePolicy.truncateCodePoints(newName, 24)}：${t.message ?: "更新失败"}"
+                }
+            }
+            done++
+            onProgress(done, updates.size)
+        }
+        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped, succeededIds = succeededIds)
+    }
+
+    /** 批量标签：按名称查找或创建标签；ADD / REMOVE / REPLACE 为显式用户选择。 */
+    suspend fun applyTagBatch(
+        cardIds: List<String>,
+        tagNames: Set<String>,
+        mode: TagBatchMode,
+        isCancelled: () -> Boolean = { false },
+        onProgress: (Int, Int) -> Unit = { _, _ -> },
+        onTagCreated: (TagEntity) -> Unit = {}
+    ): BulkOutcome {
+        if (cardIds.isEmpty()) return BulkOutcome(failed = listOf("没有选中的资料"))
+        if (mode != TagBatchMode.REPLACE && tagNames.isEmpty()) {
+            return BulkOutcome(failed = listOf("请至少选择一个标签"))
+        }
+        val tagIds = LinkedHashSet<String>()
+        val creatingTag = mode != TagBatchMode.REMOVE
+        for (raw in tagNames) {
+            val clean = raw.trim()
+            if (clean.isEmpty()) continue
+            if (clean.length > 40) return BulkOutcome(failed = listOf("标签名称不能超过 40 个字符：${clean.take(40)}"))
+            val existing = tags.findByName(clean)
+            if (existing == null && !creatingTag) continue
+            val tag = existing ?: TagEntity(id = idFactory(), name = clean, color = 0, createdAt = clock()).also {
+                tags.upsert(it)
+                onTagCreated(it)
+            }
+            tagIds += tag.id
+        }
+        val failures = ArrayList<String>()
+        val succeededIds = ArrayList<String>()
+        var succeeded = 0
+        var skipped = 0
+        var done = 0
+        val ids = cardIds.distinct()
+        for (id in ids) {
+            coroutineContext.ensureActive()
+            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + ids.size - done, succeededIds = succeededIds)
+            try {
+                val card = cards.getById(id)
+                if (card == null || card.deletedAt != null) {
+                    failures += "资料不存在或在回收站：${id.take(8)}"
+                } else {
+                    val current = crossRefs.tagIdsForCard(id).toSet()
+                    val next = TagBatchPlanner.apply(current, tagIds, mode)
+                    if (next != current) {
+                        db.withTransaction {
+                            crossRefs.deleteForCard(id)
+                            next.forEach { crossRefs.insert(CardTagCrossRef(id, it)) }
+                            cards.updateMetadata(
+                                id = id, name = card.name, notes = card.notes, folderId = card.folderId,
+                                cardType = card.cardType, sectorCount = card.sectorCount, updatedAt = clock()
+                            )
+                        }
+                        succeeded++
+                        succeededIds += id
+                    } else {
+                        skipped++
+                    }
+                }
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                failures += "资料 ${id.take(8)}：${t.message ?: "标签更新失败"}"
+            }
+            done++
+            onProgress(done, ids.size)
+        }
+        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped, succeededIds = succeededIds)
+    }
+
+    suspend fun applyNotesBatch(
+        cardIds: List<String>,
+        text: String,
+        mode: NotesBatchMode,
+        isCancelled: () -> Boolean = { false },
+        onProgress: (Int, Int) -> Unit = { _, _ -> }
+    ): BulkOutcome {
+        if (cardIds.isEmpty()) return BulkOutcome(failed = listOf("没有选中的资料"))
+        val failures = ArrayList<String>()
+        val succeededIds = ArrayList<String>()
+        var succeeded = 0
+        var skipped = 0
+        var done = 0
+        val ids = cardIds.distinct()
+        for (id in ids) {
+            coroutineContext.ensureActive()
+            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + ids.size - done, succeededIds = succeededIds)
+            try {
+                val card = cards.getById(id)
+                if (card == null || card.deletedAt != null) {
+                    failures += "资料不存在或在回收站：${id.take(8)}"
+                } else {
+                    val next = NotesBatchPlanner.apply(card.notes, text, mode)
+                    if (next == card.notes) {
+                        skipped++
+                    } else {
+                        cards.updateMetadata(
+                            id = id, name = card.name, notes = next, folderId = card.folderId,
+                            cardType = card.cardType, sectorCount = card.sectorCount, updatedAt = clock()
+                        )
+                        succeeded++
+                        succeededIds += id
+                    }
+                }
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                failures += "资料 ${id.take(8)}：${t.message ?: "备注更新失败"}"
+            }
+            done++
+            onProgress(done, ids.size)
+        }
+        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped, succeededIds = succeededIds)
+    }
+
+    /**
+     * 读取本地文件并重新计算 SHA-256，与数据库摘要比对。
+     * 只读；缺失、不可读、摘要不一致均如实记录，绝不修改或删除文件。
+     */
+    suspend fun checkIntegrity(
+        isCancelled: () -> Boolean = { false },
+        onProgress: (Int, Int) -> Unit = { _, _ -> }
+    ): Pair<List<SnapshotIntegrity>, Boolean> {
+        val all = snapshots.getAll()
+        val records = ArrayList<SnapshotIntegrity>(all.size)
+        var done = 0
+        for (snapshot in all) {
+            coroutineContext.ensureActive()
+            if (isCancelled()) return records to true
+            val file = LibraryPaths.resolveInside(context, snapshot.relativePath)
+            val record = if (file == null || !file.exists()) {
+                FileIntegrityEvaluator.evaluate(snapshot.id, snapshot.cardId, snapshot.sha256, null)
+            } else {
+                try {
+                    val actual = withContext(Dispatchers.IO) { Hashing.sha256(file) }
+                    FileIntegrityEvaluator.evaluate(snapshot.id, snapshot.cardId, snapshot.sha256, actual)
+                } catch (c: kotlinx.coroutines.CancellationException) {
+                    throw c
+                } catch (t: Throwable) {
+                    FileIntegrityEvaluator.evaluate(snapshot.id, snapshot.cardId, snapshot.sha256, null, readFailed = true)
+                }
+            }
+            records += record
+            done++
+            onProgress(done, all.size)
+        }
+        return records to false
+    }
+
+    /** 仅基于已持久化 SHA-256 的重复检测；跨资料出现 ≥2 次才报告。默认排除回收站。 */
+    suspend fun findDuplicateGroups(includeTrash: Boolean = false): List<DuplicateGroup> {
+        val trashIds = if (includeTrash) emptySet() else cards.getAllIncludingDeleted()
+            .filter { it.deletedAt != null }.map { it.id }.toSet()
+        val occurrences = snapshots.getAll()
+            .filter { it.cardId !in trashIds && it.sha256.isNotBlank() }
+            .map { HashOccurrence(it.id, it.cardId, it.sha256) }
+        return DuplicateDetector.detect(occurrences)
+    }
+
+    /** 批量移入回收站（软删除，可恢复）。 */
+    suspend fun moveToTrashBatch(
+        cardIds: List<String>,
+        isCancelled: () -> Boolean = { false },
+        onProgress: (Int, Int) -> Unit = { _, _ -> }
+    ): BulkOutcome {
+        val failures = ArrayList<String>()
+        val succeededIds = ArrayList<String>()
+        var succeeded = 0
+        var skipped = 0
+        val ids = cardIds.distinct()
+        var done = 0
+        for (id in ids) {
+            coroutineContext.ensureActive()
+            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + ids.size - done, succeededIds = succeededIds)
+            try {
+                val card = cards.getById(id)
+                when {
+                    card == null -> failures += "资料不存在：${id.take(8)}"
+                    card.deletedAt != null -> skipped++
+                    else -> {
+                        cards.setDeletedAt(id, clock())
+                        succeeded++
+                        succeededIds += id
+                    }
+                }
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                failures += "资料 ${id.take(8)}：${t.message ?: "移入回收站失败"}"
+            }
+            done++
+            onProgress(done, ids.size)
+        }
+        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped, succeededIds = succeededIds)
+    }
+
+    /** 从回收站恢复。 */
+    suspend fun restoreFromTrashBatch(
+        cardIds: List<String>,
+        isCancelled: () -> Boolean = { false },
+        onProgress: (Int, Int) -> Unit = { _, _ -> }
+    ): BulkOutcome {
+        val failures = ArrayList<String>()
+        val succeededIds = ArrayList<String>()
+        var succeeded = 0
+        var skipped = 0
+        val ids = cardIds.distinct()
+        var done = 0
+        for (id in ids) {
+            coroutineContext.ensureActive()
+            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + ids.size - done, succeededIds = succeededIds)
+            try {
+                val card = cards.getById(id)
+                when {
+                    card == null -> failures += "资料不存在：${id.take(8)}"
+                    card.deletedAt == null -> skipped++
+                    else -> {
+                        cards.setDeletedAt(id, null)
+                        succeeded++
+                        succeededIds += id
+                    }
+                }
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                failures += "资料 ${id.take(8)}：${t.message ?: "恢复失败"}"
+            }
+            done++
+            onProgress(done, ids.size)
+        }
+        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped, succeededIds = succeededIds)
+    }
+
+    /**
+     * 彻底删除，仅允许对回收站中的资料调用，并且 UI 必须二次明确确认。
+     * 逐项提交；取消后保留尚未处理的回收站条目。
+     */
+    suspend fun purgeFromTrashBatch(
+        cardIds: List<String>,
+        isCancelled: () -> Boolean = { false },
+        onProgress: (Int, Int) -> Unit = { _, _ -> }
+    ): BulkOutcome {
+        val failures = ArrayList<String>()
+        val succeededIds = ArrayList<String>()
+        var succeeded = 0
+        var skipped = 0
+        val ids = cardIds.distinct()
+        var done = 0
+        for (id in ids) {
+            coroutineContext.ensureActive()
+            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + ids.size - done, succeededIds = succeededIds)
+            try {
+                val card = cards.getById(id)
+                when {
+                    card == null -> failures += "资料不存在：${id.take(8)}"
+                    card.deletedAt == null -> failures += "仅可彻底删除回收站中的资料：${card.name.take(24)}"
+                    else -> {
+                        purgeCard(id)
+                        succeeded++
+                        succeededIds += id
+                    }
+                }
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                failures += "资料 ${id.take(8)}：${t.message ?: "彻底删除失败"}"
+            }
+            done++
+            onProgress(done, ids.size)
+        }
+        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped, succeededIds = succeededIds)
+    }
+
+    /**
+     * 将资料库内已有快照导出为 ZIP；条目在写入时才读取，避免一次载入全部字节。
+     * 调用方必须提供用户通过系统选择器选定的输出流；取消或异常后由调用方清理输出。
+     */
+    suspend fun exportSnapshotsZip(
+        snapshotsToExport: List<SnapshotEntity>,
+        out: java.io.OutputStream,
+        isCancelled: () -> Boolean = { false },
+        onProgress: (Int, Int) -> Unit = { _, _ -> }
+    ): de.syss.MifareClassicTool.library.analysis.ZipExportOutcome = withContext(Dispatchers.IO) {
+        val used = HashSet<String>()
+        val entries = snapshotsToExport.map { snapshot ->
+            val original = FileNamePolicy.sanitize(snapshot.originalFileName ?: "${snapshot.cardId.take(8)}_${snapshot.id.take(8)}.${SnapshotFormat.fromName(snapshot.format).extension}")
+            val safe = de.syss.MifareClassicTool.library.analysis.FileNamePolicy.uniqueName(original, used)
+            used += safe.lowercase(Locale.ROOT)
+            de.syss.MifareClassicTool.library.analysis.ZipExportEntry(safe) {
+                val file = LibraryPaths.resolveInside(context, snapshot.relativePath)
+                if (file == null || !file.exists() || !file.isFile) null else runCatching { file.readBytes() }.getOrNull()
+            }
+        }
+        de.syss.MifareClassicTool.library.analysis.ZipBatchExporter.write(out, entries, isCancelled, onProgress)
+    }
+
+    /** 本地文件批量健康检查：只读分析指定快照；单个失败只记入结果，不中断其他条目。 */
+    suspend fun analyzeSnapshots(
+        itemsToAnalyze: List<Pair<CardEntity, SnapshotEntity>>,
+        isCancelled: () -> Boolean = { false },
+        onProgress: (Int, Int) -> Unit = { _, _ -> }
+    ): Pair<List<BatchHealthItem>, Boolean> = withContext(Dispatchers.IO) {
+        val byCard = itemsToAnalyze.groupBy({ it.first.id }, { it.second })
+        val results = ArrayList<BatchHealthItem>(itemsToAnalyze.size)
+        var done = 0
+        for ((card, snapshot) in itemsToAnalyze) {
+            coroutineContext.ensureActive()
+            if (isCancelled()) return@withContext results to true
+            val history: HistoryTrend = LocalFileAnalyzer.historyFromSnapshots(
+                byCard[card.id].orEmpty().map { snap ->
+                    snap.createdAt to Triple(
+                        snap.sizeBytes,
+                        snap.sha256,
+                        runCatching { SnapshotSource.valueOf(snap.source).label }.getOrElse { snap.source }
+                    )
+                }
+            )
+            val displayName = snapshot.originalFileName?.takeIf { it.isNotBlank() }
+                ?: "${FileNamePolicy.sanitize(card.name)}-${snapshot.id.take(8)}.${SnapshotFormat.fromName(snapshot.format).extension}"
+            val file = LibraryPaths.resolveInside(context, snapshot.relativePath)
+            val item = if (file == null || !file.exists() || !file.isFile) {
+                BatchHealthItem(card.id, card.name, snapshot.id, FileNamePolicy.sanitize(displayName), error = "文件缺失或路径不可用")
+            } else {
+                try {
+                    val analysis = LocalFileAnalyzer.analyzeFile(file, history)
+                    // 报告/界面展示使用资料中记录的文件名，而不是内部随机文件名，避免泄露存储路径。
+                    BatchHealthItem(card.id, card.name, snapshot.id, FileNamePolicy.sanitize(displayName), analysis.copy(fileName = FileNamePolicy.sanitize(displayName)))
+                } catch (c: kotlinx.coroutines.CancellationException) {
+                    throw c
+                } catch (t: Throwable) {
+                    BatchHealthItem(card.id, card.name, snapshot.id, FileNamePolicy.sanitize(displayName), error = "读取或分析失败：${t.message ?: "未知错误"}")
+                }
+            }
+            results += item
+            done++
+            onProgress(done, itemsToAnalyze.size)
+        }
+        results to false
+    }
 
     // ------------------------------------------------------------------
     // 旧文件迁移

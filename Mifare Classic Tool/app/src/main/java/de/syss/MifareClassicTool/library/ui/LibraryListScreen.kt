@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.syss.MifareClassicTool.Activities.BasicActivity
+import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.library.domain.CardListItem
 import de.syss.MifareClassicTool.library.domain.CardSort
 import de.syss.MifareClassicTool.library.domain.CardType
@@ -96,6 +98,8 @@ class LibraryActivity : BasicActivity() {
 private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val state by vm.state.collectAsStateWithLifecycle()
+    val ops: LibraryBatchViewModel = viewModel()
+    val opState by ops.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var showNewDialog by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
@@ -104,9 +108,19 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
     var showIntegrity by remember { mutableStateOf(false) }
     var integrity by remember { mutableStateOf<LibraryViewModel.IntegrityReport?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
+    var showAdvanced by remember { mutableStateOf(false) }
+    var showRename by remember { mutableStateOf(false) }
+    var showTags by remember { mutableStateOf(false) }
+    var showNotes by remember { mutableStateOf(false) }
+    var confirmBatchTrash by remember { mutableStateOf(false) }
+    var confirmDuplicateTrash by remember { mutableStateOf(false) }
+    var confirmSingleTrash by remember { mutableStateOf<CardListItem?>(null) }
 
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.importFromUri(uri, queryDisplayName(context, uri))
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) ops.reviewImportUris(uris)
+    }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) ops.exportSelectedTo(uri)
     }
 
     LaunchedEffect(state.message) {
@@ -121,54 +135,95 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
             vm.showError(null)
         }
     }
+    LaunchedEffect(opState.message) {
+        opState.message?.let {
+            snackbar.showSnackbar(it)
+            ops.showMessage(null)
+        }
+    }
+    LaunchedEffect(opState.error) {
+        opState.error?.let {
+            snackbar.showSnackbar(it)
+            ops.showError(null)
+        }
+    }
+    LaunchedEffect(opState.operation?.running, opState.operation?.summary) {
+        if (opState.operation?.running == false) vm.refreshStats()
+    }
+    val selectedCount = state.allItems.count { it.card.id in opState.selectedIds }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text("卡片资料库") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("返回") } },
+                title = {
+                    Text(
+                        if (opState.selectionMode) tr(R.string.p22_selected_count, selectedCount) else tr(R.string.p22_library_title),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                },
+                navigationIcon = {
+                    TextButton(onClick = {
+                        if (opState.selectionMode) ops.exitSelectionMode() else onBack()
+                    }) { Text(if (opState.selectionMode) tr(R.string.p22_done) else tr(R.string.p22_back)) }
+                },
                 actions = {
-                    TextButton(onClick = { vm.toggleGrid() }) {
-                        Text(if (state.gridMode) "列表" else "网格")
-                    }
-                    Box {
-                        TextButton(onClick = { menuExpanded = true }) { Text("更多") }
-                        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                            DropdownMenuItem(text = { Text("从文件导入") }, onClick = {
-                                menuExpanded = false
-                                importLauncher.launch(arrayOf("*/*"))
-                            })
-                            DropdownMenuItem(text = { Text("迁入旧 Dump 文件") }, onClick = {
-                                menuExpanded = false
-                                LegacyImportActivity.start(context)
-                            })
-                            DropdownMenuItem(text = { Text("回收站") }, onClick = {
-                                menuExpanded = false
-                                TrashActivity.start(context)
-                            })
-                            DropdownMenuItem(text = { Text("备份与恢复") }, onClick = {
-                                menuExpanded = false
-                                BackupActivity.start(context)
-                            })
-                            DropdownMenuItem(text = { Text("完整性检查") }, onClick = {
-                                menuExpanded = false
-                                vm.checkIntegrity { report ->
-                                    integrity = report
-                                    showIntegrity = true
-                                }
-                            })
-                            DropdownMenuItem(text = { Text("新建卡片") }, onClick = {
-                                menuExpanded = false
-                                showNewDialog = true
-                            })
+                    if (opState.selectionMode) {
+                        TextButton(onClick = { ops.selectAllVisible(state.visibleItems.map { it.card.id }) }) { Text(tr(R.string.p22_select_all)) }
+                        TextButton(onClick = { ops.invertVisibleSelection(state.visibleItems.map { it.card.id }) }) { Text(tr(R.string.p22_invert_selection)) }
+                    } else {
+                        TextButton(onClick = { vm.toggleGrid() }) {
+                            Text(if (state.gridMode) tr(R.string.p22_list_view) else tr(R.string.p22_grid_view))
+                        }
+                        TextButton(onClick = { ops.enterSelectionMode() }) { Text(tr(R.string.p22_multi_select)) }
+                        Box {
+                            TextButton(onClick = { menuExpanded = true }) { Text(tr(R.string.p22_more)) }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                DropdownMenuItem(text = { Text(tr(R.string.p22_batch_import_menu)) }, onClick = {
+                                    menuExpanded = false
+                                    importLauncher.launch(arrayOf("*/*"))
+                                })
+                                DropdownMenuItem(text = { Text(tr(R.string.p22_find_duplicates_menu)) }, onClick = {
+                                    menuExpanded = false
+                                    ops.scanDuplicates()
+                                })
+                                DropdownMenuItem(text = { Text(tr(R.string.p22_analysis_center_menu)) }, onClick = {
+                                    menuExpanded = false
+                                    LibraryAnalysisActivity.start(context)
+                                })
+                                DropdownMenuItem(text = { Text(tr(R.string.p22_migrate_legacy_menu)) }, onClick = {
+                                    menuExpanded = false
+                                    LegacyImportActivity.start(context)
+                                })
+                                DropdownMenuItem(text = { Text(tr(R.string.p22_trash_menu)) }, onClick = {
+                                    menuExpanded = false
+                                    TrashActivity.start(context)
+                                })
+                                DropdownMenuItem(text = { Text(tr(R.string.p22_backup_restore_menu)) }, onClick = {
+                                    menuExpanded = false
+                                    BackupActivity.start(context)
+                                })
+                                DropdownMenuItem(text = { Text(tr(R.string.p22_integrity_check_menu)) }, onClick = {
+                                    menuExpanded = false
+                                    vm.checkIntegrity { report ->
+                                        integrity = report
+                                        showIntegrity = true
+                                    }
+                                })
+                                DropdownMenuItem(text = { Text(tr(R.string.p22_new_card_menu)) }, onClick = {
+                                    menuExpanded = false
+                                    showNewDialog = true
+                                })
+                            }
                         }
                     }
                 }
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showNewDialog = true }) { Text("＋", fontSize = 24.sp) }
+            if (!opState.selectionMode) {
+                FloatingActionButton(onClick = { showNewDialog = true }) { Text("＋", fontSize = 24.sp) }
+            }
         }
     ) { padding ->
         Column(
@@ -180,7 +235,7 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
                 value = state.filter.query,
                 onValueChange = vm::updateQuery,
                 singleLine = true,
-                placeholder = { Text("搜索名称、备注、标签") },
+                placeholder = { Text(tr(R.string.p22_search_placeholder)) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -193,12 +248,26 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
                 onType = { showTypeMenu = true },
                 onFolder = { showFolderMenu = true },
                 onClear = { vm.clearFilters() },
+                onAdvanced = { showAdvanced = true },
                 active = state.filter.isActive
             )
+            if (opState.selectionMode) {
+                BatchActionBar(
+                    selectedCount = selectedCount,
+                    onRename = { showRename = true },
+                    onTags = { showTags = true },
+                    onNotes = { showNotes = true },
+                    onExport = {
+                        exportLauncher.launch("mct-library-export-${java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.zip")
+                    },
+                    onTrash = { confirmBatchTrash = true },
+                    onClear = { ops.clearSelection() }
+                )
+            }
 
             state.stats?.let { stats ->
                 Text(
-                    "共 ${stats.activeCards} 条资料 · ${stats.snapshots} 个快照 · 回收站 ${stats.trashCards}",
+                    tr(R.string.p22_stats_line, stats.activeCards, stats.snapshots, stats.trashCards),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
@@ -221,16 +290,25 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     gridItems(state.visibleItems, key = { it.card.id }) { item ->
-                        GridCard(item, onOpen = { CardDetailActivity.start(context, item.card.id) })
+                        GridCard(
+                            item = item,
+                            selectionMode = opState.selectionMode,
+                            selected = item.card.id in opState.selectedIds,
+                            onOpen = { CardDetailActivity.start(context, item.card.id) },
+                            onToggle = { ops.toggleSelection(item.card.id) }
+                        )
                     }
                 }
                 else -> LazyColumn(contentPadding = PaddingValues(12.dp)) {
                     items(state.visibleItems, key = { it.card.id }) { item ->
                         CardRow(
                             item = item,
+                            selectionMode = opState.selectionMode,
+                            selected = item.card.id in opState.selectedIds,
+                            onToggle = { ops.toggleSelection(item.card.id) },
                             onOpen = { CardDetailActivity.start(context, item.card.id) },
                             onFavorite = { vm.toggleFavorite(item.card.id, !item.card.isFavorite) },
-                            onTrash = { vm.moveToTrash(item.card.id) }
+                            onTrash = { confirmSingleTrash = item }
                         )
                     }
                 }
@@ -240,15 +318,12 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
 
     if (showNewDialog) {
         NewCardDialog(
-            folders = state.folders.map { it.name },
+            folders = state.folders.map { it.id to it.name },
             onDismiss = { showNewDialog = false },
-            onConfirm = { name, notes, folderName ->
-                vm.createCard(name, notes, folderId = null) { id ->
+            onConfirm = { name, notes, folderId ->
+                vm.createCard(name, notes, folderId = folderId) { id ->
                     showNewDialog = false
                     CardDetailActivity.start(context, id)
-                }
-                if (folderName != null) {
-                    // 分组名 → id 的解析由详情页的"分组"操作完成，避免在此处额外往返。
                 }
             }
         )
@@ -256,8 +331,8 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
 
     if (showSortMenu) {
         OptionDialog(
-            title = "排序方式",
-            options = CardSort.entries.map { it.label to it },
+            title = tr(R.string.p22_filter_sort_title),
+            options = CardSort.entries.map { cardSortLabel(it) to it },
             selected = state.filter.sort,
             onDismiss = { showSortMenu = false },
             onPick = { sort -> sort?.let { vm.setSort(it) }; showSortMenu = false }
@@ -265,8 +340,8 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
     }
     if (showTypeMenu) {
         OptionDialog(
-            title = "按卡型筛选",
-            options = listOf<Pair<String, CardType?>>("全部" to null) +
+            title = tr(R.string.p22_filter_type_title),
+            options = listOf<Pair<String, CardType?>>(tr(R.string.p22_all) to null) +
                 CardType.entries.filter { it != CardType.UNKNOWN }.map { it.label to it },
             selected = state.filter.cardType,
             onDismiss = { showTypeMenu = false },
@@ -275,8 +350,8 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
     }
     if (showFolderMenu) {
         OptionDialog(
-            title = "按分组筛选",
-            options = listOf<Pair<String, FolderFilter>>("全部" to FolderFilter.All, "未分组" to FolderFilter.Unfiled) +
+            title = tr(R.string.p22_filter_folder_title),
+            options = listOf<Pair<String, FolderFilter>>(tr(R.string.p22_all) to FolderFilter.All, tr(R.string.p22_unfiled) to FolderFilter.Unfiled) +
                 state.folders.map { it.name to FolderFilter.Only(it.id) },
             selected = state.filter.folder,
             onDismiss = { showFolderMenu = false },
@@ -292,6 +367,118 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
             }
         )
     }
+    if (showAdvanced) {
+        AdvancedFilterDialog(
+            current = state.filter,
+            tags = state.tags,
+            folders = state.folders,
+            onDismiss = { showAdvanced = false },
+            onApply = {
+                vm.setFilter(it)
+                showAdvanced = false
+            }
+        )
+    }
+    if (showRename) {
+        val orderedSelection = state.allItems.filter { it.card.id in opState.selectedIds }
+        val reservedNames = state.allItems.filter { it.card.id !in opState.selectedIds }.map { it.card.name }
+        BatchRenameDialog(
+            selectedNames = orderedSelection.map { it.card.name },
+            reservedNames = reservedNames,
+            onDismiss = { showRename = false },
+            onConfirm = { pattern, start, padding ->
+                showRename = false
+                ops.renameSelected(pattern, start, padding, orderedSelection.map { it.card.id })
+            }
+        )
+    }
+    if (showTags) {
+        BatchTagsDialog(
+            existingTags = state.tags.map { it.name },
+            onDismiss = { showTags = false },
+            onConfirm = { names, mode ->
+                showTags = false
+                ops.applyTagsSelected(names, mode)
+            }
+        )
+    }
+    if (showNotes) {
+        BatchNotesDialog(
+            onDismiss = { showNotes = false },
+            onConfirm = { text, mode ->
+                showNotes = false
+                ops.applyNotesSelected(text, mode)
+            }
+        )
+    }
+    if (confirmSingleTrash != null) {
+        val target = confirmSingleTrash!!
+        AlertDialog(
+            onDismissRequest = { confirmSingleTrash = null },
+            title = { Text(tr(R.string.p22_trash_single_title)) },
+            text = { Text(tr(R.string.p22_trash_single_message, target.card.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSingleTrash = null
+                    vm.moveToTrash(target.card.id)
+                }) { Text(tr(R.string.p22_confirm_move)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmSingleTrash = null }) { Text(tr(R.string.p22_cancel)) } }
+        )
+    }
+    if (confirmBatchTrash) {
+        ConfirmTrashDialog(
+            title = tr(R.string.p22_trash_batch_title),
+            message = tr(R.string.p22_trash_batch_message, selectedCount),
+            confirmLabel = tr(R.string.p22_trash_batch_confirm, selectedCount),
+            onDismiss = { confirmBatchTrash = false },
+            onConfirm = {
+                confirmBatchTrash = false
+                ops.moveSelectedToTrash()
+            }
+        )
+    }
+    if (confirmDuplicateTrash) {
+        val dup = opState.duplicateState
+        val selectedSnapshots = dup?.selectedSnapshotIds.orEmpty()
+        val cardsAffected = dup?.groups.orEmpty().flatMap { it.occurrences }
+            .filter { it.snapshotId in selectedSnapshots }.map { it.cardId }.distinct().size
+        ConfirmTrashDialog(
+            title = tr(R.string.p22_trash_duplicates_title),
+            message = tr(R.string.p22_trash_duplicates_message, selectedSnapshots.size, cardsAffected),
+            confirmLabel = tr(R.string.p22_trash_duplicates_confirm, cardsAffected),
+            onDismiss = { confirmDuplicateTrash = false },
+            onConfirm = {
+                confirmDuplicateTrash = false
+                ops.moveSelectedDuplicatesToTrash()
+            }
+        )
+    }
+    opState.operation?.let { op ->
+        OperationDialog(
+            operation = op,
+            onCancel = { ops.cancelActive() },
+            onDismiss = { ops.dismissOperation() }
+        )
+    }
+    opState.importState?.let { review ->
+        ImportReviewDialog(
+            state = review,
+            onDismiss = { ops.dismissImportReview() },
+            onCancel = { ops.cancelActive() },
+            onConfirm = { selected -> ops.confirmImport(selected) }
+        )
+    }
+    opState.duplicateState?.let { duplicates ->
+        DuplicateDialog(
+            state = duplicates,
+            onToggle = { ops.toggleDuplicateSelection(it) },
+            onClearSelection = { ops.clearDuplicateSelection() },
+            onMoveSelected = { confirmDuplicateTrash = true },
+            onDismiss = { ops.dismissDuplicates() },
+            onCancelScan = { ops.cancelActive() }
+        )
+    }
 }
 
 @Composable
@@ -302,6 +489,7 @@ private fun FilterRow(
     onType: () -> Unit,
     onFolder: () -> Unit,
     onClear: () -> Unit,
+    onAdvanced: () -> Unit,
     active: Boolean
 ) {
     Row(
@@ -314,13 +502,16 @@ private fun FilterRow(
         FilterChip(
             selected = filter.favoritesOnly,
             onClick = { onFavorites(!filter.favoritesOnly) },
-            label = { Text("收藏") }
+            label = { Text(tr(R.string.p22_favorites)) }
         )
-        AssistChip(onClick = onFolder, label = { Text("分组") })
-        AssistChip(onClick = onType, label = { Text("卡型") })
-        AssistChip(onClick = onSort, label = { Text(filter.sort.label) })
+        AssistChip(onClick = onFolder, label = { Text(tr(R.string.p22_group)) })
+        AssistChip(onClick = onType, label = { Text(tr(R.string.p22_card_type)) })
+        AssistChip(onClick = onSort, label = { Text(cardSortLabel(filter.sort)) })
+        AssistChip(onClick = onAdvanced, label = {
+            Text(if (filter.activeConditionCount > 0) tr(R.string.p22_advanced_filter_count, filter.activeConditionCount) else tr(R.string.p22_advanced_filter))
+        })
         if (active) {
-            TextButton(onClick = onClear) { Text("清除筛选") }
+            TextButton(onClick = onClear) { Text(tr(R.string.p22_clear_filters)) }
         }
     }
 }
@@ -328,6 +519,9 @@ private fun FilterRow(
 @Composable
 private fun CardRow(
     item: CardListItem,
+    selectionMode: Boolean,
+    selected: Boolean,
+    onToggle: () -> Unit,
     onOpen: () -> Unit,
     onFavorite: () -> Unit,
     onTrash: () -> Unit
@@ -335,11 +529,15 @@ private fun CardRow(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 4.dp)
+            .then(if (selectionMode) Modifier.clickable(onClick = onToggle) else Modifier),
         shape = RoundedCornerShape(18.dp)
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selectionMode) {
+                    Checkbox(checked = selected, onCheckedChange = { onToggle() })
+                }
                 Column(Modifier.weight(1f)) {
                     Text(
                         item.card.name,
@@ -349,13 +547,15 @@ private fun CardRow(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        CardType.fromName(item.card.cardType).capacitySummary(item.card.sectorCount),
+                        cardCapacitySummary(item.card.cardType, item.card.sectorCount),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                TextButton(onClick = onFavorite) {
-                    Text(if (item.card.isFavorite) "★" else "☆", fontSize = 18.sp)
+                if (!selectionMode) {
+                    TextButton(onClick = onFavorite) {
+                        Text(if (item.card.isFavorite) "★" else "☆", fontSize = 18.sp)
+                    }
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -363,18 +563,20 @@ private fun CardRow(
                 item.folderName?.let { LibraryChip(it) }
                 item.tags.take(3).forEach { LibraryChip("#$it") }
                 Spacer(Modifier.weight(1f))
-                Text("${item.snapshotCount} 版本", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr(R.string.p22_version_count, item.snapshotCount), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "更新于 ${item.card.updatedAt.asReadableTime()}",
+                    tr(R.string.p22_updated_at, item.card.updatedAt.asReadableTime()),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onOpen) { Text("打开") }
-                TextButton(onClick = onTrash) { Text("移入回收站") }
+                if (!selectionMode) {
+                    TextButton(onClick = onOpen) { Text(tr(R.string.p22_open)) }
+                    TextButton(onClick = onTrash) { Text(tr(R.string.p22_move_to_trash)) }
+                }
             }
         }
     }
@@ -392,36 +594,75 @@ internal fun LibraryChip(text: String) {
 }
 
 @Composable
-private fun GridCard(item: CardListItem, onOpen: () -> Unit) {
+private fun GridCard(
+    item: CardListItem,
+    selectionMode: Boolean,
+    selected: Boolean,
+    onOpen: () -> Unit,
+    onToggle: () -> Unit
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .height(132.dp)
-            .clickable(onClick = onOpen),
+            .clickable(onClick = if (selectionMode) onToggle else onOpen),
         shape = RoundedCornerShape(20.dp)
     ) {
         Column(Modifier.padding(12.dp)) {
-            Text(
-                item.card.name,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.Top) {
+                if (selectionMode) {
+                    Checkbox(checked = selected, onCheckedChange = { onToggle() })
+                }
+                Text(
+                    item.card.name,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             Spacer(Modifier.height(4.dp))
             Text(
-                CardType.fromName(item.card.cardType).capacitySummary(item.card.sectorCount),
+                cardCapacitySummary(item.card.cardType, item.card.sectorCount),
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${item.snapshotCount} 版本", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr(R.string.p22_version_count, item.snapshotCount), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.weight(1f))
-                if (item.card.isFavorite) Text("★", fontSize = 14.sp)
+                if (item.card.isFavorite && !selectionMode) Text("★", fontSize = 14.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun BatchActionBar(
+    selectedCount: Int,
+    onRename: () -> Unit,
+    onTags: () -> Unit,
+    onNotes: () -> Unit,
+    onExport: () -> Unit,
+    onTrash: () -> Unit,
+    onClear: () -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TextButton(onClick = onRename, enabled = selectedCount > 0) { Text(tr(R.string.p22_batch_rename)) }
+        TextButton(onClick = onTags, enabled = selectedCount > 0) { Text(tr(R.string.p22_tags)) }
+        TextButton(onClick = onNotes, enabled = selectedCount > 0) { Text(tr(R.string.p22_notes)) }
+        TextButton(onClick = onExport, enabled = selectedCount > 0) { Text(tr(R.string.p22_export_zip)) }
+        TextButton(onClick = onTrash, enabled = selectedCount > 0) { Text(tr(R.string.p22_move_to_trash), color = MaterialTheme.colorScheme.error) }
+        TextButton(onClick = onClear, enabled = selectedCount > 0) { Text(tr(R.string.p22_clear_selection)) }
     }
 }
 
@@ -435,51 +676,52 @@ private fun EmptyLibrary(filtered: Boolean, onCreate: () -> Unit, onClearFilter:
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            if (filtered) "没有符合条件的资料" else "资料库还是空的",
+            if (filtered) tr(R.string.p22_empty_filtered_title) else tr(R.string.p22_empty_title),
             fontSize = 16.sp,
             fontWeight = FontWeight.SemiBold
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            if (filtered) "试试清除筛选，或换个关键词" else "把已有 Dump 文件迁入，或新建一条资料开始记录版本",
+            if (filtered) tr(R.string.p22_empty_filtered_desc) else tr(R.string.p22_empty_desc),
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(12.dp))
-        if (filtered) TextButton(onClick = onClearFilter) { Text("清除筛选") } else TextButton(onClick = onCreate) { Text("新建资料") }
+        if (filtered) TextButton(onClick = onClearFilter) { Text(tr(R.string.p22_clear_filters)) } else TextButton(onClick = onCreate) { Text(tr(R.string.p22_new_card)) }
     }
 }
 
 @Composable
 private fun NewCardDialog(
-    folders: List<String>,
+    folders: List<Pair<String, String>>,
     onDismiss: () -> Unit,
     onConfirm: (String, String, String?) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
     var folderIndex by remember { mutableStateOf(-1) }
+    val unnamedCard = tr(R.string.p22_unnamed_card)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("新建卡片资料") },
+        title = { Text(tr(R.string.p22_new_card_title)) },
         text = {
             Column {
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("名称") }, singleLine = true)
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(tr(R.string.p22_name)) }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("备注") }, minLines = 2)
+                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text(tr(R.string.p22_notes)) }, minLines = 2)
                 if (folders.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    Text("分组", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr(R.string.p22_folder), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(
                         Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        FilterChip(selected = folderIndex == -1, onClick = { folderIndex = -1 }, label = { Text("未分组") })
+                        FilterChip(selected = folderIndex == -1, onClick = { folderIndex = -1 }, label = { Text(tr(R.string.p22_unfiled)) })
                         folders.forEachIndexed { index, folder ->
                             FilterChip(
                                 selected = folderIndex == index,
                                 onClick = { folderIndex = index },
-                                label = { Text(folder) }
+                                label = { Text(folder.second) }
                             )
                         }
                     }
@@ -489,11 +731,11 @@ private fun NewCardDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    onConfirm(name.ifBlank { "未命名卡片" }, notes, folders.getOrNull(folderIndex))
+                    onConfirm(name.ifBlank { unnamedCard }, notes, folders.getOrNull(folderIndex)?.first)
                 }
-            ) { Text("创建") }
+            ) { Text(tr(R.string.p22_create)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.p22_cancel)) } }
     )
 }
 
@@ -520,7 +762,7 @@ internal fun <T> OptionDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.p22_close)) } }
     )
 }
 
@@ -532,31 +774,31 @@ private fun IntegrityDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("完整性检查") },
+        title = { Text(tr(R.string.p22_integrity_title)) },
         text = {
             Column {
                 val missing = report?.missing?.size ?: 0
                 val orphans = report?.orphans ?: emptyList()
-                Text("数据库记录缺失文件：$missing 个")
+                Text(tr(R.string.p22_integrity_missing_files, missing))
                 Spacer(Modifier.height(6.dp))
-                Text("未被引用的孤立文件：${orphans.size} 个")
+                Text(tr(R.string.p22_integrity_orphans, orphans.size))
                 if (missing > 0) {
                     Spacer(Modifier.height(6.dp))
-                    Text("缺失文件的快照会在详情页标记为「文件缺失」，不会自动删除记录。", fontSize = 11.sp)
+                    Text(tr(R.string.p22_integrity_missing_note), fontSize = 11.sp)
                 }
                 if (orphans.isNotEmpty()) {
                     Spacer(Modifier.height(6.dp))
-                    Text("清理孤立文件前请确认不再需要它们；此操作不可撤销。", fontSize = 11.sp)
+                    Text(tr(R.string.p22_integrity_orphan_note), fontSize = 11.sp)
                 }
             }
         },
         confirmButton = {
             if ((report?.orphans?.size ?: 0) > 0) {
-                TextButton(onClick = { onDeleteOrphans(report!!.orphans) }) { Text("清理孤立文件") }
+                TextButton(onClick = { onDeleteOrphans(report!!.orphans) }) { Text(tr(R.string.p22_clean_orphans)) }
             } else {
-                TextButton(onClick = onDismiss) { Text("关闭") }
+                TextButton(onClick = onDismiss) { Text(tr(R.string.p22_close)) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.p22_cancel)) } }
     )
 }

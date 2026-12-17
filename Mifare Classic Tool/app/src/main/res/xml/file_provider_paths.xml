@@ -28,4 +28,8 @@
     <files-path
         name="internal_uid_log"
         path="MifareClassicTool/" />
+    <!-- P22.3：仅限应用私有缓存中的脱敏报告导出/分享临时副本。 -->
+    <cache-path
+        name="report_exports"
+        path="report-exports/" />
 </paths>

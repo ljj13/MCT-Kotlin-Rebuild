@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.syss.MifareClassicTool.ui.main.MainMenuScreen
 import de.syss.MifareClassicTool.ui.main.NfcHardwareState
@@ -60,7 +61,7 @@ class MainMenuComposeTest {
         composeTestRule.onNodeWithTag("btn_help").assertIsDisplayed()
         composeTestRule.onNodeWithTag("btn_preferences").assertIsDisplayed()
         composeTestRule.onNodeWithTag("btn_about").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("app_version_footer").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_version_footer").performScrollTo().assertIsDisplayed()
     }
 
     @Test

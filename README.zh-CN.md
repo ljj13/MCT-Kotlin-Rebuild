@@ -1,6 +1,6 @@
 # MIFARE Classic Tool — Kotlin 重建版
 
-[![Release](https://img.shields.io/badge/release-v1.2.0-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
+[![Version](https://img.shields.io/badge/version-v1.3.0-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE.txt)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.2.10-purple.svg)](https://kotlinlang.org)
 [![Compose Material 3](https://img.shields.io/badge/UI-Compose%20Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
@@ -46,6 +46,18 @@
 - 资料库数据仅存于应用私有目录（`filesDir/library`），无账号、无云端、无网络。
   **应用锁（生物识别/设备凭据）尚未实现**，详见「已知限制」。
 
+**文件管理与专业分析**（`v1.3.0`）
+
+- 资料库工作台：列表/网格、多选/全选/反选，按名称、容量、日期与文件类型排序，组合筛选与高级搜索，
+  以及分组、标签、备注、收藏管理；删除、恢复与彻底清除均需明确确认。
+- 批量 SAF 导入/导出与人工确认回顾，批量重命名、标签、备注及回收站操作，提供进度展示、
+  协作式取消和逐项失败/成功结果反馈。
+- 本地只读分析复用现有 dump、M1 与编辑器语义：格式与结构校验，容量/扇区/块证据统计，
+  健康状态、历史趋势与批量健康检查；未知数据不判定为损坏或已变化。
+- 专业分析与报告中心：单文件、完整性、历史快照差异与批量统计报告，支持预览及
+  HTML / PDF / Markdown / JSON 导出；报告默认脱敏，不包含原始凭据、完整 UID 或密钥，且不上传。
+- SHA-256 重复检测仅作提示，绝不自动删除疑似重复文件。
+
 **专业编辑器**（`v1.2.0`）
 
 - 独立文档模型（`EditorDocument / Block / Sector / Selection / History`）：未读块、厂商块、
@@ -80,7 +92,8 @@
 
 | 版本 | versionCode | 说明 |
 |---|---|---|
-| **v1.2.0** | 80 | 专业编辑器：文档模型、撤销/重做、草稿恢复、Diff 2.0、数据解释、资料库联动（当前正式版） |
+| **v1.3.0** | 81 | 文件管理与专业分析：批量工作流、重复/完整性检查、本地分析、脱敏报告（正式稳定版） |
+| v1.2.0 | 80 | 专业编辑器：文档模型、撤销/重做、草稿恢复、Diff 2.0、数据解释、资料库联动 |
 | v1.1.0 | 79 | 卡片资料库：本地记录、不可变历史、加密备份 |
 | v1.0.2 | 77 | 首页状态卡产品化 |
 | v1.0.1 | 73 | 审计修复 + UI 现代化 |
@@ -90,6 +103,7 @@
 - NFC 硬件必须支持 MIFARE Classic，仅有 NFC 功能并不够。参见
   [兼容设备](docs/COMPATIBLE_DEVICES.md) / [不兼容设备](docs/INCOMPATIBLE_DEVICES.md)。
 - 正式包使用项目签名密钥，安装前请核对 `SHA256SUMS.txt` 与证书指纹 `1B:5D:A7:2B:...`。
+- v1.3.0 已发布为 Latest：[v1.3.0 发布页](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.3.0)。
 
 ---
 

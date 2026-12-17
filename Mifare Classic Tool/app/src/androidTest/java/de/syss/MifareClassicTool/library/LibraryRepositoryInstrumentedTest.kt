@@ -9,6 +9,7 @@ import de.syss.MifareClassicTool.library.data.LibraryDatabase
 import de.syss.MifareClassicTool.library.data.LibraryRepository
 import de.syss.MifareClassicTool.library.domain.SnapshotSource
 import de.syss.MifareClassicTool.library.domain.SnapshotWriteResult
+import de.syss.MifareClassicTool.library.analysis.TagBatchMode
 import de.syss.MifareClassicTool.library.files.LibraryPaths
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -138,5 +139,59 @@ class LibraryRepositoryInstrumentedTest {
 
         repo.importLegacyDumps(scanned.filter { it.name == legacyFile.name })
         assertEquals(before, legacyFile.readText())
+    }
+
+    @Test
+    fun tagRemove_doesNotCreateUnknownTag_andExistingTagIsRemoved() = runBlocking {
+        val card = repo.createCard(name = "标签测试卡")
+        val beforeTags = repo.observeTags().first().size
+
+        val missing = repo.applyTagBatch(
+            cardIds = listOf(card.id),
+            tagNames = setOf("不存在的标签"),
+            mode = TagBatchMode.REMOVE
+        )
+
+        assertEquals(0, missing.succeeded)
+        assertTrue(missing.failed.isEmpty())
+        assertEquals(beforeTags, repo.observeTags().first().size)
+        assertTrue(repo.tagsOf(card.id).isEmpty())
+
+        val added = repo.applyTagBatch(
+            cardIds = listOf(card.id),
+            tagNames = setOf("已有标签"),
+            mode = TagBatchMode.ADD
+        )
+        assertEquals(1, added.succeeded)
+        assertEquals(listOf(card.id), added.succeededIds)
+        assertEquals(1, repo.tagsOf(card.id).size)
+
+        val removed = repo.applyTagBatch(
+            cardIds = listOf(card.id),
+            tagNames = setOf("已有标签"),
+            mode = TagBatchMode.REMOVE
+        )
+        assertEquals(1, removed.succeeded)
+        assertEquals(listOf(card.id), removed.succeededIds)
+        assertTrue(repo.tagsOf(card.id).isEmpty())
+    }
+
+    @Test
+    fun cancelledBatch_reportsExactCommittedIds_forUiCleanup() = runBlocking {
+        val first = repo.createCard(name = "第一张")
+        val second = repo.createCard(name = "第二张")
+        var checks = 0
+
+        val outcome = repo.renameCards(
+            updates = listOf(first.id to "已重命名", second.id to "不应执行"),
+            isCancelled = { ++checks > 1 }
+        )
+
+        assertTrue(outcome.cancelled)
+        assertEquals(1, outcome.succeeded)
+        assertEquals(listOf(first.id), outcome.succeededIds)
+        val cards = repo.observeItems().first().associateBy { it.card.id }
+        assertEquals("已重命名", cards.getValue(first.id).card.name)
+        assertEquals("第二张", cards.getValue(second.id).card.name)
     }
 }
