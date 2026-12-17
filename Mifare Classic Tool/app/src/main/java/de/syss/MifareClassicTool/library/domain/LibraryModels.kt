@@ -117,7 +117,16 @@ object DumpInspector {
     fun uidDigest(lines: List<String>): String? {
         val uidBytes = uidBytes(lines) ?: return null
         val md = MessageDigest.getInstance("SHA-256")
-        return md.digest(uidBytes).joinToString("") { "%02x".format(it) }
+        val digest = md.digest(uidBytes)
+        val hex = "0123456789abcdef"
+        val out = CharArray(digest.size * 2)
+        var i = 0
+        for (b in digest) {
+            val v = b.toInt() and 0xFF
+            out[i++] = hex[v ushr 4]
+            out[i++] = hex[v and 0x0F]
+        }
+        return String(out)
     }
 
     fun uidBytes(lines: List<String>): ByteArray? {

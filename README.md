@@ -1,6 +1,6 @@
 # MIFARE Classic Tool â€” Kotlin Rebuild
 
-[![Version](https://img.shields.io/badge/version-v1.3.0-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
+[![Version](https://img.shields.io/badge/version-v1.4.0%20RC-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE.txt)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.2.10-purple.svg)](https://kotlinlang.org)
 [![Compose Material 3](https://img.shields.io/badge/UI-Compose%20Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
@@ -58,6 +58,19 @@ An Android NFC app for reading, writing and analyzing MIFARE Classic RFID tags â
 - Duplicate detection is advisory only (SHA-256 metadata); suspected duplicates are never deleted
   automatically, and every delete or purge requires an explicit confirmation.
 
+**Compatibility & performance** (`v1.4.0` release candidate)
+
+- SQL-aggregated library summaries and direct conditional snapshot renames reduce batch rename and
+  large-library overhead; path canonicalization and hexadecimal encoding avoid repeated allocations.
+- Draft persistence moved off the main-thread `onCleared` path; lifecycle-unbounded ViewModels no
+  longer retain Activity contexts through lazy repository getters.
+- Android 12+ exported rules tightened, NFC hardware marked optional, launcher monochrome layer
+  added, backup extraction rules declared, and HCE diagnostics remain Debug-only.
+- Additional Simplified Chinese, Traditional Chinese and English resources cover editor, Diff 2.0,
+  HCE diagnostics, library detail/backup/trash/import/compare dialogs and sanitized report bodies.
+- Unreleased candidate: version `1.4.0` (`82`), not yet merged to `master` or published as a
+  GitHub Release. See `TASK_REPORT.md` for measured results and remaining limitations.
+
 **Professional Editor** (`v1.2.0`)
 
 - Dedicated document model (`EditorDocument / Block / Sector / Selection / History`) that keeps
@@ -99,7 +112,8 @@ Grab the latest APK from [Releases](https://github.com/ljj13/MCT-Kotlin-Rebuild/
 
 | Version | versionCode | Notes |
 |---|---|---|
-| **v1.3.0** | 81 | File management & Analysis Center: batch workflows, duplicate/integrity checks, local analysis, sanitized reports (stable release) |
+| **v1.4.0 RC** | 82 | Compatibility & performance candidate (not yet published) |
+| **v1.3.0** | 81 | File management & Analysis Center: batch workflows, duplicate/integrity checks, local analysis, sanitized reports (latest stable release) |
 | v1.2.0 | 80 | Professional Editor: document model, undo/redo, draft recovery, Data Inspector, Diff 2.0, library round-trip |
 | **v1.1.0** | 79 | Card Library: local card records, immutable history, encrypted backup |
 | v1.0.2 | 77 | Home status card productization |

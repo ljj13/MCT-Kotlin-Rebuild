@@ -4,6 +4,28 @@
 
 ---
 
+## [v1.4.0] - UNRELEASED (兼容性与性能, versionCode 82)
+
+> 发布候选（未合并 `master`、未推送、未创建正式 Tag / GitHub Release）。
+
+### 改进
+
+- 资料库列表查询改为 SQL 聚合投影，活动快照批量重命名改为单条条件更新；路径规范化结果缓存，
+  SHA-256 十六进制编码避免重复对象分配。
+- 编辑器退出清理由主线程写盘迁移到受控应用级协程，降低大草稿退出卡顿风险。
+- Diff 2.0 / 分析 ViewModel 去除对 Activity Context 的长期持有；资料库分析与批量任务生命周期收敛。
+- AndroidManifest 补充 `dataExtractionRules`、`fullBackupContent=false`、NFC 可选、移除
+  Activity alias 非法 launchMode，并增加启动图标 monochrome 层。
+- 资料库详情、备份、回收站、迁入/比对对话框，以及专业编辑器、Diff 2.0、HCE 诊断页面补齐
+  英文 / 简体中文 / 繁体中文资源；报告正文按系统 Locale 输出三语。
+
+### 测试与基准
+
+- 仅使用合成数据与 Android 16（API 36）模拟器；未触碰实体 NFC。
+- 规模基准与回归结果见 `TASK_REPORT.md`；版本号 `1.4.0`（82）。
+
+---
+
 ## [v1.3.0] - 2026-12-17 (文件管理与专业分析, versionCode 81)
 
 > 正式稳定版（`V1_3_0_RELEASED`）：在资料库与专业编辑器基础上加入文件管理批量工作流、

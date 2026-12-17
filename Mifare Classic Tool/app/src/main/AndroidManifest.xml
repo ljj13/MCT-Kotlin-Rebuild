@@ -25,7 +25,7 @@
 
     <uses-feature
         android:name="android.hardware.nfc"
-        android:required="true" />
+        android:required="false" />
 
     <queries>
         <package android:name="eu.dedb.nfc.service" />
@@ -34,6 +34,8 @@
     <application
         android:name=".Common"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
         android:requestLegacyExternalStorage="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -56,8 +58,7 @@
             android:targetActivity=".Activities.MainMenu"
             android:name=".MainMenuAlias"
             android:label="@string/title_activity_main"
-            android:exported="true"
-            android:launchMode="singleTop" >
+            android:exported="true" >
             <!-- NFC Tech Filter -->
             <intent-filter>
                 <action android:name="android.nfc.action.TECH_DISCOVERED" />

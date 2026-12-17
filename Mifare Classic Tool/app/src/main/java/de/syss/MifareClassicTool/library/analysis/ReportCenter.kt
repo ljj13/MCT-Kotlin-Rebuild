@@ -20,12 +20,16 @@ import java.util.TimeZone
  * 所有渲染均为本地字符串/字节处理，不发起网络请求。
  */
 
-enum class ReportType(val code: String, val title: String, val fileStem: String) {
-    SINGLE_FILE_ANALYSIS("single_file_analysis", "单文件分析报告", "single-file-analysis"),
-    FILE_INTEGRITY("file_integrity", "文件完整性报告", "file-integrity"),
-    SNAPSHOT_DIFF("snapshot_diff", "历史快照差异报告", "snapshot-diff"),
-    BATCH_STATISTICS("batch_statistics", "批量文件统计报告", "batch-statistics"),
-    GROUP_HEALTH("group_health", "资料库分组健康报告", "group-health")
+enum class ReportType(val code: String, val fileStem: String) {
+    SINGLE_FILE_ANALYSIS("single_file_analysis", "single-file-analysis"),
+    FILE_INTEGRITY("file_integrity", "file-integrity"),
+    SNAPSHOT_DIFF("snapshot_diff", "snapshot-diff"),
+    BATCH_STATISTICS("batch_statistics", "batch-statistics"),
+    GROUP_HEALTH("group_health", "group-health");
+
+    /** 标题随 [Locale.getDefault] 动态本地化；code / fileStem 保持稳定。 */
+    val title: String
+        get() = ReportTexts.current().reportTitle(this)
 }
 
 enum class ReportFormat(val code: String, val mimeType: String, val extension: String) {
@@ -73,7 +77,8 @@ data class LibraryStatsSnapshot(
 
 /** 报告脱敏器：比“遮蔽密钥”更保守，任何疑似凭据/完整 UID 的 hex 串都替换为占位符。 */
 object ReportSanitizer {
-    const val PLACEHOLDER = "[已脱敏]"
+    val PLACEHOLDER: String
+        get() = ReportTexts.current().redactedPlaceholder
 
     // 连续 8+ 位 hex（完整 4 字节 UID 起），或同一分隔符（空格/冒号/连字符）分隔的 4+ 字节序列。
     // 分隔符必须一致，避免把 `2025-01-01 00:00:00` 这类 ISO/UTC 时间戳误判成字节序列。
@@ -86,15 +91,16 @@ object ReportSanitizer {
     )
 
     fun text(raw: String): String {
+        val placeholder = PLACEHOLDER
         var out = raw.replace("\r\n", "\n").replace('\r', '\n')
-        out = labelledSecret.replace(out) { "${it.groupValues[1]}: $PLACEHOLDER" }
-        out = spacedBytes.replace(out, PLACEHOLDER)
-        out = contiguousHex.replace(out, PLACEHOLDER)
+        out = labelledSecret.replace(out) { "${it.groupValues[1]}: $placeholder" }
+        out = spacedBytes.replace(out, placeholder)
+        out = contiguousHex.replace(out, placeholder)
         // 去掉控制字符，保留换行/制表符，避免报告注入终端或 HTML 控制符。
         return out.filter { it == '\n' || it == '\t' || it.code >= 0x20 }
     }
 
-    fun subject(raw: String, fallback: String = "未命名"): String {
+    fun subject(raw: String, fallback: String = ReportTexts.current().unnamed): String {
         val singleLine = text(raw).replace('\n', ' ').replace('\t', ' ').trim()
         return singleLine.ifEmpty { fallback }
     }
@@ -107,7 +113,8 @@ object ReportSanitizer {
 }
 
 object ReportCenter {
-    const val CONFIDENTIALITY_NOTICE = "已脱敏 · 仅本地生成 · 不包含原始凭据、完整 UID 或密钥 · 未上传至任何外部服务"
+    val CONFIDENTIALITY_NOTICE: String
+        get() = ReportTexts.current().confidentialityNotice
     private const val SCHEMA_VERSION = 1
 
     fun compactTimestamp(epochMs: Long): String {
@@ -133,42 +140,46 @@ object ReportCenter {
     // ------------------------------------------------------------------
 
     fun singleFileAnalysis(analysis: FileAnalysis, generatedAt: Long = System.currentTimeMillis()): ReportDocument {
-        val subject = ReportSanitizer.subject(analysis.fileName, "未命名文件")
+        val t = ReportTexts.current()
+        val subject = ReportSanitizer.subject(analysis.fileName, t.unnamedFile)
         val total = analysis.capacityBlocks
         val sections = ArrayList<ReportSection>()
         sections += ReportSection(
-            title = "文件概况",
+            title = t.overviewSectionTitle,
             fields = listOf(
-                f("文件名", subject),
-                f("文件格式", analysis.format.label),
-                f("格式校验", analysis.formatCheck.status.name),
-                f("校验说明", analysis.formatCheck.message),
-                f("卡型", analysis.cardKindLabel),
-                f("文件容量", "${analysis.fileSizeBytes} 字节"),
-                f("逻辑容量", "${analysis.capacityBytes} 字节（${analysis.capacityBlocks} 块）"),
-                f("扇区数", analysis.sectorCount.toString()),
-                f("内容摘要（短）", ReportSanitizer.shortDigest(analysis.contentSha256))
+                f(t.fileNameLabel, subject),
+                f(t.fileFormatLabel, analysis.format.label),
+                f(t.formatCheckLabel, analysis.formatCheck.status.name),
+                f(t.validationNotesLabel, analysis.formatCheck.message),
+                f(t.cardTypeLabel, analysis.cardKindLabel),
+                f(t.fileSizeLabel, t.bytes(analysis.fileSizeBytes)),
+                f(t.logicalCapacityLabel, t.logicalCapacity(analysis.capacityBytes, analysis.capacityBlocks)),
+                f(t.sectorCountLabel, analysis.sectorCount.toString()),
+                f(t.contentDigestShortLabel, ReportSanitizer.shortDigest(analysis.contentSha256))
             )
         )
         sections += ReportSection(
-            title = "结构与容量统计",
+            title = t.structureCapacitySectionTitle,
             fields = listOf(
-                f("结构可解析", if (analysis.formatCheck.wellFormed) "是" else "否（或未验证）"),
-                f("已确认结构异常块", analysis.anomalyBlocks.toString()),
-                f("异常/提示总数", analysis.anomalies.size.toString()),
-                f("已读取", "${analysis.readBlocks} 块 / ${analysis.readBytes} 字节 / ${percent(analysis.readBlocks, total)}"),
-                f("未读取", "${analysis.unreadBlocks} 块 / ${analysis.unreadBytes} 字节 / ${percent(analysis.unreadBlocks, total)}"),
-                f("未知（无鉴权/无证据）", "${analysis.unknownBlocks} 块 / ${analysis.unknownBytes} 字节 / ${percent(analysis.unknownBlocks, total)}"),
-                f("结构异常", "${analysis.anomalyBlocks} 块 / ${analysis.anomalyBytes} 字节 / ${percent(analysis.anomalyBlocks, total)}"),
-                f("健康结论", analysis.health.label)
+                f(t.structurallyParsableLabel, if (analysis.formatCheck.wellFormed) t.yesLabel else t.noOrUnverified),
+                f(t.confirmedAnomalyBlocksLabel, analysis.anomalyBlocks.toString()),
+                f(t.anomalyNoticeTotalLabel, analysis.anomalies.size.toString()),
+                f(t.readBlocksLabel, "${t.blocks(analysis.readBlocks.toLong())} / ${t.bytes(analysis.readBytes.toLong())} / ${percent(analysis.readBlocks, total)}"),
+                f(t.unreadBlocksLabel, "${t.blocks(analysis.unreadBlocks.toLong())} / ${t.bytes(analysis.unreadBytes.toLong())} / ${percent(analysis.unreadBlocks, total)}"),
+                f(t.unknownBlocksLabel, "${t.blocks(analysis.unknownBlocks.toLong())} / ${t.bytes(analysis.unknownBytes.toLong())} / ${percent(analysis.unknownBlocks, total)}"),
+                f(t.structuralAnomaliesLabel, "${t.blocks(analysis.anomalyBlocks.toLong())} / ${t.bytes(analysis.anomalyBytes.toLong())} / ${percent(analysis.anomalyBlocks, total)}"),
+                f(t.healthConclusionLabel, analysis.health.label)
             ),
             paragraphs = listOf(
-                "证据原则：未读取与未知数据不被判定为损坏，也不被推断为已发生变化。只有解析器确认的结构问题才计入异常。"
+                t.evidencePrincipleParagraph
             )
         )
         if (analysis.sectors.isNotEmpty()) {
             val table = ReportTable(
-                headers = listOf("扇区", "容量块", "已读取", "未读取", "未知", "异常"),
+                headers = listOf(
+                    t.sectorTableSectorHeader, t.sectorCapacityBlocksHeader, t.sectorReadHeader,
+                    t.sectorUnreadHeader, t.sectorUnknownHeader, t.sectorAnomalyHeader
+                ),
                 rows = analysis.sectors.map {
                     listOf(
                         "S%02d".format(it.sectorNumber), it.expectedBlocks.toString(), it.readBlocks.toString(),
@@ -176,43 +187,46 @@ object ReportCenter {
                     )
                 }
             )
-            sections += ReportSection(title = "扇区证据分布", table = table)
+            sections += ReportSection(title = t.sectorEvidenceSectionTitle, table = table)
         }
         if (analysis.format == LocalFileFormat.MCT_DUMP_TEXT) {
             sections += ReportSection(
-                title = "M1 只读语义摘要",
+                title = t.m1SummarySectionTitle,
                 fields = listOf(
-                    f("无密钥/无鉴权扇区", analysis.noKeySectors.toString()),
-                    f("访问条件受限扇区", analysis.accessRestrictedSectors.toString()),
-                    f("访问条件不可解码扇区", analysis.invalidAcSectors.toString()),
-                    f("识别到的值块", analysis.valueBlocks.toString()),
-                    f("结构备注数", analysis.structure?.notes?.size?.toString() ?: "0")
+                    f(t.noKeySectorsLabel, analysis.noKeySectors.toString()),
+                    f(t.accessRestrictedSectorsLabel, analysis.accessRestrictedSectors.toString()),
+                    f(t.invalidAcSectorsLabel, analysis.invalidAcSectors.toString()),
+                    f(t.valueBlocksLabel, analysis.valueBlocks.toString()),
+                    f(t.structureNotesCountLabel, analysis.structure?.notes?.size?.toString() ?: "0")
                 ),
-                paragraphs = listOf("复用 M1Semantics 与 EditorStructure；本报告不包含块内容、访问条件字节、Key A/B 或 UID。")
+                paragraphs = listOf(t.m1SemanticsParagraph)
             )
         }
         if (analysis.anomalies.isEmpty()) {
             sections += ReportSection(
-                title = "异常与提示",
-                paragraphs = listOf("未记录到结构异常或解析提示。证据不完整不等同于数据无误，见上方未读取/未知统计。")
+                title = t.anomaliesNoticesSectionTitle,
+                paragraphs = listOf(t.noAnomaliesParagraph)
             )
         } else {
             sections += ReportSection(
-                title = "异常与提示",
+                title = t.anomaliesNoticesSectionTitle,
                 table = ReportTable(
-                    headers = listOf("位置", "类型", "确认", "说明"),
+                    headers = listOf(
+                        t.anomalyTableLocationHeader, t.anomalyTableTypeHeader,
+                        t.anomalyTableConfirmedHeader, t.anomalyTableDescriptionHeader
+                    ),
                     rows = analysis.anomalies.map { a ->
                         listOf(
                             location(a.sector, a.blockInSector),
                             a.code,
-                            if (a.confirmed) "已确认" else "提示（不推断损坏）",
+                            if (a.confirmed) t.confirmedLabel else t.noticeNoDamage,
                             ReportSanitizer.text(a.message)
                         )
                     }
                 )
             )
         }
-        sections += historySection(analysis.history, "历史快照趋势")
+        sections += historySection(analysis.history, t.historyTrendTitle)
         return ReportDocument(
             type = ReportType.SINGLE_FILE_ANALYSIS,
             title = ReportType.SINGLE_FILE_ANALYSIS.title,
@@ -222,23 +236,28 @@ object ReportCenter {
         )
     }
 
-    private fun historySection(history: HistoryTrend, title: String): ReportSection = ReportSection(
-        title = title,
-        fields = listOf(
-            f("历史快照数量", history.count.toString()),
-            f("最早快照时间", history.firstAt?.let { displayTimestamp(it) } ?: "—"),
-            f("最新快照时间", history.lastAt?.let { displayTimestamp(it) } ?: "—"),
-            f("容量变化（首→末）", history.firstToLastDeltaBytes?.let { "$it 字节" } ?: "证据不足（少于 2 个快照）"),
-            f("容量范围", if (history.minBytes != null && history.maxBytes != null) "${history.minBytes}–${history.maxBytes} 字节" else "—")
-        ),
-        paragraphs = listOf("趋势仅描述已保存快照的数量与容量观察值，不代表未读取区域发生过变化。")
-    )
+    private fun historySection(history: HistoryTrend, title: String): ReportSection {
+        val t = ReportTexts.current()
+        val minBytes = history.minBytes
+        val maxBytes = history.maxBytes
+        return ReportSection(
+            title = title,
+            fields = listOf(
+                f(t.historyCountLabel, history.count.toString()),
+                f(t.earliestSnapshotLabel, history.firstAt?.let { displayTimestamp(it) } ?: "—"),
+                f(t.latestSnapshotLabel, history.lastAt?.let { displayTimestamp(it) } ?: "—"),
+                f(t.capacityChangeLabel, history.firstToLastDeltaBytes?.let { t.bytes(it) } ?: t.insufficientEvidenceHistory),
+                f(t.capacityRangeLabel, if (minBytes != null && maxBytes != null) t.bytesRange(minBytes, maxBytes) else "—")
+            ),
+            paragraphs = listOf(t.historyTrendParagraph)
+        )
+    }
 
     private fun location(sector: Int?, block: Int?): String = when {
         sector != null && block != null -> "S%02d / B%02d".format(sector, block)
         sector != null -> "S%02d".format(sector)
         block != null -> "B%02d".format(block)
-        else -> "文件级"
+        else -> ReportTexts.current().fileLevel
     }
 
     // ------------------------------------------------------------------
@@ -250,6 +269,7 @@ object ReportCenter {
         labels: Map<String, String>,
         generatedAt: Long = System.currentTimeMillis()
     ): ReportDocument {
+        val t = ReportTexts.current()
         val ok = records.count { it.status == IntegrityStatus.OK }
         val missing = records.count { it.status == IntegrityStatus.MISSING }
         val mismatch = records.count { it.status == IntegrityStatus.HASH_MISMATCH }
@@ -257,28 +277,31 @@ object ReportCenter {
         val issues = records.filter { it.isIssue }
         val sections = ArrayList<ReportSection>()
         sections += ReportSection(
-            title = "检查摘要",
+            title = t.checkSummarySectionTitle,
             fields = listOf(
-                f("检查快照总数", records.size.toString()),
-                f("摘要一致", ok.toString()),
-                f("文件缺失", missing.toString()),
-                f("SHA-256 不一致", mismatch.toString()),
-                f("无法读取/未验证", unreadable.toString())
+                f(t.totalSnapshotsCheckedLabel, records.size.toString()),
+                f(t.digestMatchLabel, ok.toString()),
+                f(t.fileMissingLabel, missing.toString()),
+                f(t.sha256MismatchLabel, mismatch.toString()),
+                f(t.unreadableUnverifiedLabel, unreadable.toString())
             ),
             paragraphs = listOf(
-                "检查方法：读取本地快照文件并重新计算 SHA-256，与资料库保存的摘要比较。文件缺失只说明磁盘文件不可用，不推断内容是否损坏。"
+                t.integrityMethodParagraph
             )
         )
         sections += if (issues.isEmpty()) {
-            ReportSection(title = "异常明细", paragraphs = listOf("未发现文件缺失、摘要不一致或不可读的快照。"))
+            ReportSection(title = t.issueDetailsSectionTitle, paragraphs = listOf(t.noIntegrityIssuesParagraph))
         } else {
             ReportSection(
-                title = "异常明细",
+                title = t.issueDetailsSectionTitle,
                 table = ReportTable(
-                    headers = listOf("资料", "快照", "状态", "预期摘要", "实际摘要"),
+                    headers = listOf(
+                        t.integrityTableItemHeader, t.integrityTableSnapshotHeader, t.integrityTableStatusHeader,
+                        t.integrityTableExpectedHeader, t.integrityTableActualHeader
+                    ),
                     rows = issues.map { record ->
                         listOf(
-                            ReportSanitizer.subject(labels[record.snapshotId] ?: "未知资料"),
+                            ReportSanitizer.subject(labels[record.snapshotId] ?: t.unknownItem),
                             ReportSanitizer.text(record.snapshotId.take(8)),
                             integrityLabel(record.status),
                             ReportSanitizer.shortDigest(record.expectedSha256),
@@ -291,17 +314,20 @@ object ReportCenter {
         return ReportDocument(
             type = ReportType.FILE_INTEGRITY,
             title = ReportType.FILE_INTEGRITY.title,
-            subject = "资料库全部 ${records.size} 个快照",
+            subject = t.allSnapshotsSubject(records.size),
             generatedAt = generatedAt,
             sections = sections
         )
     }
 
-    fun integrityLabel(status: IntegrityStatus): String = when (status) {
-        IntegrityStatus.OK -> "摘要一致"
-        IntegrityStatus.MISSING -> "文件缺失"
-        IntegrityStatus.HASH_MISMATCH -> "SHA-256 不一致"
-        IntegrityStatus.UNREADABLE -> "无法读取/未验证"
+    fun integrityLabel(status: IntegrityStatus): String {
+        val t = ReportTexts.current()
+        return when (status) {
+            IntegrityStatus.OK -> t.digestMatchLabel
+            IntegrityStatus.MISSING -> t.fileMissingLabel
+            IntegrityStatus.HASH_MISMATCH -> t.sha256MismatchLabel
+            IntegrityStatus.UNREADABLE -> t.unreadableUnverifiedLabel
+        }
     }
 
     // ------------------------------------------------------------------
@@ -313,46 +339,47 @@ object ReportCenter {
         generatedAt: Long = System.currentTimeMillis(),
         subjectLabel: String? = null
     ): ReportDocument {
+        val t = ReportTexts.current()
         val s = diff.summary
         val sections = ArrayList<ReportSection>()
         sections += ReportSection(
-            title = "比较对象",
+            title = t.comparisonTargetsSectionTitle,
             fields = listOf(
-                f("A 侧", diff.oldTitle),
-                f("B 侧", diff.newTitle),
-                f("A 卡型 / 扇区数", "${diff.oldCardKind.label} / ${diff.oldSectorCount}"),
-                f("B 卡型 / 扇区数", "${diff.newCardKind.label} / ${diff.newSectorCount}"),
-                f("A 结构完整", if (diff.oldWellFormed) "是" else "否（按容错解析）"),
-                f("B 结构完整", if (diff.newWellFormed) "是" else "否（按容错解析）")
+                f(t.sideALabel, diff.oldTitle),
+                f(t.sideBLabel, diff.newTitle),
+                f(t.sideACardTypeSectorCountLabel, "${diff.oldCardKind.label} / ${diff.oldSectorCount}"),
+                f(t.sideBCardTypeSectorCountLabel, "${diff.newCardKind.label} / ${diff.newSectorCount}"),
+                f(t.sideAStructurallyCompleteLabel, if (diff.oldWellFormed) t.yesLabel else t.noTolerant),
+                f(t.sideBStructurallyCompleteLabel, if (diff.newWellFormed) t.yesLabel else t.noTolerant)
             ),
             paragraphs = listOfNotNull(diff.structuralNote?.let { ReportSanitizer.text(it) })
         )
         sections += ReportSection(
-            title = "差异汇总",
+            title = t.diffSummarySectionTitle,
             fields = listOf(
-                f("块总数", s.totalBlocks.toString()),
-                f("相同 / 变化 / 未知 / 单侧", "${s.sameBlocks} / ${s.changedBlocks} / ${s.unknownBlocks} / ${s.oneSidedBlocks}"),
-                f("扇区总数", s.totalSectors.toString()),
-                f("相同 / 变化 / 未知 / 单侧", "${s.sameSectors} / ${s.changedSectors} / ${s.unknownSectors} / ${s.oneSidedSectors}"),
-                f("变化字节数", s.changedBytes.toString()),
-                f("访问条件变化扇区", s.changedAcSectors.toString()),
-                f("值块变化", s.changedValueBlocks.toString())
+                f(t.totalBlocksLabel, s.totalBlocks.toString()),
+                f(t.sameChangedUnknownOneSidedLabel, "${s.sameBlocks} / ${s.changedBlocks} / ${s.unknownBlocks} / ${s.oneSidedBlocks}"),
+                f(t.totalSectorsLabel, s.totalSectors.toString()),
+                f(t.sameChangedUnknownOneSidedLabel, "${s.sameSectors} / ${s.changedSectors} / ${s.unknownSectors} / ${s.oneSidedSectors}"),
+                f(t.changedBytesLabel, s.changedBytes.toString()),
+                f(t.changedAcSectorsLabel, s.changedAcSectors.toString()),
+                f(t.changedValueBlocksLabel, s.changedValueBlocks.toString())
             ),
             paragraphs = listOf(
-                "结论：${if (s.hasChanges) "存在可证实的差异，见下方扇区与块索引。" else "未发现可证实的差异。"}",
-                "未知块/扇区表示至少一侧未读取或缺少证据，不参与“已变化”判断，也不被视为损坏。",
-                "脱敏说明：本报告仅复用 Diff 2.0 的语义状态；不包含新旧块原始字节、Key A/B、访问条件原始值或 UID。"
+                "${t.conclusionPrefix}${if (s.hasChanges) t.conclusionChanged else t.conclusionUnchanged}",
+                t.unknownDiffParagraph,
+                t.diffRedactionParagraph
             )
         )
         val rows = diff.sectors.mapNotNull { sector ->
             val hasNonSame = sector.blocks.any { it.status != DiffStatus.SAME }
             if (!hasNonSame && !sector.oneSided && sector.trailerStatus == DiffStatus.SAME) return@mapNotNull null
             val status = when {
-                sector.oneSided -> "单侧"
+                sector.oneSided -> t.sideOneSided
                 sector.blocks.any { it.status == DiffStatus.CHANGED } ||
-                    sector.acChanged || sector.keyChanged || sector.acVerdictChanged == true -> "存在变化"
-                sector.blocks.any { it.status == DiffStatus.UNKNOWN } || sector.trailerStatus == DiffStatus.UNKNOWN -> "证据未知"
-                else -> "无变化"
+                    sector.acChanged || sector.keyChanged || sector.acVerdictChanged == true -> t.sectorStatusChanged
+                sector.blocks.any { it.status == DiffStatus.UNKNOWN } || sector.trailerStatus == DiffStatus.UNKNOWN -> t.sectorStatusUnknown
+                else -> t.sectorStatusUnchanged
             }
             listOf(
                 "S%02d".format(sector.sectorNumber),
@@ -360,22 +387,26 @@ object ReportCenter {
                 sector.changedBlocks.toString(),
                 sector.unknownBlocks.toString(),
                 sector.oneSidedBlocks.toString(),
-                if (sector.acChanged) "是" else "否",
-                if (sector.keyChanged) "是（内容已遮蔽）" else "否"
+                if (sector.acChanged) t.yesLabel else t.noLabel,
+                if (sector.keyChanged) t.maskedYes else t.noLabel
             )
         }
         sections += ReportSection(
-            title = "扇区差异索引",
+            title = t.sectorDiffIndexSectionTitle,
             table = if (rows.isEmpty()) null else ReportTable(
-                headers = listOf("扇区", "状态", "变化块", "未知块", "单侧块", "AC 变化", "密钥标记变化"),
+                headers = listOf(
+                    t.sectorDiffSectorHeader, t.sectorDiffStatusHeader, t.sectorDiffChangedBlocksHeader,
+                    t.sectorDiffUnknownBlocksHeader, t.sectorDiffOneSidedBlocksHeader,
+                    t.sectorDiffAcChangedHeader, t.sectorDiffKeyMarkerHeader
+                ),
                 rows = rows
             ),
-            paragraphs = if (rows.isEmpty()) listOf("所有扇区均无可报告的差异或未知证据。") else emptyList()
+            paragraphs = if (rows.isEmpty()) listOf(t.noDiffParagraph) else emptyList()
         )
         return ReportDocument(
             type = ReportType.SNAPSHOT_DIFF,
             title = ReportType.SNAPSHOT_DIFF.title,
-            subject = ReportSanitizer.subject(subjectLabel ?: "历史快照 A ↔ B"),
+            subject = ReportSanitizer.subject(subjectLabel ?: t.defaultDiffSubject),
             generatedAt = generatedAt,
             sections = sections
         )
@@ -389,27 +420,28 @@ object ReportCenter {
         stats: LibraryStatsSnapshot,
         generatedAt: Long = System.currentTimeMillis()
     ): ReportDocument {
+        val t = ReportTexts.current()
         val sections = ArrayList<ReportSection>()
         sections += ReportSection(
-            title = "资料库总览",
+            title = t.libraryOverviewSectionTitle,
             fields = listOf(
-                f("资料总数", stats.totalCards.toString()),
-                f("有效资料", stats.activeCards.toString()),
-                f("回收站资料", stats.trashCards.toString()),
-                f("历史快照总数", stats.totalSnapshots.toString()),
-                f("快照逻辑容量", "${stats.totalBytes} 字节"),
-                f("收藏资料", stats.favorites.toString()),
-                f("分组数量", stats.folders.toString()),
-                f("标签数量", stats.tags.toString()),
-                f("检测到缺失文件的快照", stats.missingFiles.toString())
+                f(t.totalItemsLabel, stats.totalCards.toString()),
+                f(t.activeItemsLabel, stats.activeCards.toString()),
+                f(t.trashItemsLabel, stats.trashCards.toString()),
+                f(t.totalHistorySnapshotsLabel, stats.totalSnapshots.toString()),
+                f(t.snapshotLogicalCapacityLabel, t.bytes(stats.totalBytes)),
+                f(t.favoriteItemsLabel, stats.favorites.toString()),
+                f(t.groupCountLabel, stats.folders.toString()),
+                f(t.tagCountLabel, stats.tags.toString()),
+                f(t.missingFileSnapshotsLabel, stats.missingFiles.toString())
             ),
-            paragraphs = listOf("容量按已保存快照的逻辑文件大小汇总，不等同于磁盘占用；未读取/未知证据不会计入异常。")
+            paragraphs = listOf(t.capacityOverviewParagraph)
         )
         if (stats.snapshotsByFormat.isNotEmpty()) {
             sections += ReportSection(
-                title = "快照格式分布",
+                title = t.snapshotFormatDistributionTitle,
                 table = ReportTable(
-                    headers = listOf("格式", "快照数"),
+                    headers = listOf(t.formatHeader, t.snapshotCountHeader),
                     rows = stats.snapshotsByFormat.toSortedMap().map { (format, count) ->
                         listOf(ReportSanitizer.text(format), count.toString())
                     }
@@ -419,7 +451,7 @@ object ReportCenter {
         return ReportDocument(
             type = ReportType.BATCH_STATISTICS,
             title = ReportType.BATCH_STATISTICS.title,
-            subject = "资料库批量统计",
+            subject = t.libraryBatchStatsSubject,
             generatedAt = generatedAt,
             sections = sections
         )
@@ -430,44 +462,48 @@ object ReportCenter {
         generatedAt: Long = System.currentTimeMillis(),
         groupName: String? = null
     ): ReportDocument {
+        val t = ReportTexts.current()
         val effectiveGroupName = groupName?.takeIf { it.isNotBlank() }
         val isGroup = effectiveGroupName != null
         val sections = ArrayList<ReportSection>()
         sections += ReportSection(
-            title = "健康检查汇总",
+            title = t.healthCheckSummaryTitle,
             fields = listOf(
-                f("检查范围", if (isGroup) "资料库分组" else "本地文件/资料库快照批量任务"),
-                f("任务条目", summary.total.toString()),
-                f("结构完好", summary.healthy.toString()),
-                f("证据不完整", summary.partialEvidence.toString()),
-                f("存在结构异常", summary.attention.toString()),
-                f("格式无效", summary.invalidFormat.toString()),
-                f("格式未验证", summary.unverifiedFormat.toString()),
-                f("无法读取/分析失败", summary.unreadable.toString()),
-                f("逻辑容量合计", "${summary.capacityBlocks * 16L} 字节"),
-                f("已读取 / 未读取 / 未知 / 异常块", "${summary.readBlocks} / ${summary.unreadBlocks} / ${summary.unknownBlocks} / ${summary.anomalyBlocks}"),
-                f("历史快照观察点", summary.historySnapshots.toString())
+                f(t.checkScopeLabel, if (isGroup) t.scopeGroupLabel else t.scopeLocalBatchLabel),
+                f(t.taskItemsLabel, summary.total.toString()),
+                f(t.structurallyHealthyLabel, summary.healthy.toString()),
+                f(t.incompleteEvidenceLabel, summary.partialEvidence.toString()),
+                f(t.structuralAnomaliesPresentLabel, summary.attention.toString()),
+                f(t.invalidFormatLabel, summary.invalidFormat.toString()),
+                f(t.unverifiedFormatLabel, summary.unverifiedFormat.toString()),
+                f(t.unreadableAnalysisFailedLabel, summary.unreadable.toString()),
+                f(t.totalLogicalCapacityLabel, t.bytes(summary.capacityBlocks * 16L)),
+                f(t.readUnreadUnknownAnomalyBlocksLabel, "${summary.readBlocks} / ${summary.unreadBlocks} / ${summary.unknownBlocks} / ${summary.anomalyBlocks}"),
+                f(t.historyObservationPointsLabel, summary.historySnapshots.toString())
             ),
             paragraphs = listOf(
-                "健康结论由格式结构与证据完整度共同决定；证据不完整或格式未验证不等同于文件损坏。"
+                t.healthConclusionParagraph
             )
         )
         sections += if (summary.items.isEmpty()) {
-            ReportSection(title = "条目明细", paragraphs = listOf("本次任务没有可汇总的条目。"))
+            ReportSection(title = t.itemDetailsTitle, paragraphs = listOf(t.noTaskItemsParagraph))
         } else {
             ReportSection(
-                title = "条目明细",
+                title = t.itemDetailsTitle,
                 table = ReportTable(
-                    headers = listOf("资料", "文件", "健康结论", "已读/未读/未知/异常块", "说明"),
+                    headers = listOf(
+                        t.itemTableItemHeader, t.itemTableFileHeader, t.itemTableHealthHeader,
+                        t.itemTableBlocksHeader, t.itemTableDescriptionHeader
+                    ),
                     rows = summary.items.map { item ->
                         val a = item.analysis
                         if (a == null) {
                             listOf(
                                 ReportSanitizer.subject(item.cardName),
                                 ReportSanitizer.subject(item.fileName),
-                                "无法读取",
+                                t.unreadableLabel,
                                 "—",
-                                ReportSanitizer.text(item.error ?: "读取或分析失败")
+                                ReportSanitizer.text(item.error ?: t.readOrAnalysisFailed)
                             )
                         } else {
                             listOf(
@@ -485,8 +521,8 @@ object ReportCenter {
         val type = if (isGroup) ReportType.GROUP_HEALTH else ReportType.BATCH_STATISTICS
         return ReportDocument(
             type = type,
-            title = if (isGroup) ReportType.GROUP_HEALTH.title else "批量文件健康统计报告",
-            subject = ReportSanitizer.subject(effectiveGroupName ?: "本地文件批量健康检查"),
+            title = if (isGroup) ReportType.GROUP_HEALTH.title else t.reportTitleBatchHealth,
+            subject = ReportSanitizer.subject(effectiveGroupName ?: t.localBatchHealthSubject),
             generatedAt = generatedAt,
             sections = sections
         )
@@ -497,17 +533,18 @@ object ReportCenter {
     // ------------------------------------------------------------------
 
     fun markdown(doc: ReportDocument): String = buildString {
+        val t = ReportTexts.current()
         appendLine("# ${ReportSanitizer.text(doc.title)}")
         appendLine()
         appendLine("> **${ReportSanitizer.subject(doc.subject)}**  ")
-        appendLine("> 生成时间：${displayTimestamp(doc.generatedAt)}  ")
+        appendLine("> ${t.generatedAtLabel}${displayTimestamp(doc.generatedAt)}  ")
         appendLine("> ${ReportSanitizer.text(doc.confidentialityNotice)}")
         appendLine()
         doc.sections.forEach { section ->
             appendLine("## ${ReportSanitizer.text(section.title)}")
             appendLine()
             section.fields.forEach { field ->
-                appendLine("- **${ReportSanitizer.text(field.label)}**：${ReportSanitizer.text(field.value)}")
+                appendLine("- **${ReportSanitizer.text(field.label)}**${t.fieldSeparator}${ReportSanitizer.text(field.value)}")
             }
             if (section.fields.isNotEmpty()) appendLine()
             section.paragraphs.forEach { paragraph ->
@@ -531,8 +568,9 @@ object ReportCenter {
         ReportSanitizer.text(raw).replace("|", "\\|").replace("\n", "<br>")
 
     fun html(doc: ReportDocument): String = buildString {
+        val t = ReportTexts.current()
         appendLine("<!DOCTYPE html>")
-        appendLine("<html lang=\"zh-CN\"><head><meta charset=\"utf-8\">")
+        appendLine("<html lang=\"${t.htmlLang}\"><head><meta charset=\"utf-8\">")
         appendLine("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">")
         appendLine("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">")
         appendLine("<title>${esc(doc.title)}</title>")
@@ -553,8 +591,8 @@ object ReportCenter {
                 "@media print{body{background:#fff}main{padding:0;max-width:none}article{border:0;padding:0}th{background:#eee}h2{break-after:avoid}tr{break-inside:avoid}}" +
                 "</style></head><body><main><article>")
         appendLine("<h1>${esc(doc.title)}</h1>")
-        appendLine("<p class=\"meta\">对象：${esc(doc.subject)}</p>")
-        appendLine("<p class=\"meta\">生成时间：${esc(displayTimestamp(doc.generatedAt))}</p>")
+        appendLine("<p class=\"meta\">${t.subjectLabel}${esc(doc.subject)}</p>")
+        appendLine("<p class=\"meta\">${t.generatedAtLabel}${esc(displayTimestamp(doc.generatedAt))}</p>")
         appendLine("<div class=\"notice\" role=\"note\">${esc(doc.confidentialityNotice)}</div>")
         doc.sections.forEach { section ->
             appendLine("<section><h2>${esc(section.title)}</h2>")

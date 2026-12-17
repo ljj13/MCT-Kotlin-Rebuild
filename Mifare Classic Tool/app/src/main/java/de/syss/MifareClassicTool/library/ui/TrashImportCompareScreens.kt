@@ -49,6 +49,7 @@ import de.syss.MifareClassicTool.Activities.BasicActivity
 import de.syss.MifareClassicTool.M1Differ
 import de.syss.MifareClassicTool.M1Diff
 import de.syss.MifareClassicTool.DiffStatus
+import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.library.data.LibraryDatabaseProvider
 import de.syss.MifareClassicTool.library.data.LibraryRepository
 import de.syss.MifareClassicTool.library.domain.CardListItem
@@ -94,8 +95,8 @@ class TrashActivity : BasicActivity() {
 
                 Scaffold(topBar = {
                     TopAppBar(
-                        title = { Text("回收站") },
-                        navigationIcon = { TextButton(onClick = { finish() }) { Text("返回") } }
+                        title = { Text(tr(R.string.p23_trash_title)) },
+                        navigationIcon = { TextButton(onClick = { finish() }) { Text(tr(R.string.p23_back)) } }
                     )
                 }) { padding ->
                     if (items.isEmpty()) {
@@ -104,8 +105,8 @@ class TrashActivity : BasicActivity() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Text("回收站是空的", fontWeight = FontWeight.SemiBold)
-                            Text("移入回收站的资料会保留在这里，可随时恢复", fontSize = 12.sp)
+                            Text(tr(R.string.p23_trash_empty_title), fontWeight = FontWeight.SemiBold)
+                            Text(tr(R.string.p23_trash_empty_desc), fontSize = 12.sp)
                         }
                     } else {
                         LazyColumn(Modifier.padding(padding).fillMaxSize()) {
@@ -114,13 +115,13 @@ class TrashActivity : BasicActivity() {
                                     Column(Modifier.padding(12.dp)) {
                                         Text(item.card.name, fontWeight = FontWeight.SemiBold)
                                         Text(
-                                            "删除于 ${(item.card.deletedAt ?: 0L).asReadableTime()} · ${item.snapshotCount} 个版本",
+                                            tr(R.string.p23_trash_deleted_at, (item.card.deletedAt ?: 0L).asReadableTime(), item.snapshotCount),
                                             fontSize = 11.sp,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Row {
-                                            TextButton(onClick = { vm.restore(item.card.id) }) { Text("恢复") }
-                                            TextButton(onClick = { pendingPurge = item }) { Text("彻底删除") }
+                                            TextButton(onClick = { vm.restore(item.card.id) }) { Text(tr(R.string.p23_trash_restore)) }
+                                            TextButton(onClick = { pendingPurge = item }) { Text(tr(R.string.p23_trash_purge)) }
                                         }
                                     }
                                 }
@@ -131,12 +132,12 @@ class TrashActivity : BasicActivity() {
                 pendingPurge?.let { item ->
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { pendingPurge = null },
-                        title = { Text("彻底删除「${item.card.name}」？") },
-                        text = { Text("将删除资料、全部快照记录与磁盘文件，不可撤销。") },
+                        title = { Text(tr(R.string.p23_trash_purge_title, item.card.name)) },
+                        text = { Text(tr(R.string.p23_trash_purge_desc)) },
                         confirmButton = {
-                            TextButton(onClick = { vm.purge(item.card.id); pendingPurge = null }) { Text("彻底删除") }
+                            TextButton(onClick = { vm.purge(item.card.id); pendingPurge = null }) { Text(tr(R.string.p23_trash_purge)) }
                         },
-                        dismissButton = { TextButton(onClick = { pendingPurge = null }) { Text("取消") } }
+                        dismissButton = { TextButton(onClick = { pendingPurge = null }) { Text(tr(R.string.p23_cancel)) } }
                     )
                 }
             }
@@ -191,13 +192,13 @@ private fun LegacyImportRoute(vm: LibraryViewModel, onBack: () -> Unit) {
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("迁入旧 Dump 文件") },
-            navigationIcon = { TextButton(onClick = onBack) { Text("返回") } }
+            title = { Text(tr(R.string.p23_migrate_title)) },
+            navigationIcon = { TextButton(onClick = onBack) { Text(tr(R.string.p23_back)) } }
         )
     }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Text(
-                "只读取旧文件，不会删除、改名或覆盖任何原始文件。已导入过的内容会自动识别。",
+                tr(R.string.p23_migrate_notice),
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -212,8 +213,8 @@ private fun LegacyImportRoute(vm: LibraryViewModel, onBack: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Text("没有找到旧 Dump 文件", fontWeight = FontWeight.SemiBold)
-                    Text("旧文件目录为空时，可直接在资料库里用「从文件导入」", fontSize = 12.sp)
+                    Text(tr(R.string.p23_migrate_empty_title), fontWeight = FontWeight.SemiBold)
+                    Text(tr(R.string.p23_migrate_empty_desc), fontSize = 12.sp)
                 }
                 else -> {
                     Row(
@@ -222,8 +223,8 @@ private fun LegacyImportRoute(vm: LibraryViewModel, onBack: () -> Unit) {
                             .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        TextButton(onClick = { selected = files.map { it.file.absolutePath }.toSet() }) { Text("全选") }
-                        TextButton(onClick = { selected = emptySet() }) { Text("全不选") }
+                        TextButton(onClick = { selected = files.map { it.file.absolutePath }.toSet() }) { Text(tr(R.string.p23_migrate_select_all)) }
+                        TextButton(onClick = { selected = emptySet() }) { Text(tr(R.string.p23_migrate_select_none)) }
                         TextButton(
                             onClick = {
                                 importing = true
@@ -232,7 +233,7 @@ private fun LegacyImportRoute(vm: LibraryViewModel, onBack: () -> Unit) {
                                     outcome = result
                                 }
                             }
-                        ) { Text("导入选中（${selected.size}）") }
+                        ) { Text(tr(R.string.p23_migrate_import_selected, selected.size)) }
                     }
                     LazyColumn(Modifier.weight(1f)) {
                         items(files, key = { it.file.absolutePath }) { file ->
@@ -258,8 +259,12 @@ private fun LegacyImportRoute(vm: LibraryViewModel, onBack: () -> Unit) {
                                 Column(Modifier.weight(1f)) {
                                     Text(file.name, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(
-                                        "${file.sizeBytes / 1024} KB · ${file.sectorCount ?: "?"} 扇区" +
-                                            if (file.alreadyImported) " · 已导入" else "",
+                                        tr(
+                                            R.string.p23_migrate_item_meta,
+                                            file.sizeBytes / 1024,
+                                            (file.sectorCount ?: "?").toString(),
+                                            if (file.alreadyImported) tr(R.string.p23_migrate_imported_suffix) else ""
+                                        ),
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -278,17 +283,17 @@ private fun LegacyImportRoute(vm: LibraryViewModel, onBack: () -> Unit) {
     outcome?.let { result ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { outcome = null },
-            title = { Text("迁移完成") },
+            title = { Text(tr(R.string.p23_migrate_done_title)) },
             text = {
                 Column {
-                    Text("成功导入：${result.imported}")
-                    Text("跳过重复：${result.duplicates}")
-                    Text("失败：${result.failed}")
+                    Text(tr(R.string.p23_migrate_imported, result.imported))
+                    Text(tr(R.string.p23_migrate_duplicates, result.duplicates))
+                    Text(tr(R.string.p23_migrate_failed, result.failed))
                     result.errors.take(3).forEach { Text(it, fontSize = 11.sp) }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { outcome = null; onBack() }) { Text("完成") }
+                TextButton(onClick = { outcome = null; onBack() }) { Text(tr(R.string.p23_migrate_done)) }
             }
         )
     }
@@ -301,9 +306,9 @@ private fun LegacyImportRoute(vm: LibraryViewModel, onBack: () -> Unit) {
 data class CompareUiState(
     val loading: Boolean = true,
     val diff: M1Diff? = null,
-    val oldLabel: String = "旧版本",
-    val newLabel: String = "新版本",
-    val error: String? = null
+    val oldLabel: String? = null,
+    val newLabel: String? = null,
+    val errorRes: Int? = null
 )
 
 class SnapshotCompareViewModel(application: Application) : AndroidViewModel(application) {
@@ -316,13 +321,13 @@ class SnapshotCompareViewModel(application: Application) : AndroidViewModel(appl
             val old = repo.getSnapshot(oldId)
             val new = repo.getSnapshot(newId)
             if (old == null || new == null) {
-                _state.value = CompareUiState(loading = false, error = "快照不存在")
+                _state.value = CompareUiState(loading = false, errorRes = R.string.p23_compare_err_not_found)
                 return@launch
             }
             val oldLines = repo.readSnapshotText(old)
             val newLines = repo.readSnapshotText(new)
             if (oldLines == null || newLines == null) {
-                _state.value = CompareUiState(loading = false, error = "快照文件缺失，无法对比")
+                _state.value = CompareUiState(loading = false, errorRes = R.string.p23_compare_err_file_missing)
                 return@launch
             }
             val diff = M1Differ.diff(oldLines.toTypedArray(), newLines.toTypedArray())
@@ -374,36 +379,45 @@ class SnapshotCompareActivity : BasicActivity() {
 private fun CompareScreen(state: CompareUiState, onBack: () -> Unit) {
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("版本对比") },
-            navigationIcon = { TextButton(onClick = onBack) { Text("返回") } }
+            title = { Text(tr(R.string.p23_compare_title)) },
+            navigationIcon = { TextButton(onClick = onBack) { Text(tr(R.string.p23_back)) } }
         )
     }) { padding ->
         when {
             state.loading -> Column(Modifier.padding(padding).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator(Modifier.padding(top = 32.dp))
             }
-            state.error != null -> Column(Modifier.padding(padding).fillMaxSize().padding(32.dp)) {
-                Text(state.error, color = MaterialTheme.colorScheme.error)
+            state.errorRes != null -> Column(Modifier.padding(padding).fillMaxSize().padding(32.dp)) {
+                Text(tr(state.errorRes), color = MaterialTheme.colorScheme.error)
             }
             else -> {
                 val diff = state.diff
                 LazyColumn(Modifier.padding(padding).fillMaxSize()) {
                     item {
                         Column(Modifier.padding(16.dp)) {
-                            Text("${state.oldLabel}  →  ${state.newLabel}", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${state.oldLabel ?: tr(R.string.p23_compare_old_version)}  →  ${state.newLabel ?: tr(R.string.p23_compare_new_version)}",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "相同 ${diff?.sameBlocks ?: 0} 块 · 变化 ${diff?.changedBlocks ?: 0} 块 · " +
-                                    "未知 ${diff?.unknownBlocks ?: 0} 块 · 单侧扇区 ${diff?.oneSidedSectors ?: 0}",
+                                tr(
+                                    R.string.p23_compare_summary_blocks,
+                                    diff?.sameBlocks ?: 0,
+                                    diff?.changedBlocks ?: 0,
+                                    diff?.unknownBlocks ?: 0,
+                                    diff?.oneSidedSectors ?: 0
+                                ),
                                 fontSize = 12.sp
                             )
                             Text(
-                                "AC 变化扇区 ${diff?.changedAcSectors ?: 0} · 值块数值变化 ${diff?.changedValueBlocks ?: 0}",
+                                tr(R.string.p23_compare_summary_ac, diff?.changedAcSectors ?: 0, diff?.changedValueBlocks ?: 0),
                                 fontSize = 12.sp
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "未知字段不会被当作变化，缺失字段不会被当作零值。",
+                                tr(R.string.p23_compare_unknown_notice),
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -415,7 +429,7 @@ private fun CompareScreen(state: CompareUiState, onBack: () -> Unit) {
                         Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp), shape = RoundedCornerShape(14.dp)) {
                             Column(Modifier.padding(10.dp)) {
                                 Text(
-                                    "扇区 ${sector.sectorIndex} · 变化 $changed · 未知 $unknown · 尾部 ${sector.trailerStatus}",
+                                    tr(R.string.p23_compare_sector_line, sector.sectorIndex, changed, unknown, sector.trailerStatus.toString()),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium
                                 )

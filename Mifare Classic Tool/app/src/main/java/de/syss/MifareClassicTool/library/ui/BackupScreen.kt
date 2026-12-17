@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.syss.MifareClassicTool.Activities.BasicActivity
+import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.library.backup.BackupScope
 import de.syss.MifareClassicTool.library.backup.RestoreStrategy
 import kotlinx.coroutines.Dispatchers
@@ -124,7 +125,7 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
                     copyUriToCache(context, uri, "restore.mctbackup")
                 }
                 if (file == null) {
-                    vm.showLocalError("无法读取所选备份文件")
+                    vm.showLocalError(context.getString(R.string.p23_backup_err_read))
                 } else {
                     pendingRestoreFile = file
                     restorePasswordDialog = true
@@ -140,7 +141,7 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
         var exported = true
         if (uri != null && file.exists()) {
             exported = withContext(Dispatchers.IO) { copyFileToUri(context, file, uri) }
-            if (!exported) vm.showLocalError("备份已生成但写入所选位置失败")
+            if (!exported) vm.showLocalError(context.getString(R.string.p23_backup_err_write))
         }
         // 只有真正写到用户选定位置之后，才把"最近备份时间"记到资料上。
         vm.markExportFinished(exported)
@@ -175,8 +176,8 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text("加密备份与恢复") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("返回") } }
+                title = { Text(tr(R.string.p23_backup_title)) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(tr(R.string.p23_back)) } }
             )
         }
     ) { padding ->
@@ -187,8 +188,8 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
                 .padding(16.dp)
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = mode == 0, onClick = { mode = 0 }, label = { Text("创建备份") })
-                FilterChip(selected = mode == 1, onClick = { mode = 1 }, label = { Text("恢复备份") })
+                FilterChip(selected = mode == 0, onClick = { mode = 0 }, label = { Text(tr(R.string.p23_backup_tab_create)) })
+                FilterChip(selected = mode == 1, onClick = { mode = 1 }, label = { Text(tr(R.string.p23_backup_tab_restore)) })
             }
 
             Spacer(Modifier.height(12.dp))
@@ -196,11 +197,10 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
             if (mode == 0) {
                 Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("备份内容", fontWeight = FontWeight.SemiBold)
+                        Text(tr(R.string.p23_backup_content_title), fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "卡片资料库元数据、标签与分组、全部历史快照文件。" +
-                                "加密格式为 .mctbackup（AES-256-GCM + PBKDF2-HMAC-SHA256）。",
+                            tr(R.string.p23_backup_content_desc),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -208,11 +208,11 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             androidx.compose.material3.Switch(checked = includeTrash, onCheckedChange = { includeTrash = it })
                             Spacer(Modifier.width(8.dp))
-                            Text("包含回收站中的资料", fontSize = 12.sp)
+                            Text(tr(R.string.p23_backup_include_trash), fontSize = 12.sp)
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "密码只用于加密备份文件，不写入日志或数据库；换机恢复只需密码。",
+                            tr(R.string.p23_backup_pwd_note),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -220,17 +220,16 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
                         androidx.compose.material3.Button(
                             onClick = { createLauncher.launch(suggestedName) },
                             enabled = !state.busy
-                        ) { Text("创建加密备份") }
+                        ) { Text(tr(R.string.p23_backup_create_btn)) }
                     }
                 }
             } else {
                 Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
-                        Text("恢复流程", fontWeight = FontWeight.SemiBold)
+                        Text(tr(R.string.p23_backup_restore_flow), fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "选择备份 → 输入密码 → 校验并预览 → 选择冲突策略 → 提交。" +
-                                "在全部校验通过之前，不会修改现有资料库。",
+                            tr(R.string.p23_backup_restore_desc),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -238,21 +237,21 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
                         androidx.compose.material3.Button(
                             onClick = { openLauncher.launch(arrayOf("*/*")) },
                             enabled = !state.busy
-                        ) { Text("选择备份文件") }
+                        ) { Text(tr(R.string.p23_backup_choose_file)) }
                         state.preview?.let { preview ->
                             Spacer(Modifier.height(12.dp))
                             androidx.compose.material3.HorizontalDivider()
                             Spacer(Modifier.height(8.dp))
-                            Text("备份预览", fontWeight = FontWeight.SemiBold)
-                            Text("应用版本：${preview.appVersion}", fontSize = 12.sp)
-                            Text("格式版本：v${preview.backupFormatVersion} · 库结构 v${preview.dbSchemaVersion}", fontSize = 12.sp)
-                            Text("资料 ${preview.cards} 条 · 快照 ${preview.snapshots} 个 · 标签 ${preview.tags} · 分组 ${preview.folders}", fontSize = 12.sp)
+                            Text(tr(R.string.p23_backup_preview_title), fontWeight = FontWeight.SemiBold)
+                            Text(tr(R.string.p23_backup_app_version, preview.appVersion), fontSize = 12.sp)
+                            Text(tr(R.string.p23_backup_format_version, preview.backupFormatVersion, preview.dbSchemaVersion), fontSize = 12.sp)
+                            Text(tr(R.string.p23_backup_counts, preview.cards, preview.snapshots, preview.tags, preview.folders), fontSize = 12.sp)
                             Text(
-                                "冲突 ${preview.conflictingCards} 条 · 内容重复 ${preview.duplicateSnapshots} 个 · 约 ${preview.totalBytes / 1024} KB",
+                                tr(R.string.p23_backup_conflicts, preview.conflictingCards, preview.duplicateSnapshots, preview.totalBytes / 1024),
                                 fontSize = 12.sp
                             )
                             Spacer(Modifier.height(8.dp))
-                            Text("选择冲突策略", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            Text(tr(R.string.p23_backup_strategy_title), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                             Column {
                                 RestoreStrategy.entries.forEach { strategy ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -260,7 +259,7 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
                                             selected = selectedStrategy == strategy,
                                             onClick = { selectedStrategy = strategy }
                                         )
-                                        Text(strategy.label, fontSize = 12.sp)
+                                        Text(restoreStrategyLabel(strategy), fontSize = 12.sp)
                                     }
                                 }
                             }
@@ -269,8 +268,8 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
                                 androidx.compose.material3.Button(
                                     onClick = { vm.applyRestore(selectedStrategy) },
                                     enabled = !state.busy
-                                ) { Text("开始恢复") }
-                                TextButton(onClick = { vm.cancelRestore() }) { Text("取消") }
+                                ) { Text(tr(R.string.p23_backup_start_restore)) }
+                                TextButton(onClick = { vm.cancelRestore() }) { Text(tr(R.string.p23_cancel)) }
                             }
                         }
                     }
@@ -285,8 +284,7 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
 
             Spacer(Modifier.height(16.dp))
             Text(
-                "说明：应用锁与文件加密是两种不同的能力；备份文件加密不会加密应用沙盒内的数据库。" +
-                    "普通 ZIP 备份的导入请在导入导出工具中继续使用。",
+                tr(R.string.p23_backup_global_note),
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -295,8 +293,8 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
 
     if (passwordDialog) {
         PasswordDialog(
-            title = "设置备份密码",
-            confirmLabel = "开始备份",
+            title = tr(R.string.p23_backup_pwd_create_title),
+            confirmLabel = tr(R.string.p23_backup_pwd_create_confirm),
             requireConfirm = true,
             onDismiss = { passwordDialog = false; pendingCreateUri = null },
             onConfirm = { password ->
@@ -315,8 +313,8 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
 
     if (restorePasswordDialog) {
         PasswordDialog(
-            title = "输入备份密码",
-            confirmLabel = "解锁",
+            title = tr(R.string.p23_backup_pwd_restore_title),
+            confirmLabel = tr(R.string.p23_backup_unlock),
             requireConfirm = false,
             onDismiss = {
                 restorePasswordDialog = false
@@ -335,7 +333,13 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
     }
 }
 
-private var selectedStrategy: RestoreStrategy = RestoreStrategy.KEEP_BOTH
+@Composable
+private fun restoreStrategyLabel(strategy: RestoreStrategy): String = when (strategy) {
+    RestoreStrategy.SKIP -> tr(R.string.p23_backup_strategy_skip)
+    RestoreStrategy.KEEP_BOTH -> tr(R.string.p23_backup_strategy_keep_both)
+    RestoreStrategy.DEDUPE -> tr(R.string.p23_backup_strategy_dedupe)
+    RestoreStrategy.OVERWRITE -> tr(R.string.p23_backup_strategy_overwrite)
+}
 
 @Composable
 private fun spacerLine(text: String) {
@@ -364,7 +368,7 @@ private fun PasswordDialog(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("密码（至少 8 位）") },
+                    label = { Text(tr(R.string.p23_backup_pwd_label)) },
                     singleLine = true
                 )
                 if (requireConfirm) {
@@ -372,18 +376,18 @@ private fun PasswordDialog(
                     OutlinedTextField(
                         value = confirm,
                         onValueChange = { confirm = it },
-                        label = { Text("确认密码") },
+                        label = { Text(tr(R.string.p23_backup_pwd_confirm_label)) },
                         singleLine = true
                     )
                 }
                 if (requireConfirm && password.isNotEmpty() && tooShort) {
-                    Text("密码太短", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                    Text(tr(R.string.p23_backup_pwd_too_short), fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
                 }
                 if (requireConfirm && mismatch) {
-                    Text("两次输入不一致", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                    Text(tr(R.string.p23_backup_pwd_mismatch), fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("密码不写入磁盘、不记日志；它只用于本次密钥派生。输入框基于 String，进程内存中无法保证彻底擦除。忘记密码将无法恢复该备份。", fontSize = 10.sp)
+                Text(tr(R.string.p23_backup_pwd_warning), fontSize = 10.sp)
             }
         },
         confirmButton = {
@@ -397,6 +401,6 @@ private fun PasswordDialog(
                 enabled = password.length >= 8 && !mismatch
             ) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.p23_cancel)) } }
     )
 }

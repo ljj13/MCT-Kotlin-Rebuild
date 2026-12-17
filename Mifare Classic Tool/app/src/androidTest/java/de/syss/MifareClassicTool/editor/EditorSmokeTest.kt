@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.editor.ui.EditorActivity
 import org.junit.Rule
 import org.junit.Test
@@ -41,12 +42,13 @@ class EditorSmokeTest {
             EditorActivity.intentForLines(context, synthetic1k(), "合成测试卡")
         )
         try {
+            val offsetLabel = context.getString(R.string.p23_ed_column_offset)
             composeRule.waitUntil(5_000) {
-                composeRule.onAllNodesWithTextCount("偏移") > 0
+                composeRule.onAllNodesWithTextCount(offsetLabel) > 0
             }
-            composeRule.onNodeWithText("偏移").assertExists()
+            composeRule.onNodeWithText(offsetLabel).assertExists()
             composeRule.onNodeWithText("  ASCII").assertExists()
-            composeRule.onNodeWithText("返回").assertExists()
+            composeRule.onNodeWithText(context.getString(R.string.p23_ed_back)).assertExists()
         } finally {
             scenario.close()
         }
@@ -59,10 +61,11 @@ class EditorSmokeTest {
             .putExtra(EditorActivity.EXTRA_READ_ONLY, true)
         val scenario = ActivityScenario.launch<EditorActivity>(intent)
         try {
+            val readOnlyLabel = context.getString(R.string.p23_ed_read_only)
             composeRule.waitUntil(5_000) {
-                composeRule.onAllNodesWithTextCount("只读") > 0
+                composeRule.onAllNodesWithTextCount(readOnlyLabel) > 0
             }
-            composeRule.onNodeWithText("· 只读", substring = true).assertExists()
+            composeRule.onNodeWithText("· $readOnlyLabel", substring = true).assertExists()
         } finally {
             scenario.close()
         }

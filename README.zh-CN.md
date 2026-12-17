@@ -1,6 +1,6 @@
 # MIFARE Classic Tool — Kotlin 重建版
 
-[![Version](https://img.shields.io/badge/version-v1.3.0-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
+[![Version](https://img.shields.io/badge/version-v1.4.0%20RC-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE.txt)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.2.10-purple.svg)](https://kotlinlang.org)
 [![Compose Material 3](https://img.shields.io/badge/UI-Compose%20Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
@@ -58,6 +58,19 @@
   HTML / PDF / Markdown / JSON 导出；报告默认脱敏，不包含原始凭据、完整 UID 或密钥，且不上传。
 - SHA-256 重复检测仅作提示，绝不自动删除疑似重复文件。
 
+**兼容性与性能**（`v1.4.0` 发布候选）
+
+- 资料库摘要改用 SQL 聚合，活动快照批量重命名改为带条件的直接更新；路径规范化与十六进制编码
+  减少重复分配，规模基准中批量重命名中位耗时下降约 20%–34%。
+- 草稿持久化移出 `onCleared` 主线程路径；生命周期不受限的 ViewModel 不再通过 lazy Repository
+  持有 Activity Context。
+- 收紧 Android 12+ exported 规则、NFC 硬件标记为可选、补充单色启动图标及备份排除规则；
+  HCE 诊断继续仅在 Debug 变体保留。
+- 补充专业编辑器、Diff 2.0、HCE 诊断、资料库详情/备份/回收站/迁入/比对对话框及脱敏报告正文的
+  简体中文、繁体中文与英文资源。
+- 当前为未发布候选：版本 `1.4.0`（`82`），尚未合并 `master` 或发布 GitHub Release。实测数据、
+  回归结果与遗留限制见 `TASK_REPORT.md`。
+
 **专业编辑器**（`v1.2.0`）
 
 - 独立文档模型（`EditorDocument / Block / Sector / Selection / History`）：未读块、厂商块、
@@ -92,7 +105,8 @@
 
 | 版本 | versionCode | 说明 |
 |---|---|---|
-| **v1.3.0** | 81 | 文件管理与专业分析：批量工作流、重复/完整性检查、本地分析、脱敏报告（正式稳定版） |
+| **v1.4.0 RC** | 82 | 兼容性与性能候选（尚未发布） |
+| **v1.3.0** | 81 | 文件管理与专业分析：批量工作流、重复/完整性检查、本地分析、脱敏报告（最新正式版） |
 | v1.2.0 | 80 | 专业编辑器：文档模型、撤销/重做、草稿恢复、Diff 2.0、数据解释、资料库联动 |
 | v1.1.0 | 79 | 卡片资料库：本地记录、不可变历史、加密备份 |
 | v1.0.2 | 77 | 首页状态卡产品化 |

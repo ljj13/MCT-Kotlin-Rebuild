@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.editor.diff.Diff2Activity
 import de.syss.MifareClassicTool.editor.ui.EditorActivity
 import org.junit.Assert.assertEquals
@@ -54,16 +55,17 @@ class Diff2AndInspectorTest {
             Diff2Activity.intentForLines(context, "A.dump", dump1k(changedSector = 2), "B.dump", dump1k())
         )
         try {
-            waitText("专业差异比较")
-            waitText("扇区: 变化 1")
+            waitText(context.getString(R.string.p23_diff_title))
+            waitText(context.getString(R.string.p23_diff_sector_summary, 1, 0, 0, 0, 0, 0, 0).substringBefore(" ·"))
             assertTrue(count("A.dump") > 0)
             assertTrue(count("B.dump") > 0)
-            assertTrue(count("仅显示差异") > 0)
-            assertTrue(count("上一处") > 0)
-            assertTrue(count("下一处") > 0)
+            val onlyChangesLabel = context.getString(R.string.p23_diff_only_changes)
+            assertTrue(count(onlyChangesLabel) > 0)
+            assertTrue(count(context.getString(R.string.p23_diff_prev)) > 0)
+            assertTrue(count(context.getString(R.string.p23_diff_next)) > 0)
             assertTrue(count("5A 5A") > 0)
             // 关闭「仅显示差异」以显示相同行（含 trailer），验证默认遮蔽
-            composeRule.onNodeWithText("仅显示差异").performClick()
+            composeRule.onNodeWithText(onlyChangesLabel).performClick()
             composeRule.waitUntil(5_000) { count("**") > 0 }
             // trailer 中的密钥字节在默认视图中以 ** 遮蔽，任何节点都不得出现原始 Key A/B
             val leakedTexts = composeRule.onAllNodes(hasText("A0A0A0A0A0A0", substring = true))
@@ -87,12 +89,15 @@ class Diff2AndInspectorTest {
             Diff2Activity.intentForLines(context, "A.dump", dump1k(), "B.dump", dump1k())
         )
         try {
-            waitText("专业差异比较")
-            waitText("未发现可证实的差异")
-            assertEquals(0, count("扇区 0"))
-            composeRule.onNodeWithText("仅显示差异").performClick()
-            composeRule.waitUntil(5_000) { count("扇区 0") > 0 }
-            assertEquals(0, count("未发现可证实的差异"))
+            val title = context.getString(R.string.p23_diff_title)
+            val noDifferences = context.getString(R.string.p23_diff_no_proven_differences)
+            val sectorZero = context.getString(R.string.p23_diff_sector_n, 0)
+            waitText(title)
+            waitText(noDifferences)
+            assertEquals(0, count(sectorZero))
+            composeRule.onNodeWithText(context.getString(R.string.p23_diff_only_changes)).performClick()
+            composeRule.waitUntil(5_000) { count(sectorZero) > 0 }
+            assertEquals(0, count(noDifferences))
         } finally {
             scenario.close()
         }
@@ -105,22 +110,23 @@ class Diff2AndInspectorTest {
             EditorActivity.intentForLines(context, dump1k(), "检查器示例卡")
         )
         try {
-            waitText("偏移")
+            waitText(context.getString(R.string.p23_ed_column_offset))
             // 跳转到扇区 0 的 trailer 块（卡块 3），使选区落在敏感字节上
-            composeRule.onNodeWithText("跳转").performClick()
-            waitText("块号")
+            composeRule.onNodeWithText(context.getString(R.string.editor_jump)).performClick()
+            waitText(context.getString(R.string.editor_jump_block))
             composeRule.onAllNodes(hasSetTextAction())[1].performTextInput("3")
-            composeRule.onNodeWithText("跳块").performClick()
-            composeRule.waitUntil(5_000) { count("块 3") > 0 }
-            composeRule.onNodeWithText("解释").performClick()
-            waitText("数据解释")
+            composeRule.onNodeWithText(context.getString(R.string.editor_jump_block_short)).performClick()
+            val blockPrefix = context.getString(R.string.p23_ed_block_byte_offset, 3, 0, "03").substringBefore(" ·")
+            composeRule.waitUntil(5_000) { count(blockPrefix) > 0 }
+            composeRule.onNodeWithText(context.getString(R.string.p23_ed_inspect)).performClick()
+            waitText(context.getString(R.string.p23_ed_inspect_title))
             assertTrue(count("UInt8") > 0)
             assertTrue(count("UInt16 LE") > 0)
             assertTrue(count("UTF-8") > 0)
-            assertTrue(count("已遮蔽") > 0)
+            assertTrue(count(context.getString(R.string.p23_ed_masked_sensitive_notice)) > 0)
             assertEquals(0, count("A0A0A0A0A0A0"))
-            composeRule.onNodeWithText("关闭").performClick()
-            composeRule.waitUntil(5_000) { count("数据解释") == 0 }
+            composeRule.onNodeWithText(context.getString(R.string.editor_close)).performClick()
+            composeRule.waitUntil(5_000) { count(context.getString(R.string.p23_ed_inspect_title)) == 0 }
         } finally {
             scenario.close()
         }

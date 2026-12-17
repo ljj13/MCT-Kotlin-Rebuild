@@ -41,15 +41,26 @@ object LibraryPaths {
      * 任何 `..`、绝对路径、符号链接逃逸都会返回 null（备份恢复的路径安全依赖它）。
      */
     fun resolveInside(context: Context, relative: String): File? {
+        val root = canonicalRoot(context) ?: return null
+        return resolveInside(root, relative)
+    }
+
+    /** 批量校验时复用同一个 canonical root，避免对每个快照重复 canonicalize。 */
+    internal fun canonicalRoot(context: Context): File? =
+        runCatching { root(context).canonicalFile }.getOrNull()
+
+    /** 使用已规范化的根目录解析相对路径；安全语义与 [resolveInside] 完全一致。 */
+    internal fun resolveInside(canonicalRoot: File, relative: String): File? {
         if (relative.isBlank()) return null
         if (relative.contains("..")) return null
         if (relative.startsWith("/") || relative.startsWith("\\")) return null
-        if (Regex("^[A-Za-z]:").containsMatchIn(relative)) return null
-        val root = root(context).canonicalFile
-        val target = File(root, relative).canonicalFile
-        val rootPath = root.absolutePath + File.separator
+        if (WINDOWS_DRIVE.containsMatchIn(relative)) return null
+        val target = runCatching { File(canonicalRoot, relative).canonicalFile }.getOrNull() ?: return null
+        val rootPath = canonicalRoot.absolutePath + File.separator
         return if (target.absolutePath.startsWith(rootPath)) target else null
     }
+
+    private val WINDOWS_DRIVE = Regex("^[A-Za-z]:")
 
     fun ensureDirs(context: Context) {
         root(context).mkdirs()
@@ -61,8 +72,21 @@ object LibraryPaths {
 /** SHA-256 工具。仅用于完整性校验，**不是**身份认证或防篡改签名。 */
 object Hashing {
 
+    private val HEX = "0123456789abcdef".toCharArray()
+
+    internal fun toHex(bytes: ByteArray): String {
+        val out = CharArray(bytes.size * 2)
+        var i = 0
+        for (b in bytes) {
+            val v = b.toInt() and 0xFF
+            out[i++] = HEX[v ushr 4]
+            out[i++] = HEX[v and 0x0F]
+        }
+        return String(out)
+    }
+
     fun sha256(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        toHex(MessageDigest.getInstance("SHA-256").digest(bytes))
 
     fun sha256(file: File): String {
         val md = MessageDigest.getInstance("SHA-256")
@@ -74,7 +98,7 @@ object Hashing {
                 md.update(buffer, 0, read)
             }
         }
-        return md.digest().joinToString("") { "%02x".format(it) }
+        return toHex(md.digest())
     }
 
     fun shortHash(hash: String, length: Int = 8): String =

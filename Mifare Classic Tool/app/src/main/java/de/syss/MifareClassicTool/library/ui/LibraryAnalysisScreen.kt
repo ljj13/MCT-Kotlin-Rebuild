@@ -505,9 +505,8 @@ private fun LibraryChecksTab(state: LibraryAnalysisUiState, vm: LibraryAnalysisV
     }
 }
 
-private val snapshotDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
 private fun snapshotLabel(o: SnapshotOption): String =
-    "${o.cardName} · ${snapshotDateFormat.format(Date(o.createdAt))} · ${o.id.take(8)}"
+    "${o.cardName} · ${o.createdAt.asReadableTime()} · ${o.id.take(8)}"
 
 @Composable
 private fun HealthSummaryCard(summary: BatchHealthSummary, detail: String) {
@@ -638,7 +637,7 @@ private fun TaskListTab(state: LibraryAnalysisUiState, vm: LibraryAnalysisViewMo
                             color = statusColor(task.status), fontSize = 12.sp, fontWeight = FontWeight.Medium
                         )
                     }
-                    Text(tr(R.string.p22_task_time_start, snapshotDateFormat.format(Date(task.startedAt))) + (task.finishedAt?.let { tr(R.string.p22_task_time_end, snapshotDateFormat.format(Date(it))) } ?: ""), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr(R.string.p22_task_time_start, task.startedAt.asReadableTime()) + (task.finishedAt?.let { tr(R.string.p22_task_time_end, it.asReadableTime()) } ?: ""), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (task.detail.isNotBlank()) Text(task.detail, fontSize = 12.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (task.analysis != null || task.integrity.isNotEmpty() || task.healthSummary != null) {

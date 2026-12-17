@@ -150,7 +150,7 @@ private fun EditorHost(intent: Intent, onClose: () -> Unit) {
     LaunchedEffect(Unit) {
         val loaded = withContext(Dispatchers.IO) { loadContent(context, intent) }
         if (loaded == null) {
-            failure = "无法打开该文档"
+            failure = context.getString(R.string.p23_ed_open_failed)
             loading = false
             return@LaunchedEffect
         }
@@ -170,12 +170,12 @@ private fun EditorHost(intent: Intent, onClose: () -> Unit) {
 
     when {
         loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("正在打开文档…")
+            Text(str(R.string.p23_ed_opening_document))
         }
         failure != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(failure ?: "", color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = onClose) { Text("返回") }
+                TextButton(onClick = onClose) { Text(str(R.string.p23_ed_back)) }
             }
         }
         else -> ProfessionalEditorScreen(vm = vm, onClose = onClose)
@@ -183,7 +183,8 @@ private fun EditorHost(intent: Intent, onClose: () -> Unit) {
 }
 
 private fun loadContent(context: Context, intent: Intent): LoadedContent? {
-    val title = intent.getStringExtra(EditorActivity.EXTRA_TITLE) ?: "未命名"
+    val untitled = context.getString(R.string.p23_ed_untitled)
+    val title = intent.getStringExtra(EditorActivity.EXTRA_TITLE) ?: untitled
     val readOnly = intent.getBooleanExtra(EditorActivity.EXTRA_READ_ONLY, false)
     val cardId = intent.getStringExtra(EditorActivity.EXTRA_CARD_ID)
     val snapshotId = intent.getStringExtra(EditorActivity.EXTRA_SNAPSHOT_ID)
@@ -227,7 +228,7 @@ private fun loadContent(context: Context, intent: Intent): LoadedContent? {
         val lines = file.readLines(Charsets.UTF_8)
         return LoadedContent(
             lines = lines.toTypedArray(),
-            title = if (title == "未命名") file.name else title,
+            title = if (title == untitled) file.name else title,
             sourcePath = path,
             readOnly = readOnly,
             cardId = cardId,
@@ -297,11 +298,17 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
                         )
                         Text(
                             text = buildString {
-                                append(document?.cardKind?.label ?: "未知")
+                                append(document?.cardKind?.label ?: context.getString(R.string.p23_ed_unknown))
                                 append(" · ")
-                                append("${document?.blocks?.size ?: 0} 块")
-                                if (state.dirty) append(" · 未保存")
-                                if (state.readOnly) append(" · 只读")
+                                append(context.getString(R.string.p23_ed_block_count, document?.blocks?.size ?: 0))
+                                if (state.dirty) {
+                                    append(" · ")
+                                    append(context.getString(R.string.p23_ed_unsaved))
+                                }
+                                if (state.readOnly) {
+                                    append(" · ")
+                                    append(context.getString(R.string.p23_ed_read_only))
+                                }
                             },
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -312,11 +319,11 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
                     TextButton(onClick = {
                         vm.requestExit()
                         if (!vm.state.showExitConfirm && !vm.state.dirty) onClose()
-                    }) { Text("返回") }
+                    }) { Text(str(R.string.p23_ed_back)) }
                 },
                 actions = {
                     TextButton(onClick = { saveMenu = true }, enabled = !state.busy) {
-                        Text(if (state.busy) "保存中" else "保存")
+                        Text(context.getString(if (state.busy) R.string.p23_ed_saving else R.string.p23_ed_save))
                     }
                     DropdownMenu(expanded = saveMenu, onDismissRequest = { saveMenu = false }) {
                         val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -344,7 +351,7 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
                             onClick = {
                                 saveMenu = false
                                 val path = state.sourcePath
-                                if (path != null) vm.saveSourceFile(path) else vm.setError("该文档没有原文件")
+                                if (path != null) vm.saveSourceFile(path) else vm.setError(context.getString(R.string.p23_ed_error_no_source_file))
                             }
                         )
                     }
@@ -366,7 +373,7 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
             HorizontalDivider()
             if (state.sourceConflict) {
                 Text(
-                    "源文件在草稿创建后已被外部修改：保存到原文件前请确认内容",
+                    str(R.string.p23_ed_source_conflict_notice),
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(MaterialTheme.colorScheme.tertiaryContainer)
@@ -377,7 +384,7 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
             }
             if (document == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("没有可显示的内容")
+                    Text(str(R.string.p23_ed_no_content))
                 }
                 return@Column
             }
@@ -390,26 +397,26 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
             SelectionBar(
                 state = state,
                 onEdit = {
-                    if (state.canEdit) editDialog = true else vm.setError("当前为只读模式")
+                    if (state.canEdit) editDialog = true else vm.setError(context.getString(R.string.p23_ed_error_read_only))
                 },
                 onCopy = {
                     val selection = state.selection
                     if (selection == null) {
-                        vm.setError("请先选择字节")
+                        vm.setError(context.getString(R.string.p23_ed_error_select_bytes))
                     } else {
                         val bytes = session?.bytesOf(selection)
                         if (bytes == null) {
-                            vm.setError("该区域包含未读取数据")
+                            vm.setError(context.getString(R.string.p23_ed_error_unread_data))
                         } else {
                             clipboard.setText(AnnotatedString(DumpDocumentCodec.bytesToHex(bytes)))
-                            vm.setMessage("已复制 ${bytes.size} 字节")
+                            vm.setMessage(context.getString(R.string.p23_ed_copied_bytes, bytes.size))
                         }
                     }
                 },
                 onPaste = {
                     val text = clipboard.getText()?.text
                     if (text.isNullOrBlank()) {
-                        vm.setError("剪贴板为空")
+                        vm.setError(context.getString(R.string.p23_ed_error_clipboard_empty))
                     } else if (!vm.applyHexInput(text)) {
                         // 错误信息由 ViewModel 提供
                     }
@@ -582,7 +589,7 @@ private fun HexView(
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .padding(horizontal = 6.dp, vertical = 4.dp)
         ) {
-            Text("偏移", fontSize = 10.sp, fontFamily = mono, modifier = Modifier.width(64.dp))
+            Text(str(R.string.p23_ed_column_offset), fontSize = 10.sp, fontFamily = mono, modifier = Modifier.width(64.dp))
             Row(Modifier.horizontalScroll(hScroll)) {
                 for (i in 0 until 16) {
                     Text(
@@ -621,11 +628,12 @@ private val CELL_WIDTH = 22.dp
 
 @Composable
 private fun SectorHeaderRow(row: EditorRow.SectorHeader) {
-    val label = when (row.status) {
-        EditorSectorStatus.READ -> "已读"
-        EditorSectorStatus.PARTIAL -> "部分读取"
-        EditorSectorStatus.UNREAD -> "未读取"
+    val labelRes = when (row.status) {
+        EditorSectorStatus.READ -> R.string.p23_ed_status_read
+        EditorSectorStatus.PARTIAL -> R.string.p23_ed_status_partially_read
+        EditorSectorStatus.UNREAD -> R.string.p23_ed_status_unread
     }
+    val label = str(labelRes)
     Row(
         Modifier
             .fillMaxWidth()
@@ -634,20 +642,20 @@ private fun SectorHeaderRow(row: EditorRow.SectorHeader) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "扇区 ${row.number}",
+            text = str(R.string.p23_ed_sector_number, row.number),
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            text = "$label · ${row.readBlocks}/${row.totalBlocks} 块",
+            text = str(R.string.p23_ed_sector_read_summary, label, row.readBlocks, row.totalBlocks),
             fontSize = 10.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (row.modifiedBlocks > 0) {
             Spacer(Modifier.width(8.dp))
             Text(
-                text = "已改 ${row.modifiedBlocks}",
+                text = str(R.string.p23_ed_modified_count, row.modifiedBlocks),
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.error
             )
@@ -774,6 +782,13 @@ private fun SelectionBar(
     val ordinal = EditorPosition.ordinalOf(position)
     val byteIndex = EditorPosition.byteOf(position)
     val blockIndex = document?.blocks?.getOrNull(ordinal)?.cardBlockIndex ?: 0
+    val offsetHex = (document?.exportOffsetOf(ordinal, byteIndex) ?: 0).toString(16).uppercase()
+    val positionText = str(R.string.p23_ed_block_byte_offset, blockIndex, byteIndex, offsetHex)
+    val selectionText = if (selection != null) {
+        str(R.string.p23_ed_selected_bytes, selection.length)
+    } else {
+        str(R.string.p23_ed_no_selection)
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -783,13 +798,12 @@ private fun SelectionBar(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                text = "块 $blockIndex · 字节 $byteIndex · 偏移 0x" +
-                    (document?.exportOffsetOf(ordinal, byteIndex) ?: 0).toString(16).uppercase(),
+                text = positionText,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace
             )
             Text(
-                text = selection?.let { "已选 ${it.length} 字节" } ?: "未选择",
+                text = selectionText,
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -799,7 +813,7 @@ private fun SelectionBar(
             TextButton(onClick = onCopy) { Text(str(R.string.editor_copy), fontSize = 12.sp) }
             TextButton(onClick = onPaste) { Text(str(R.string.editor_paste), fontSize = 12.sp) }
             TextButton(onClick = onFill) { Text(str(R.string.editor_fill), fontSize = 12.sp) }
-            TextButton(onClick = onInspect) { Text("解释", fontSize = 12.sp) }
+            TextButton(onClick = onInspect) { Text(str(R.string.p23_ed_inspect), fontSize = 12.sp) }
         }
     }
 }
@@ -898,7 +912,7 @@ private fun DraftPickerDialog(vm: EditorViewModel, onDismiss: () -> Unit) {
                             Column(Modifier.weight(1f)) {
                                 Text(meta.title, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    text = "${meta.blockCount} 块 · ${meta.updatedAt}",
+                                    text = str(R.string.p23_ed_draft_meta, meta.blockCount, meta.updatedAt.toString()),
                                     fontSize = 10.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -961,8 +975,8 @@ private fun SearchPanel(vm: EditorViewModel) {
                     text = when {
                         result == null -> ""
                         result.error != null -> result.error ?: ""
-                        result.hits.isEmpty() -> "未找到匹配"
-                        else -> "匹配 ${result.hits.size} 处，当前第 ${state.searchIndex + 1} 处"
+                        result.hits.isEmpty() -> str(R.string.p23_ed_search_no_matches)
+                        else -> str(R.string.p23_ed_search_match_summary, result.hits.size, state.searchIndex + 1)
                     },
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -972,8 +986,8 @@ private fun SearchPanel(vm: EditorViewModel) {
                     TextButton(onClick = { vm.setSearchQuery(query, state.searchMode) }) {
                         Text(str(R.string.editor_search_run))
                     }
-                    TextButton(onClick = { vm.nextHit(-1) }) { Text("上一个") }
-                    TextButton(onClick = { vm.nextHit(1) }) { Text("下一个") }
+                    TextButton(onClick = { vm.nextHit(-1) }) { Text(str(R.string.p23_ed_previous)) }
+                    TextButton(onClick = { vm.nextHit(1) }) { Text(str(R.string.p23_ed_next)) }
                 }
             }
         },
@@ -1000,17 +1014,19 @@ private fun InspectorPanel(vm: EditorViewModel) {
     val state = vm.state
     val inspection = state.inspection
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val notInterpretable = str(R.string.p23_ed_not_interpretable)
     AlertDialog(
         onDismissRequest = { vm.closePanel() },
-        title = { Text("数据解释") },
+        title = { Text(str(R.string.p23_ed_inspect_title)) },
         text = {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
                 val selection = state.selection
                 Text(
                     text = when {
-                        selection == null -> "未选择字节"
-                        inspection == null -> "当前选区包含未读取数据，无法解释"
-                        else -> "选区 ${selection.length} 字节（解释 ${inspection.byteLength} 字节）"
+                        selection == null -> str(R.string.p23_ed_no_bytes_selected)
+                        inspection == null -> str(R.string.p23_ed_cannot_interpret_unread)
+                        else -> str(R.string.p23_ed_selection_interpret_summary, selection.length, inspection.byteLength)
                     },
                     fontSize = 12.sp
                 )
@@ -1028,7 +1044,7 @@ private fun InspectorPanel(vm: EditorViewModel) {
                                 modifier = Modifier.width(84.dp)
                             )
                             Text(
-                                text = field.value ?: (field.unavailableReason ?: "不可解释"),
+                                text = field.value ?: (field.unavailableReason ?: notInterpretable),
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = if (field.value != null) {
@@ -1042,7 +1058,7 @@ private fun InspectorPanel(vm: EditorViewModel) {
                     if (inspection.maskedIndices.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "包含已遮蔽的敏感字节（密钥/UID），显示为 **",
+                            str(R.string.p23_ed_masked_sensitive_notice),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -1053,12 +1069,12 @@ private fun InspectorPanel(vm: EditorViewModel) {
         confirmButton = {
             Row {
                 TextButton(onClick = { vm.toggleRevealSensitive() }) {
-                    Text(if (state.revealSensitive) "遮蔽敏感字段" else "显示敏感字段")
+                    Text(str(if (state.revealSensitive) R.string.p23_ed_hide_sensitive else R.string.p23_ed_show_sensitive))
                 }
                 TextButton(onClick = {
                     clipboard.setText(AnnotatedString(vm.inspectionText()))
-                    vm.setMessage("已复制数据解释结果")
-                }) { Text("复制") }
+                    vm.setMessage(context.getString(R.string.p23_ed_copied_interpretation))
+                }) { Text(str(R.string.p23_ed_copy)) }
                 TextButton(onClick = { vm.closePanel() }) { Text(str(R.string.editor_close)) }
             }
         }
@@ -1074,12 +1090,23 @@ private fun StructurePanel(vm: EditorViewModel) {
         title = { Text(str(R.string.editor_structure)) },
         text = {
             if (structure == null) {
-                Text("没有结构化视图")
+                Text(str(R.string.p23_ed_no_structure_view))
             } else {
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    val summary = str(
+                        R.string.p23_ed_structure_summary,
+                        structure.cardKind.label,
+                        structure.totalBlocks,
+                        structure.readBlocks,
+                        structure.unreadBlocks
+                    )
+                    val modifiedSummary = if (structure.modifiedBlocks > 0) {
+                        " · " + str(R.string.p23_ed_modified_count, structure.modifiedBlocks)
+                    } else {
+                        ""
+                    }
                     Text(
-                        text = "${structure.cardKind.label} · ${structure.totalBlocks} 块 · 已读 ${structure.readBlocks} · 未读 ${structure.unreadBlocks}" +
-                            if (structure.modifiedBlocks > 0) " · 已改 ${structure.modifiedBlocks}" else "",
+                        text = summary + modifiedSummary,
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1103,11 +1130,12 @@ private fun StructureSectorRow(sector: StructureSector, onClick: () -> Unit) {
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val statusLabel = when (sector.status) {
-            EditorSectorStatus.READ -> "已读"
-            EditorSectorStatus.PARTIAL -> "部分"
-            EditorSectorStatus.UNREAD -> "未读"
+        val statusLabelRes = when (sector.status) {
+            EditorSectorStatus.READ -> R.string.p23_ed_status_read
+            EditorSectorStatus.PARTIAL -> R.string.p23_ed_status_partial_short
+            EditorSectorStatus.UNREAD -> R.string.p23_ed_status_unread_short
         }
+        val statusLabel = str(statusLabelRes)
         Text(
             text = "S${sector.number.toString().padStart(2, '0')}",
             fontSize = 11.sp,
@@ -1142,13 +1170,14 @@ private fun StructureSectorRow(sector: StructureSector, onClick: () -> Unit) {
             }
         }
         if (sector.valueBlockCount > 0) {
-            Text("值块 ${sector.valueBlockCount}", fontSize = 10.sp)
+            Text(str(R.string.p23_ed_value_block_count, sector.valueBlockCount), fontSize = 10.sp)
         }
     }
 }
 
 @Composable
 private fun JumpPanel(vm: EditorViewModel) {
+    val context = LocalContext.current
     var offset by remember { mutableStateOf("") }
     var block by remember { mutableStateOf("") }
     var sector by remember { mutableStateOf("") }
@@ -1187,15 +1216,15 @@ private fun JumpPanel(vm: EditorViewModel) {
                     val value = offset.trim().let {
                         if (it.startsWith("0x", true)) it.substring(2).toIntOrNull(16) else it.toIntOrNull()
                     }
-                    if (value == null) vm.setError("偏移格式无效") else vm.jumpToOffset(value)
+                    if (value == null) vm.setError(context.getString(R.string.p23_ed_error_invalid_offset)) else vm.jumpToOffset(value)
                 }) { Text(str(R.string.editor_jump_offset_short)) }
                 TextButton(onClick = {
                     val value = block.toIntOrNull()
-                    if (value == null) vm.setError("块号无效") else vm.jumpToBlock(value)
+                    if (value == null) vm.setError(context.getString(R.string.p23_ed_error_invalid_block)) else vm.jumpToBlock(value)
                 }) { Text(str(R.string.editor_jump_block_short)) }
                 TextButton(onClick = {
                     val value = sector.toIntOrNull()
-                    if (value == null) vm.setError("扇区号无效") else vm.jumpToSector(value)
+                    if (value == null) vm.setError(context.getString(R.string.p23_ed_error_invalid_sector)) else vm.jumpToSector(value)
                 }) { Text(str(R.string.editor_jump_sector_short)) }
             }
         },
@@ -1207,18 +1236,24 @@ private fun JumpPanel(vm: EditorViewModel) {
 private fun HistoryPanel(vm: EditorViewModel) {
     val state = vm.state
     val session = state.session
+    val readOnlyLabel = str(if (state.readOnly) R.string.p23_ed_yes else R.string.p23_ed_no)
+    val trailerEditableLabel = str(if (state.allowTrailerEdit) R.string.p23_ed_yes else R.string.p23_ed_no)
     AlertDialog(
         onDismissRequest = { vm.closePanel() },
         title = { Text(str(R.string.editor_history)) },
         text = {
             Column {
                 Text(
-                    text = "可撤销 ${session?.history?.undoCount ?: 0} 步 · 可重做 ${session?.history?.redoCount ?: 0} 步",
+                    text = str(
+                        R.string.p23_ed_history_counts,
+                        session?.history?.undoCount ?: 0,
+                        session?.history?.redoCount ?: 0
+                    ),
                     fontSize = 12.sp
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "只读：${if (state.readOnly) "是" else "否"} · trailer 可编辑：${if (state.allowTrailerEdit) "是" else "否"}",
+                    text = str(R.string.p23_ed_history_permissions, readOnlyLabel, trailerEditableLabel),
                     fontSize = 12.sp
                 )
                 Spacer(Modifier.height(12.dp))
@@ -1242,5 +1277,5 @@ private fun HistoryPanel(vm: EditorViewModel) {
 }
 
 @Composable
-private fun str(@androidx.annotation.StringRes id: Int): String =
-    androidx.compose.ui.res.stringResource(id)
+private fun str(@androidx.annotation.StringRes id: Int, vararg args: Any): String =
+    androidx.compose.ui.res.stringResource(id, *args)

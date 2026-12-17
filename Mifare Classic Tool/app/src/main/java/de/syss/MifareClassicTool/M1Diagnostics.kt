@@ -234,6 +234,7 @@ object M1Diagnostics {
                 }
             }
             sb.appendLine(String.format(
+                java.util.Locale.ROOT,
                 "S%02d  AC=%s GPB=%-2s keyA=%s keyB=%s  %s",
                 s.sectorIndex, ac, s.gpb ?: "--",
                 if (s.trailerReadable) s.keyA else MCReader.NO_KEY,

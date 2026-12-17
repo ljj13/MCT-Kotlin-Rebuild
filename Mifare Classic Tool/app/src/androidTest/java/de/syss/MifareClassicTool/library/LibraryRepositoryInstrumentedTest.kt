@@ -194,4 +194,54 @@ class LibraryRepositoryInstrumentedTest {
         assertEquals("已重命名", cards.getValue(first.id).card.name)
         assertEquals("第二张", cards.getValue(second.id).card.name)
     }
+
+    @Test
+    fun listProjectionAndTrash_keepSnapshotCountsSizesAndCurrentSnapshot() = runBlocking {
+        val card = repo.createCard(name = "投影测试卡", notes = "保留备注")
+        val first = repo.addSnapshotFromText(card.id, sampleDump, SnapshotSource.LIBRARY_CREATE, "v1")
+        assertTrue(first is SnapshotWriteResult.Created)
+        val secondDump = sampleDump + "\n+Sector: 2\n"
+        val second = repo.addSnapshotFromText(card.id, secondDump, SnapshotSource.SAVE_VERSION, "v2")
+        assertTrue(second is SnapshotWriteResult.Created)
+        val current = (second as SnapshotWriteResult.Created).snapshot
+        val expectedBytes = repo.snapshotsOf(card.id).sumOf { it.sizeBytes }
+
+        val item = repo.observeItems().first().single { it.card.id == card.id }
+        assertEquals(2, item.snapshotCount)
+        assertEquals(expectedBytes, item.totalBytes)
+        assertEquals(current.id, item.currentSnapshot?.id)
+        assertEquals(current.sha256, item.currentSnapshot?.sha256)
+        assertNotNull(item.fileType)
+
+        repo.moveToTrash(card.id)
+        assertTrue(repo.observeItems().first().none { it.card.id == card.id })
+        val trashed = repo.observeTrash().first().single { it.card.id == card.id }
+        assertEquals(2, trashed.snapshotCount)
+        assertEquals(expectedBytes, trashed.totalBytes)
+    }
+
+    @Test
+    fun batchRename_changesOnlyNameAndPreservesOtherMetadata() = runBlocking {
+        val card = repo.createCard(name = "原名", notes = "不应被覆盖的备注")
+        repo.updateMetadata(card.id, "原名", "不应被覆盖的备注", null)
+
+        val first = repo.renameCards(listOf(card.id to "新名字"))
+        assertEquals(1, first.succeeded)
+        val renamed = repo.getCard(card.id)!!
+        assertEquals("新名字", renamed.name)
+        assertEquals("不应被覆盖的备注", renamed.notes)
+
+        // 同名操作是幂等跳过；不得误报成功或写入第二条记录。
+        val second = repo.renameCards(listOf(card.id to "新名字"))
+        assertEquals(0, second.succeeded)
+        assertEquals(1, second.skipped)
+        assertTrue(second.failed.isEmpty())
+
+        // 回收站条目不能被批量改名。
+        repo.moveToTrash(card.id)
+        val trashed = repo.renameCards(listOf(card.id to "不应写入"))
+        assertEquals(0, trashed.succeeded)
+        assertEquals(1, trashed.failed.size)
+        assertEquals("新名字", repo.getCard(card.id)!!.name)
+    }
 }
