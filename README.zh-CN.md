@@ -63,13 +63,15 @@
 - 资料库摘要改用 SQL 聚合，活动快照批量重命名改为带条件的直接更新；路径规范化与十六进制编码
   减少重复分配，规模基准中批量重命名中位耗时下降约 20%–34%。
 - 草稿持久化移出 `onCleared` 主线程路径；生命周期不受限的 ViewModel 不再通过 lazy Repository
-  持有 Activity Context。
+  持有 Activity Context。草稿改为原子替换，并增加写入中断保留旧版、损坏草稿和源文件外部修改恢复测试。
 - 收紧 Android 12+ exported 规则、NFC 硬件标记为可选、补充单色启动图标及备份排除规则；
   HCE 诊断继续仅在 Debug 变体保留。
 - 补充专业编辑器、Diff 2.0、HCE 诊断、资料库详情/备份/回收站/迁入/比对对话框及脱敏报告正文的
   简体中文、繁体中文与英文资源。
+- 最终候选检查：JVM 222 项、API 36 Android instrumentation 86 项；并在 API 21、23、29、31、35、36
+  完成代表性启动、SAF 或工具检查。Lint 为 0 errors / 91 warnings；Release R8 维持暂缓。
 - 当前为未发布候选：版本 `1.4.0`（`82`），尚未合并 `master` 或发布 GitHub Release。实测数据、
-  回归结果与遗留限制见 `TASK_REPORT.md`。
+  回归结果与遗留限制见 `TASK_REPORT.md`；正式签名交接至 Windows 签名环境。
 
 **专业编辑器**（`v1.2.0`）
 

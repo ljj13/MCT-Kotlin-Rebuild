@@ -63,13 +63,18 @@ An Android NFC app for reading, writing and analyzing MIFARE Classic RFID tags â
 - SQL-aggregated library summaries and direct conditional snapshot renames reduce batch rename and
   large-library overhead; path canonicalization and hexadecimal encoding avoid repeated allocations.
 - Draft persistence moved off the main-thread `onCleared` path; lifecycle-unbounded ViewModels no
-  longer retain Activity contexts through lazy repository getters.
+  longer retain Activity contexts through lazy repository getters. Drafts now use atomic replacement
+  with recovery tests for interrupted writes, corrupt entries and external source changes.
 - Android 12+ exported rules tightened, NFC hardware marked optional, launcher monochrome layer
   added, backup extraction rules declared, and HCE diagnostics remain Debug-only.
 - Additional Simplified Chinese, Traditional Chinese and English resources cover editor, Diff 2.0,
   HCE diagnostics, library detail/backup/trash/import/compare dialogs and sanitized report bodies.
+- Final candidate checks: 222 JVM tests, 86 Android instrumentation tests on API 36, and
+  representative launch/SAF/tool checks on API 21, 23, 29, 31, 35 and 36. Lint is 0 errors /
+  91 warnings; Release R8 remains deferred.
 - Unreleased candidate: version `1.4.0` (`82`), not yet merged to `master` or published as a
-  GitHub Release. See `TASK_REPORT.md` for measured results and remaining limitations.
+  GitHub Release; production signing is handed off to the Windows signing environment. See
+  `TASK_REPORT.md` for measured results and remaining limitations.
 
 **Professional Editor** (`v1.2.0`)
 

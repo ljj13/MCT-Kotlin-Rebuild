@@ -21,13 +21,6 @@
 
 <resources>
     <!-- TODO: this is uncategorized -->
-    <string name="hint_staging_block">暂存块</string>
-    <string name="hint_destination_block">目标块</string>
-    <string name="hint_value_decimal">值（32 位整数）</string>
-    <string name="hint_address_hex">地址（十六进制）</string>
-    <string name="btn_execute_transfer_restore">执行传输与恢复</string>
-
-
     <!-- Common stuff -->
     <string name="app_name">MIFARE Classic Tool</string>
     <string name="app_version">App 版本</string>
@@ -80,11 +73,8 @@
     <string name="text_ac_read">读块</string>
     <string name="text_ac_write">写块</string>
     <string name="text_ac_incr">增值</string>
-    <string name="text_ac_decr">减值 / 转移 / 恢复</string>
     <string name="text_ac_pos">位置</string>
     <string name="text_ac_error">错误：未知配置</string>
-    <string name="text_vb_location">位置</string>
-    <string name="text_vb_value">值</string>
     <string name="text_vb_orig">原始值</string>
     <string name="text_vb_as_int_decoded">整数形式</string>
     <string name="text_sector_range">创建扇区映射</string>
@@ -136,17 +126,10 @@
     <string name="text_option_info">选项信息</string>
     <string name="text_static_ac_default">08778F</string>
     <string name="text_no_key_io_error">未发现密钥（或死扇区）</string>
-    <string name="text_ac_label">访问控制</string>
-    <string name="text_block_0">块 0 (0-4)</string>
-    <string name="text_block_1">块 1 (5-9)</string>
-    <string name="text_block_2">块 2 (10-14)</string>
-    <string name="text_block_3">块 3 (15) - 扇区尾部</string>
     <string name="text_step_1_sector_trailer">步骤 1：选择扇区尾部访问控制条件</string>
     <string name="text_step_2_data_blocks">步骤 2：选择数据块访问控制条件</string>
     <string name="text_dump_1">转储 1 (A)：</string>
     <string name="text_dump_2">转储 2 (B)：</string>
-    <string name="text_a">A：</string>
-    <string name="text_b">B：</string>
     <string name="text_dump_from_editor">转储编辑器</string>
     <string name="text_incr_decr_value_block">增 / 减 值块</string>
     <string name="text_increment">增值</string>
@@ -159,9 +142,6 @@
     <string name="text_bcc">BCC</string>
     <string name="text_clone_uid_info">该工具可以将标签的 UID 克隆到 2 代魔术卡（即 FUID 卡及部分 CUID 卡）。点击信息按钮以获取更多信息。</string>
     <string name="text_uid_to_clone">要克隆的 UID</string>
-    <string name="text_clone_uid_manufacturer_block_rest">块 0 的其余部分</string>
-    <string name="text_write_key">块 0 的写密钥</string>
-    <string name="text_status_log">状态日志</string>
     <string name="text_use_uid_of_scanned_tag">使用已扫描标签的 UID</string>
     <string name="text_block_0_generated">块 0 计算完成</string>
     <string name="text_data_to_write">将写入的数据：</string>
@@ -181,10 +161,8 @@
     <string name="text_choose_dump_file">选择转储文件</string>
     <string name="text_choose_key_file">选择一些密钥文件：</string>
     <string name="text_import_export_tool_info">若已存在同名文件，则该文件将被覆盖。</string>
-    <string name="text_random_uid">随机 UID</string>
     <string name="text_no_uid_logs">UID 日志为空</string>
     <string name="text_not_ascii">非 ASCII 码</string>
-    <string name="text_convert">转换</string>
     <string name="text_ascii">ASCII</string>
     <string name="text_hex">16 进制</string>
     <string name="text_bin">2 进制</string>
@@ -193,7 +171,6 @@
     <string name="text_invalid_ac">无效访问控制条件</string>
     <string name="text_missing_files_update">从 4.0.0 之前的版本更新后丢失了文件？请参考“帮助信息”中的“1.2 Data Storage”。</string>
     <string name="text_more_converter">更多转换器 (联网)</string>
-    <string name="text_enter_file_name">输入文件名</string>
     <string name="text_difference_between_dumps">转储间差异</string>
     <string name="text_choose_language">选择应用语言</string>
     <string name="text_choose_theme">选择主题</string>
@@ -265,7 +242,6 @@
     <string name="action_show_uid_log_tool">UID 日志</string>
     <string name="action_show_data_conversion_tool">转换数据</string>
     <string name="action_compare_dump">比较转储</string>
-    <string name="action_create_new_file">创建新文件</string>
     <string name="action_delete_file">删除文件</string>
     <string name="action_remove_duplicates">删除重复项</string>
     <string name="action_show_preferences">首选项</string>
@@ -274,7 +250,6 @@
     <string name="action_replace">替换</string>
     <string name="action_append">追加</string>
     <string name="action_do_not_show_again">不再显示本消息</string>
-    <string name="action_chose_dump">选择一个转储…</string>
     <string name="action_dont_save">不保存</string>
     <string name="action_save_as_default">保存为默认</string>
     <string name="action_save_keys">保存密钥</string>
@@ -282,7 +257,6 @@
     <string name="action_install_external_nfc">安装“External NFC”App</string>
     <string name="action_start_external_nfc">转到“External NFC”App</string>
     <string name="action_external_nfc_is_running">“External NFC”正在运行</string>
-    <string name="action_clone_uid">计算块 0 并克隆 UID</string>
     <string name="action_calc_sak_atqa">自动计算 SAK 和 ATQA 值</string>
     <string name="action_file_type_mct">.mct (MIFARE Classic Tool)</string>
     <string name="action_file_type_keys">.keys/.dic/.txt (MIFARE Classic Tool, Proxmark)</string>
@@ -294,7 +268,6 @@
     <string name="action_export_dump">导出转储文件</string>
     <string name="action_import_keys">导入密钥</string>
     <string name="action_export_keys">导出密钥</string>
-    <string name="action_import_export_file">导入 / 导出 文件</string>
     <string name="action_backup_all">备份 / 导出全部内容</string>
     <string name="action_generic_converter">数据类型转换器</string>
     <string name="action_multi_purpose_converter">多用途转换器</string>
@@ -342,7 +315,6 @@
     <string name="info_error_writing_value_block">错误：非值块，权限不足或值错误</string>
     <string name="info_write_successful">数据写入完成</string>
     <string name="info_none_key_valid_for_reading">错误：没有效的读密钥</string>
-    <string name="info_not_supported_now">此版本不支持此功能（未来也许会支持…）。</string>
     <string name="info_valid_keys_no_keys">错误：必须至少有一个密钥</string>
     <string name="info_valid_keys_not_hex">错误：一些密钥包含无效数据（非十六进制）</string>
     <string name="info_valid_keys_not_6_byte">错误：一些密钥长度非 6 字节（12 字符）</string>
@@ -385,7 +357,6 @@
     <string name="info_convert_error">错误：无法转换</string>
     <string name="info_incomplete_dump">错误：转储不完整或过大</string>
     <string name="info_error_reading_file">错误：无法读取文件</string>
-    <string name="info_random_uid">生成的随机 UID</string>
     <string name="info_invalid_key_file">错误：无效的密钥文件</string>
     <string name="info_backup_created">已创建备份</string>
     <string name="info_backup_error">创建完整备份时出现了错误</string>
@@ -419,7 +390,6 @@
     <string name="dialog_first_run_title">警告</string>
     <string name="dialog_first_run">本 App 针对至少基本熟悉 MIFARE Classic 技术的用户。App 需进行底层操作，因此，几乎所有的数据输入和输出都是十六进制。同样重要的是，你必须明白自己在做什么。例如，若将数据写入标签，或将错误数据写入特定的块，可能会对标签造成不可修复的损坏。\n\n<b>更多的信息和帮助请查看“帮助信息”</b></string>
     <string name="dialog_write_issues_title">写入出现问题</string>
-    <string name="dialog_write_issues">检测到了影响写入的问题。请核对下面列表中的全部内容！</string>
     <string name="dialog_tools_menu_title">可用的工具</string>
     <string name="dialog_wait_write_tag_title">写入中…</string>
     <string name="dialog_wait_write_tag">写标签…\n（不要移除标签）</string>
@@ -430,21 +400,7 @@
     <string name="dialog_static_ac"><b>用选定的条件替换转储中的所有访问控制条件。</b>\n\n若转储文件包含对于标签永久存在的访问控制条件，这会很有用。若读卡器没有检查它们，则可以轻松地使标签能重复使用。\n\n<b>警告：写错数据可能会对标签造成无法挽回的损害。</b></string>
     <string name="dialog_choose_ac_title">选定访问条件</string>
     <string name="dialog_write_sectors_title">写扇区</string>
-    <string name="dialog_write_sectors">选择你想写的扇区：</string>
     <string name="dialog_about_mct_title">关于 MCT</string>
-    <string name="dialog_about_mct">
-        <![CDATA[
-        &#8226; 版本：%1$s<br />
-        &#8226; 许可证：<a href="https://www.gnu.org/licenses/gpl-3.0.txt">GPLv3</a><br />
-        &#8226; 项目主页：<a href="https://github.com/ikarus23/MifareClassicTool">MCT on GitHub</a><br />
-        &#8226; 应用评分：<a href="market://details?id=de.syss.MifareClassicTool">去谷歌商店</a><br />
-        &#8226; 捐赠：<a href="market://details?id=de.syss.MifareClassicToolDonate">去谷歌商店</a></b><br /><br />
-        有用的信息：<br />
-        &#8226; <a href="https://github.com/ikarus23/MifareClassicTool/issues">Bug 提交处</a><br />
-        &#8226; <a href="https://raw.github.com/ikarus23/MifareClassicTool/master/CHANGELOG.txt">更新日志 / 历史版本</a><br />
-        &#8226; <a href="http://publications.icaria.de/mct/">文档，安装包等</a><br />
-        &#8226; <a href="http://www.proxmark.org/forum/viewtopic.php?id=1535">Proxmark 论坛</a><br /><br />MIFARE&reg; 为 NXP Semiconductors 的注册商标。]]>
-    </string>
     <string name="dialog_auto_reconnect_title">自动重连</string>
     <string name="dialog_auto_reconnect">密钥映射过程中，若出现连接丢失（天线问题、超时等），该 App 将尝试重新连接（间隔 500ms）直到成功。\n\n<b>若在密钥映射过程中遇到问题，这也许有用。然而，这也可能导致 MCT 行为异常。</b>\n\n对某些已知问题，本设置也许有用：\n&#8226; 特殊标签（例如 smartMX）</string>
     <string name="dialog_retry_authentication_title">重试身份验证</string>
@@ -487,8 +443,6 @@
     <string name="hint_int_423">如：423</string>
     <string name="hint_custom_sector_count">如 1K: 16</string>
     <string name="hint_custom_retry_authentication_count">重试次数</string>
-    <string name="hint_key">HEX, 每行 6 字节</string>
-
     <!-- UI 2.0 Strings (Chinese) -->
     <string name="text_language_follow_system">跟随系统</string>
     <string name="pref_group_rf_and_auth">读写通信与认证设置</string>
@@ -502,32 +456,22 @@
     <string name="pref_language_dialog_title">选择应用语言</string>
     <string name="about_section_app_info">应用信息</string>
     <string name="about_section_opensource">开源项目</string>
-    <string name="about_section_help_support">帮助与支持</string>
     <string name="about_upstream_title">上游原始项目</string>
     <string name="about_upstream_author">原作者：Gerhard Klostermeier (v4.3.1)</string>
     <string name="about_fork_title">Kotlin 现代化重构项目</string>
     <string name="about_fork_desc">基于 Kotlin + Jetpack Compose 的 UI 2.0 现代重构版</string>
     <string name="about_license_title">开源许可证</string>
     <string name="about_license_desc">GNU 通用公共许可证 v3.0 (GPLv3)</string>
-    <string name="about_github_title">GitHub 源码仓库</string>
-    <string name="about_fork_repo_title">当前重构仓库 (MCT Kotlin Fork)</string>
     <string name="about_upstream_repo_title">上游原版仓库 (ikarus23 / v4.3.1)</string>
     <string name="about_fork_issues_title">Fork 问题反馈与建议</string>
     <string name="about_upstream_changelog_title">上游更新日志 (v4.3.1)</string>
     <string name="about_upstream_release_title">上游 Release 标签 (4.3.1)</string>
-    <string name="about_issues_title">问题反馈与 Bug 提交</string>
-    <string name="about_changelog_title">更新日志与历史版本</string>
     <string name="about_docs_title">使用文档与 Proxmark 社区</string>
     <string name="about_disclaimer">MIFARE 是 NXP Semiconductors 的注册商标。</string>
     <string name="home_action_read_tag_desc">认证并读取转储</string>
     <string name="home_action_write_tag_desc">写入、克隆或格式化</string>
     <string name="home_group_manage">文件与转储管理</string>
     <string name="home_group_tools">工具箱与帮助</string>
-    <string name="home_action_open_tools">工具箱</string>
-    <string name="home_action_open_tools_desc">NFC 计算器与数据转换工具集</string>
-    <string name="home_action_import_export">导入 / 导出</string>
-    <string name="home_action_import_export_desc">转储与密钥文件备份管理</string>
-    <string name="home_action_uid_log">UID 日志</string>
     <string name="home_action_uid_log_desc">历史已读取标签 UID 记录</string>
     <string name="nfc_status_ready_title">NFC 已就绪</string>
     <string name="nfc_status_ready_desc">贴附 MIFARE Classic 卡片即可读取转储</string>
@@ -535,8 +479,6 @@
     <string name="nfc_status_disabled_desc">请在系统设置中开启 NFC 开关</string>
     <string name="nfc_status_editor_title">仅编辑器模式</string>
     <string name="nfc_status_editor_desc">NFC 未启用，支持转储与密钥离线编辑</string>
-    <string name="nfc_status_unsupported_title">设备不支持 MIFARE Classic</string>
-    <string name="nfc_status_unsupported_desc">设备硬件缺少 MIFARE Classic 控制器支持</string>
     <string name="nfc_status_enable_button">去开启</string>
     <string name="dialog_clear_uid_log">确定要清除所有 UID 日志吗？此操作无法撤销。</string>
     <string name="dialog_delete_file">确定要删除文件 \"%1$s\" 吗？此操作无法撤销。</string>
@@ -571,7 +513,6 @@
     <string name="diff_semantic_expand">展开</string>
     <string name="diff_semantic_collapse">收起</string>
     <string name="diff_semantic_copy">复制报告</string>
-    <string name="diff_semantic_copied">语义对比报告已复制</string>
     <string name="diff_empty_none">没有不同的扇区（或相同扇区已被隐藏）</string>
     <string name="diff_empty_select">请选择两个转储文件进行对比</string>
     <string name="diff_empty_hint">在上方选择 Dump 1 与 Dump 2。MCT 将逐扇区、逐字节比对，并给出基于证据的语义对比（值块、访问条件）。</string>
@@ -927,7 +868,6 @@
     <string name="p22_integrity_missing_note">缺失文件的快照会在详情页标记为「文件缺失」，不会自动删除记录。</string>
     <string name="p22_integrity_orphan_note">清理孤立文件前请确认不再需要它们；此操作不可撤销。</string>
     <string name="p22_clean_orphans">清理孤立文件</string>
-    <string name="p22_format_unknown">未知</string>
     <string name="p22_capacity_unknown_type">类型未知</string>
     <string name="p22_capacity_sectors_unconfirmed">%1$d 扇区（类型未确认）</string>
     <string name="p22_capacity_summary">%1$s · %2$d 扇区 / %3$d 块</string>

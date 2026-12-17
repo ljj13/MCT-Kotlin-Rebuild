@@ -56,4 +56,5 @@
     <string name="p23_ed_history_permissions">唯讀：%1$s · trailer 可編輯：%2$s</string>
     <string name="p23_ed_yes">是</string>
     <string name="p23_ed_no">否</string>
+    <string name="p23_ed_draft_save_failed">草稿儲存失敗，請檢查可用儲存空間；上一份已儲存草稿仍然保留。</string>
 </resources>

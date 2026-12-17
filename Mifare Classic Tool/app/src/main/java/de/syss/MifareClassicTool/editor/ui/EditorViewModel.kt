@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.editor.domain.DataInspector
 import de.syss.MifareClassicTool.editor.domain.DumpDocumentCodec
 import de.syss.MifareClassicTool.editor.domain.EditResult
@@ -530,7 +531,14 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             lines = session.document.toLines().toList(),
             dirty = session.isDirty
         )
-        persistenceScope.launch { draftStore.save(draft) }
+        persistenceScope.launch {
+            val saved = runCatching { draftStore.save(draft) }.getOrDefault(false)
+            if (!saved) {
+                scope.launch {
+                    state = state.copy(error = context.getString(R.string.p23_ed_draft_save_failed))
+                }
+            }
+        }
     }
 
     fun requestExit() {

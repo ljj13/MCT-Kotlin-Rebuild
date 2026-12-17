@@ -577,7 +577,7 @@ open class Common : Application() {
                             Log.d(
                                 LOG_TAG,
                                 "Error: Could not enable the NFC foreground" +
-                                        "dispatch system. The activity was not in foreground."
+                                        " dispatch system. The activity was not in foreground."
                             )
                         }
                         else -> throw ex
@@ -599,7 +599,7 @@ open class Common : Application() {
                     Log.d(
                         LOG_TAG,
                         "Error: Could not disable the NFC foreground" +
-                                "dispatch system. The activity was not in foreground."
+                                " dispatch system. The activity was not in foreground."
                     )
                 }
             }

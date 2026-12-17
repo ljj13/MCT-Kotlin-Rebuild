@@ -49,11 +49,13 @@ data class EditorDraft(
  * - 每个草稿一个 `.json` 文件，文件名即文档 ID。
  * - 不依赖 Bundle：进程被杀后仍可通过 [list] 发现并恢复。
  */
-class EditorDraftStore(context: Context) {
+class EditorDraftStore(private val rootDir: File) {
 
-    private val appContext = context.applicationContext
+    constructor(context: Context) : this(
+        File(context.applicationContext.filesDir, "MifareClassicTool/editor-drafts")
+    )
 
-    private fun dir(): File = File(appContext.filesDir, "MifareClassicTool/editor-drafts").apply { mkdirs() }
+    private fun dir(): File = rootDir.apply { mkdirs() }
 
     fun fileOf(id: String): File = File(dir(), "$id.json")
 

@@ -13,16 +13,19 @@
 - 资料库列表查询改为 SQL 聚合投影，活动快照批量重命名改为单条条件更新；路径规范化结果缓存，
   SHA-256 十六进制编码避免重复对象分配。
 - 编辑器退出清理由主线程写盘迁移到受控应用级协程，降低大草稿退出卡顿风险。
+- 草稿存储改为临时文件原子替换；新增中断写入保留旧版、损坏草稿隔离、过期清理与源文件外部修改测试。
 - Diff 2.0 / 分析 ViewModel 去除对 Activity Context 的长期持有；资料库分析与批量任务生命周期收敛。
 - AndroidManifest 补充 `dataExtractionRules`、`fullBackupContent=false`、NFC 可选、移除
   Activity alias 非法 launchMode，并增加启动图标 monochrome 层。
 - 资料库详情、备份、回收站、迁入/比对对话框，以及专业编辑器、Diff 2.0、HCE 诊断页面补齐
   英文 / 简体中文 / 繁体中文资源；报告正文按系统 Locale 输出三语。
+- 修正英文默认资源、PendingIntent 安全构造与未引用资源；最终 Lint 为 0 errors / 91 warnings。
 
 ### 测试与基准
 
-- 仅使用合成数据与 Android 16（API 36）模拟器；未触碰实体 NFC。
-- 规模基准与回归结果见 `TASK_REPORT.md`；版本号 `1.4.0`（82）。
+- 仅使用合成数据与模拟器，未触碰实体 NFC；最终 JVM 222 项、API 36 instrumentation 86 项通过，
+  API 21/23/29/31/35/36 完成代表性运行检查。
+- 规模基准、API 矩阵、签名交接与遗留限制见 `TASK_REPORT.md`；版本号 `1.4.0`（82），当前为无正式签名候选。
 
 ---
 
