@@ -75,11 +75,14 @@ data class LibraryStatsSnapshot(
 object ReportSanitizer {
     const val PLACEHOLDER = "[已脱敏]"
 
-    // 连续 8+ 位 hex（完整 4 字节 UID 起），或空格/冒号分隔的 4+ 字节序列。
+    // 连续 8+ 位 hex（完整 4 字节 UID 起），或同一分隔符（空格/冒号/连字符）分隔的 4+ 字节序列。
+    // 分隔符必须一致，避免把 `2025-01-01 00:00:00` 这类 ISO/UTC 时间戳误判成字节序列。
     private val contiguousHex = Regex("(?i)(?<![0-9a-z])(?:[0-9a-f]{8,})(?![0-9a-z])")
-    private val spacedBytes = Regex("(?i)(?<![0-9a-z])(?:[0-9a-f]{2}[ :]){3,}[0-9a-f]{2}(?![0-9a-z])")
+    private val spacedBytes = Regex(
+        "(?i)(?<![0-9a-z])(?:(?:[0-9a-f]{2}:){3,}[0-9a-f]{2}|(?:[0-9a-f]{2}-){3,}[0-9a-f]{2}|(?:[0-9a-f]{2} ){3,}[0-9a-f]{2})(?![0-9a-z])"
+    )
     private val labelledSecret = Regex(
-        "(?i)\\b(uid|key\\s*[ab]?|key|secret|token|password|passwd|credential|pwd)\\s*[:=：]\\s*([^\\s,;，；]+)((?:\\s+[^\\s,;，；]+){0,15})"
+        "(?i)(?<![0-9a-z_])(uid|key\\s*[ab]?|key|secret|token|password|passwd|credential|pwd)\\s*[:=：]\\s*([^\\s,;，；]+)((?:[ \\t]+[^\\s,;，；]+){0,15})"
     )
 
     fun text(raw: String): String {
@@ -276,7 +279,7 @@ object ReportCenter {
                     rows = issues.map { record ->
                         listOf(
                             ReportSanitizer.subject(labels[record.snapshotId] ?: "未知资料"),
-                            record.snapshotId.take(8),
+                            ReportSanitizer.text(record.snapshotId.take(8)),
                             integrityLabel(record.status),
                             ReportSanitizer.shortDigest(record.expectedSha256),
                             ReportSanitizer.shortDigest(record.actualSha256)
@@ -427,7 +430,8 @@ object ReportCenter {
         generatedAt: Long = System.currentTimeMillis(),
         groupName: String? = null
     ): ReportDocument {
-        val isGroup = !groupName.isNullOrBlank()
+        val effectiveGroupName = groupName?.takeIf { it.isNotBlank() }
+        val isGroup = effectiveGroupName != null
         val sections = ArrayList<ReportSection>()
         sections += ReportSection(
             title = "健康检查汇总",
@@ -482,7 +486,7 @@ object ReportCenter {
         return ReportDocument(
             type = type,
             title = if (isGroup) ReportType.GROUP_HEALTH.title else "批量文件健康统计报告",
-            subject = ReportSanitizer.subject(groupName ?: "本地文件批量健康检查"),
+            subject = ReportSanitizer.subject(effectiveGroupName ?: "本地文件批量健康检查"),
             generatedAt = generatedAt,
             sections = sections
         )
@@ -557,19 +561,19 @@ object ReportCenter {
             if (section.fields.isNotEmpty()) {
                 appendLine("<dl>")
                 section.fields.forEach { field ->
-                    appendLine("<dt>${esc(field.label)}</dt><dd>${esc(field.value)}</dd>")
+                    appendLine("<dt>${escMultiline(field.label)}</dt><dd>${escMultiline(field.value)}</dd>")
                 }
                 appendLine("</dl>")
             }
             section.paragraphs.forEach { paragraph ->
-                appendLine("<p>${esc(paragraph).replace("\n", "<br>")}</p>")
+                appendLine("<p>${escMultiline(paragraph)}</p>")
             }
             section.table?.let { table ->
                 appendLine("<div class=\"table-wrap\"><table><thead><tr>")
-                table.headers.forEach { appendLine("<th scope=\"col\">${esc(it)}</th>") }
+                table.headers.forEach { appendLine("<th scope=\"col\">${escMultiline(it)}</th>") }
                 appendLine("</tr></thead><tbody>")
                 table.rows.forEach { row ->
-                    appendLine("<tr>" + row.joinToString("") { "<td>${esc(it)}</td>" } + "</tr>")
+                    appendLine("<tr>" + row.joinToString("") { "<td>${escMultiline(it)}</td>" } + "</tr>")
                 }
                 appendLine("</tbody></table></div>")
             }
@@ -582,6 +586,8 @@ object ReportCenter {
     private fun esc(raw: String): String = ReportSanitizer.text(raw)
         .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         .replace("\"", "&quot;").replace("'", "&#39;")
+
+    private fun escMultiline(raw: String): String = esc(raw).replace("\n", "<br>")
 
     fun json(doc: ReportDocument): String = buildString {
         appendLine("{")

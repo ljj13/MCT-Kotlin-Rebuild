@@ -146,7 +146,8 @@ private fun LibraryAnalysisRoute(vm: LibraryAnalysisViewModel, onBack: () -> Uni
                 ActivityResultContracts.CreateDocument(export.mimeType)
             ) { uri -> vm.completeExport(uri) }
             LaunchedEffect(export.nonce) {
-                runCatching { exportLauncher.launch(export.fileName) }.onFailure { vm.completeExport(null) }
+                val request = vm.consumeExportForLaunch(export.nonce) ?: return@LaunchedEffect
+                runCatching { exportLauncher.launch(request.fileName) }.onFailure { vm.completeExport(null) }
             }
         }
     }

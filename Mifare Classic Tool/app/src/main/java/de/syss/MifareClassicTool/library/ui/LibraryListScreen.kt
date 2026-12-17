@@ -317,15 +317,12 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
 
     if (showNewDialog) {
         NewCardDialog(
-            folders = state.folders.map { it.name },
+            folders = state.folders.map { it.id to it.name },
             onDismiss = { showNewDialog = false },
-            onConfirm = { name, notes, folderName ->
-                vm.createCard(name, notes, folderId = null) { id ->
+            onConfirm = { name, notes, folderId ->
+                vm.createCard(name, notes, folderId = folderId) { id ->
                     showNewDialog = false
                     CardDetailActivity.start(context, id)
-                }
-                if (folderName != null) {
-                    // 分组名 → id 的解析由详情页的"分组"操作完成，避免在此处额外往返。
                 }
             }
         )
@@ -382,12 +379,15 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
         )
     }
     if (showRename) {
+        val orderedSelection = state.allItems.filter { it.card.id in opState.selectedIds }
+        val reservedNames = state.allItems.filter { it.card.id !in opState.selectedIds }.map { it.card.name }
         BatchRenameDialog(
-            selectedNames = state.allItems.filter { it.card.id in opState.selectedIds }.map { it.card.name },
+            selectedNames = orderedSelection.map { it.card.name },
+            reservedNames = reservedNames,
             onDismiss = { showRename = false },
             onConfirm = { pattern, start, padding ->
                 showRename = false
-                ops.renameSelected(pattern, start, padding)
+                ops.renameSelected(pattern, start, padding, orderedSelection.map { it.card.id })
             }
         )
     }
@@ -690,7 +690,7 @@ private fun EmptyLibrary(filtered: Boolean, onCreate: () -> Unit, onClearFilter:
 
 @Composable
 private fun NewCardDialog(
-    folders: List<String>,
+    folders: List<Pair<String, String>>,
     onDismiss: () -> Unit,
     onConfirm: (String, String, String?) -> Unit
 ) {
@@ -717,7 +717,7 @@ private fun NewCardDialog(
                             FilterChip(
                                 selected = folderIndex == index,
                                 onClick = { folderIndex = index },
-                                label = { Text(folder) }
+                                label = { Text(folder.second) }
                             )
                         }
                     }
@@ -727,7 +727,7 @@ private fun NewCardDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    onConfirm(name.ifBlank { "未命名卡片" }, notes, folders.getOrNull(folderIndex))
+                    onConfirm(name.ifBlank { "未命名卡片" }, notes, folders.getOrNull(folderIndex)?.first)
                 }
             ) { Text("创建") }
         },

@@ -74,6 +74,7 @@ private fun SectionLabel(text: String) {
 @Composable
 internal fun BatchRenameDialog(
     selectedNames: List<String>,
+    reservedNames: List<String>,
     onDismiss: () -> Unit,
     onConfirm: (pattern: String, startIndex: Int, padding: Int) -> Unit
 ) {
@@ -83,9 +84,9 @@ internal fun BatchRenameDialog(
     val start = startText.toIntOrNull()
     val padding = paddingText.toIntOrNull()
     val items = remember(selectedNames) { selectedNames.mapIndexed { i, name -> RenameItem("i$i", name) } }
-    val plan = remember(items, pattern, start, padding) {
+    val plan = remember(items, pattern, start, padding, reservedNames) {
         if (start == null || padding == null) null
-        else BatchRenamePlanner.plan(items, pattern, start, padding)
+        else BatchRenamePlanner.plan(items, pattern, start, padding, reservedNames)
     }
     val invalidNumbers = start == null || start !in 1..999999 || padding == null || padding !in 1..8
     AlertDialog(
@@ -309,15 +310,27 @@ internal fun ImportReviewDialog(
         mutableStateOf(state.entries.mapIndexedNotNull { i, e -> if (!state.loading && e.review.canSave) i else null }.toSet())
     }
     AlertDialog(
-        onDismissRequest = { if (!state.loading) onDismiss() },
-        title = { Text(if (state.loading) "正在校验导入文件" else "导入审阅（${state.entries.size} 个文件）") },
+        onDismissRequest = { if (!state.loading && !state.saving) onDismiss() },
+        title = {
+            Text(
+                when {
+                    state.loading -> "正在校验导入文件"
+                    state.saving -> "正在保存所选导入文件"
+                    else -> "导入审阅（${state.entries.size} 个文件）"
+                }
+            )
+        },
         text = {
             Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState())) {
-                if (state.loading) {
+                if (state.loading || state.saving) {
                     CircularProgressIndicator()
                     Spacer(Modifier.height(8.dp))
-                    Text("已读取并校验 ${state.done} / ${state.total}")
-                    Text("仅读取本地文件进行格式、容量和 SHA-256 校验，尚未写入任何资料。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (state.loading) "已读取并校验 ${state.done} / ${state.total}" else "按已勾选项目逐项保存；取消后已保存项保留")
+                    Text(
+                        if (state.loading) "仅读取本地文件进行格式、容量和 SHA-256 校验，尚未写入任何资料。"
+                        else "正在复核文件摘要并保存；未完成项目不会写入，审阅列表保持不变。",
+                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 } else {
                     Text("只有“可保存”的项目可勾选。疑似重复、格式无效或无法读取的文件不会被保存，也不会被删除。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("相同批次内的重复内容仅第一份可保存；请确认后才会写入。", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -356,13 +369,15 @@ internal fun ImportReviewDialog(
         confirmButton = {
             if (state.loading) {
                 TextButton(onClick = onCancel) { Text("取消读取", color = MaterialTheme.colorScheme.error) }
+            } else if (state.saving) {
+                TextButton(onClick = onCancel) { Text("取消保存", color = MaterialTheme.colorScheme.error) }
             } else {
                 TextButton(enabled = selected.isNotEmpty(), onClick = { onConfirm(selected) }) {
                     Text("确认保存所选（${selected.size}）")
                 }
             }
         },
-        dismissButton = { if (!state.loading) TextButton(onClick = onDismiss) { Text("暂不导入") } }
+        dismissButton = { if (!state.loading && !state.saving) TextButton(onClick = onDismiss) { Text("暂不导入") } }
     )
 }
 

@@ -22,7 +22,8 @@ object FileNamePolicy {
             name.any { it.code < 0x20 || it.code == 0x7F } -> "文件名不能包含控制字符"
             name == "." || name == ".." -> "文件名不能是 . 或 .."
             name.endsWith(".") || name.endsWith(" ") -> "文件名不能以句点或空格结尾"
-            name.length > MAX_NAME_LENGTH -> "文件名不能超过 $MAX_NAME_LENGTH 个字符"
+            name.codePointCount(0, name.length) > MAX_NAME_LENGTH ->
+                "文件名不能超过 $MAX_NAME_LENGTH 个字符"
             else -> null
         }
     }
@@ -57,8 +58,16 @@ object FileNamePolicy {
         var index = 2
         while (true) {
             val suffix = "_$index"
-            val room = MAX_NAME_LENGTH - suffix.length - ext.length
-            val candidate = truncateCodePoints(base, room.coerceAtLeast(1)) + suffix + ext
+            val room = MAX_NAME_LENGTH -
+                suffix.codePointCount(0, suffix.length) -
+                ext.codePointCount(0, ext.length)
+            // 常规情况保留完整扩展名并缩短基名；扩展名本身过长时，
+            // 将序号插入扩展名之前后按上限整体截断，不能生成超过 120 字的名称。
+            val candidate = if (room >= 1) {
+                truncateCodePoints(base, room) + suffix + ext
+            } else {
+                truncateCodePoints(base + suffix + ext, MAX_NAME_LENGTH).trimEnd('.', ' ')
+            }
             if (candidate.lowercase(Locale.ROOT) !in taken) return candidate
             index++
         }
@@ -93,6 +102,7 @@ data class BatchRenamePlan(
 object BatchRenamePlanner {
     const val MAX_PATTERN_LENGTH = 100
     const val MAX_PADDING = 6
+    private val placeholders = Regex("\\{(name|ext|n)\\}")
 
     fun plan(
         items: List<RenameItem>,
@@ -115,10 +125,15 @@ object BatchRenamePlanner {
         val errors = ArrayList<String>()
         items.forEachIndexed { index, item ->
             val n = (startIndex.toLong() + index).toString().padStart(padding, '0')
-            val raw = template
-                .replace("{name}", FileNamePolicy.baseName(item.name))
-                .replace("{ext}", FileNamePolicy.extensionOf(item.name))
-                .replace("{n}", n)
+            // 单次扫描模板：原名称或扩展名里即使含有 "{n}" / "{ext}" 字面量，
+            // 也不能被后续替换再次展开。
+            val raw = placeholders.replace(template) { match ->
+                when (match.groupValues[1]) {
+                    "name" -> FileNamePolicy.baseName(item.name)
+                    "ext" -> FileNamePolicy.extensionOf(item.name)
+                    else -> n
+                }
+            }
             var candidate = FileNamePolicy.sanitize(raw, fallback = "")
             if (candidate.isEmpty()) {
                 errors += "第 ${index + 1} 项：生成的名称为空"
@@ -131,7 +146,7 @@ object BatchRenamePlanner {
             }
             val lower = candidate.lowercase(Locale.ROOT)
             if (lower in reserved || lower in seen) {
-                errors += "第 ${index + 1} 项：生成的文件名与已有资料或其他选中项重复"
+                errors += "第 ${index + 1} 项：生成的文件名“$candidate”与已有资料或其他选中项重复"
                 return@forEachIndexed
             }
             seen += lower
@@ -364,7 +379,12 @@ object BulkImportAdmission {
                 ImportAdmission.INVALID, analysis.formatCheck.message
             )
         }
-        val duplicateNames = existingHashToCardNames[analysis.contentSha256.lowercase(Locale.ROOT)].orEmpty().distinct()
+        val contentHash = analysis.contentSha256.lowercase(Locale.ROOT)
+        val duplicateNames = existingHashToCardNames.asSequence()
+            .filter { it.key.lowercase(Locale.ROOT) == contentHash }
+            .flatMap { it.value.asSequence() }
+            .distinct()
+            .toList()
         if (duplicateNames.isNotEmpty()) {
             return ImportCandidateReview(
                 safeName, bytes.size.toLong(), analysis.contentSha256, analysis.format.label,

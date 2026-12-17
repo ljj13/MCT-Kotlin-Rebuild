@@ -200,6 +200,25 @@ object LocalFileAnalyzer {
     private val trailingStarBlock = Regex("^([0-9A-Fa-f]{32})\\*$")
     private val binaryCapacities = mapOf(320 to 20, 1024 to 64, 2048 to 128, 4096 to 256)
 
+    /**
+     * 将已验证容量的原始 MFD 镜像无损映射为编辑器可解析的扇区/块文本。
+     * 仅接受 320 / 1024 / 2048 / 4096 字节的标准布局；其他长度返回 null，
+     * 由调用方明确拒绝比较，绝不按猜测的布局截断或补零。
+     */
+    fun binaryDumpLines(bytes: ByteArray): Array<String>? {
+        val blocks = binaryCapacities[bytes.size] ?: return null
+        val out = ArrayList<String>(blocks + 40)
+        var offset = 0
+        for ((sector, count) in expectedLayout(blocks)) {
+            out += "+Sector: $sector"
+            repeat(count) {
+                out += DumpDocumentCodec.bytesToHex(bytes.copyOfRange(offset, offset + 16))
+                offset += 16
+            }
+        }
+        return if (offset == bytes.size) out.toTypedArray() else null
+    }
+
     fun analyze(
         fileName: String,
         bytes: ByteArray,
@@ -230,10 +249,10 @@ object LocalFileAnalyzer {
             if (knownCapacity == null) {
                 return FileAnalysis(
                     id = id, fileName = safeName, format = format, formatCheck = check,
-                    fileSizeBytes = bytes.size.toLong(), capacityBytes = bytes.size.toLong(),
+                    fileSizeBytes = bytes.size.toLong(), capacityBytes = 0L,
                     capacityBlocks = 0, sectorCount = 0,
                     readBlocks = 0, unreadBlocks = 0, unknownBlocks = 0, anomalyBlocks = 0,
-                    readBytes = 0L, unreadBytes = 0L, unknownBytes = bytes.size.toLong(), anomalyBytes = 0L,
+                    readBytes = 0L, unreadBytes = 0L, unknownBytes = 0L, anomalyBytes = 0L,
                     sectors = emptyList(), anomalies = emptyList(), health = FileHealth.UNVERIFIED_FORMAT,
                     contentSha256 = sha, cardKindLabel = "未验证（非文本结构）", history = history
                 )
@@ -307,6 +326,26 @@ object LocalFileAnalyzer {
                     sector = sector.sectorIndex,
                     message = "扇区 ${sector.sectorIndex} 的访问条件位无法解码；仅表示访问语义未知，不推断数据损坏"
                 )
+            }
+        }
+        // DumpDocumentCodec 遇到下一个扇区头时会静默结束不完整扇区，不记录 issue；
+        // 分析层已把缺失块计为异常，因此必须同步给出可定位的已确认异常。
+        document.sectors.forEach { sec ->
+            val expected = if (sec.number >= 32) 16 else 4
+            if (sec.blocks.size < expected) {
+                val missingIndex = sec.blocks.size
+                val alreadyReported = anomalies.any {
+                    it.code == "STRUCTURE_INCOMPLETE" && it.sector == sec.number
+                }
+                if (!alreadyReported) {
+                    anomalies += AnalysisAnomaly(
+                        code = "STRUCTURE_INCOMPLETE",
+                        confirmed = true,
+                        sector = sec.number,
+                        blockInSector = missingIndex,
+                        message = "扇区 ${sec.number} 的块数量不足（缺少第 $missingIndex 块），文件可能被截断"
+                    )
+                }
             }
         }
 

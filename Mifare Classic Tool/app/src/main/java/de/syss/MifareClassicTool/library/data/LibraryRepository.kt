@@ -476,7 +476,9 @@ class LibraryRepository(
         val succeeded: Int = 0,
         val failed: List<String> = emptyList(),
         val cancelled: Boolean = false,
-        val skipped: Int = 0
+        val skipped: Int = 0,
+        /** 实际已提交成功的资料 ID；用于仅清理成功项，不能按索引猜测。 */
+        val succeededIds: List<String> = emptyList()
     ) {
         val attempted: Int get() = succeeded + failed.size
         val fullySucceeded: Boolean get() = !cancelled && failed.isEmpty()
@@ -492,12 +494,13 @@ class LibraryRepository(
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): BulkOutcome {
         val failures = ArrayList<String>()
+        val succeededIds = ArrayList<String>()
         var succeeded = 0
         var skipped = 0
         var done = 0
         for ((cardId, newName) in updates) {
             coroutineContext.ensureActive()
-            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + updates.size - done)
+            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + updates.size - done, succeededIds = succeededIds)
             val problem = FileNamePolicy.validate(newName)
             if (problem != null) {
                 failures += "${FileNamePolicy.truncateCodePoints(newName, 24)}：$problem"
@@ -514,6 +517,7 @@ class LibraryRepository(
                             cardType = card.cardType, sectorCount = card.sectorCount, updatedAt = clock()
                         )
                         succeeded++
+                        succeededIds += cardId
                     }
                 } catch (c: kotlinx.coroutines.CancellationException) {
                     throw c
@@ -524,7 +528,7 @@ class LibraryRepository(
             done++
             onProgress(done, updates.size)
         }
-        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped)
+        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped, succeededIds = succeededIds)
     }
 
     /** 批量标签：按名称查找或创建标签；ADD / REMOVE / REPLACE 为显式用户选择。 */
@@ -541,11 +545,13 @@ class LibraryRepository(
             return BulkOutcome(failed = listOf("请至少选择一个标签"))
         }
         val tagIds = LinkedHashSet<String>()
+        val creatingTag = mode != TagBatchMode.REMOVE
         for (raw in tagNames) {
             val clean = raw.trim()
             if (clean.isEmpty()) continue
             if (clean.length > 40) return BulkOutcome(failed = listOf("标签名称不能超过 40 个字符：${clean.take(40)}"))
             val existing = tags.findByName(clean)
+            if (existing == null && !creatingTag) continue
             val tag = existing ?: TagEntity(id = idFactory(), name = clean, color = 0, createdAt = clock()).also {
                 tags.upsert(it)
                 onTagCreated(it)
@@ -553,12 +559,14 @@ class LibraryRepository(
             tagIds += tag.id
         }
         val failures = ArrayList<String>()
+        val succeededIds = ArrayList<String>()
         var succeeded = 0
         var skipped = 0
         var done = 0
-        for (id in cardIds.distinct()) {
+        val ids = cardIds.distinct()
+        for (id in ids) {
             coroutineContext.ensureActive()
-            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + cardIds.distinct().size - done)
+            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + ids.size - done, succeededIds = succeededIds)
             try {
                 val card = cards.getById(id)
                 if (card == null || card.deletedAt != null) {
@@ -576,6 +584,7 @@ class LibraryRepository(
                             cardType = card.cardType, sectorCount = card.sectorCount, updatedAt = clock()
                         )
                         succeeded++
+                        succeededIds += id
                     } else {
                         skipped++
                     }
@@ -586,9 +595,9 @@ class LibraryRepository(
                 failures += "资料 ${id.take(8)}：${t.message ?: "标签更新失败"}"
             }
             done++
-            onProgress(done, cardIds.distinct().size)
+            onProgress(done, ids.size)
         }
-        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped)
+        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped, succeededIds = succeededIds)
     }
 
     suspend fun applyNotesBatch(
@@ -600,13 +609,14 @@ class LibraryRepository(
     ): BulkOutcome {
         if (cardIds.isEmpty()) return BulkOutcome(failed = listOf("没有选中的资料"))
         val failures = ArrayList<String>()
+        val succeededIds = ArrayList<String>()
         var succeeded = 0
         var skipped = 0
         var done = 0
         val ids = cardIds.distinct()
         for (id in ids) {
             coroutineContext.ensureActive()
-            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + ids.size - done)
+            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + ids.size - done, succeededIds = succeededIds)
             try {
                 val card = cards.getById(id)
                 if (card == null || card.deletedAt != null) {
@@ -621,6 +631,7 @@ class LibraryRepository(
                             cardType = card.cardType, sectorCount = card.sectorCount, updatedAt = clock()
                         )
                         succeeded++
+                        succeededIds += id
                     }
                 }
             } catch (c: kotlinx.coroutines.CancellationException) {
@@ -631,7 +642,7 @@ class LibraryRepository(
             done++
             onProgress(done, ids.size)
         }
-        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped)
+        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped, succeededIds = succeededIds)
     }
 
     /**
@@ -685,13 +696,14 @@ class LibraryRepository(
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): BulkOutcome {
         val failures = ArrayList<String>()
+        val succeededIds = ArrayList<String>()
         var succeeded = 0
         var skipped = 0
         val ids = cardIds.distinct()
         var done = 0
         for (id in ids) {
             coroutineContext.ensureActive()
-            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + ids.size - done)
+            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + ids.size - done, succeededIds = succeededIds)
             try {
                 val card = cards.getById(id)
                 when {
@@ -700,6 +712,7 @@ class LibraryRepository(
                     else -> {
                         cards.setDeletedAt(id, clock())
                         succeeded++
+                        succeededIds += id
                     }
                 }
             } catch (c: kotlinx.coroutines.CancellationException) {
@@ -710,7 +723,7 @@ class LibraryRepository(
             done++
             onProgress(done, ids.size)
         }
-        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped)
+        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped, succeededIds = succeededIds)
     }
 
     /** 从回收站恢复。 */
@@ -720,13 +733,14 @@ class LibraryRepository(
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): BulkOutcome {
         val failures = ArrayList<String>()
+        val succeededIds = ArrayList<String>()
         var succeeded = 0
         var skipped = 0
         val ids = cardIds.distinct()
         var done = 0
         for (id in ids) {
             coroutineContext.ensureActive()
-            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + ids.size - done)
+            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + ids.size - done, succeededIds = succeededIds)
             try {
                 val card = cards.getById(id)
                 when {
@@ -735,6 +749,7 @@ class LibraryRepository(
                     else -> {
                         cards.setDeletedAt(id, null)
                         succeeded++
+                        succeededIds += id
                     }
                 }
             } catch (c: kotlinx.coroutines.CancellationException) {
@@ -745,7 +760,7 @@ class LibraryRepository(
             done++
             onProgress(done, ids.size)
         }
-        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped)
+        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped, succeededIds = succeededIds)
     }
 
     /**
@@ -758,13 +773,14 @@ class LibraryRepository(
         onProgress: (Int, Int) -> Unit = { _, _ -> }
     ): BulkOutcome {
         val failures = ArrayList<String>()
+        val succeededIds = ArrayList<String>()
         var succeeded = 0
         var skipped = 0
         val ids = cardIds.distinct()
         var done = 0
         for (id in ids) {
             coroutineContext.ensureActive()
-            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + ids.size - done)
+            if (isCancelled()) return BulkOutcome(succeeded, failures, cancelled = true, skipped = skipped + ids.size - done, succeededIds = succeededIds)
             try {
                 val card = cards.getById(id)
                 when {
@@ -773,6 +789,7 @@ class LibraryRepository(
                     else -> {
                         purgeCard(id)
                         succeeded++
+                        succeededIds += id
                     }
                 }
             } catch (c: kotlinx.coroutines.CancellationException) {
@@ -783,7 +800,7 @@ class LibraryRepository(
             done++
             onProgress(done, ids.size)
         }
-        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped)
+        return BulkOutcome(succeeded, failures, cancelled = false, skipped = skipped, succeededIds = succeededIds)
     }
 
     /**

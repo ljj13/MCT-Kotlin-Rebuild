@@ -18,6 +18,7 @@ import de.syss.MifareClassicTool.library.data.LibraryRepository
 import de.syss.MifareClassicTool.library.domain.SnapshotSource
 import de.syss.MifareClassicTool.library.domain.SnapshotWriteResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -52,6 +53,7 @@ data class ImportReviewEntry(
 
 data class ImportReviewState(
     val loading: Boolean = true,
+    val saving: Boolean = false,
     val done: Int = 0,
     val total: Int = 0,
     val entries: List<ImportReviewEntry> = emptyList()
@@ -124,7 +126,8 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
     }
 
     fun dismissImportReview() {
-        if (_state.value.importState?.loading == true) return
+        val review = _state.value.importState
+        if (review?.loading == true || review?.saving == true) return
         _state.update { it.copy(importState = null) }
     }
 
@@ -132,7 +135,6 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
 
     fun cancelActive() {
         cancelRequested = true
-        activeJob?.cancel()
     }
 
     // ------------------------- 通用任务壳 -------------------------
@@ -150,7 +152,8 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
         cancelRequested = false
         _state.update { it.copy(operation = OperationUi(title = title, total = total, running = true), error = null) }
         lateinit var job: Job
-        job = viewModelScope.launch {
+        job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            val myJob = coroutineContext[Job]
             try {
                 val finished = block { done, all ->
                     _state.update { s ->
@@ -158,9 +161,11 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                         if (op != null && op.running) s.copy(operation = op.copy(done = done.coerceAtMost(all), total = all)) else s
                     }
                 }
+                if (activeJob !== myJob) return@launch
                 _state.update { it.copy(operation = finished.copy(running = false)) }
-                afterSuccess()
+                if (!finished.cancelled) afterSuccess()
             } catch (c: CancellationException) {
+                if (activeJob !== myJob) return@launch
                 _state.update { s ->
                     s.copy(
                         importState = if (s.importState?.loading == true) null else s.importState,
@@ -173,9 +178,12 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                     )
                 }
             } catch (t: Throwable) {
+                if (activeJob !== myJob) return@launch
                 _state.update { s ->
                     s.copy(
-                        importState = if (s.importState?.loading == true) s.importState?.copy(loading = false) else s.importState,
+                        importState = s.importState?.let { review ->
+                            if (review.loading || review.saving) review.copy(loading = false, saving = false) else review
+                        },
                         operation = s.operation?.let { op ->
                             if (!op.running) op else op.copy(
                                 running = false,
@@ -186,10 +194,11 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                     )
                 }
             } finally {
-                if (activeJob === job) activeJob = null
+                if (activeJob === myJob) activeJob = null
             }
         }
         activeJob = job
+        job.start()
     }
 
     private fun bulkUi(title: String, total: Int, outcome: LibraryRepository.BulkOutcome): OperationUi {
@@ -217,9 +226,10 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
 
     // ------------------------- 批量重命名 / 标签 / 备注 -------------------------
 
-    fun renameSelected(pattern: String, startIndex: Int, padding: Int) {
+    fun renameSelected(pattern: String, startIndex: Int, padding: Int, orderedIds: List<String>) {
         viewModelScope.launch {
-            val cards = activeSelectedIds().mapNotNull { id -> repo.getCard(id) }
+            // 使用界面列表的稳定顺序，保证预览与执行逐项对应。
+            val cards = orderedIds.distinct().mapNotNull { id -> repo.getCard(id) }.filter { it.deletedAt == null }
             if (cards.isEmpty()) { showError("请先选择要重命名的资料"); return@launch }
             val chosen = cards.map { it.id }.toSet()
             val reserved = repo.allCards().filter { it.deletedAt == null && it.id !in chosen }.map { it.name }
@@ -274,9 +284,9 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
             if (ids.isEmpty()) { showError("没有可移入回收站的资料"); return@launch }
             startOperation("移入回收站", ids.size, afterSuccess = {}) { progress ->
                 val outcome = repo.moveToTrashBatch(ids, { cancelRequested || !coroutineContext.isActive }, progress)
-                if (outcome.succeeded > 0 || outcome.cancelled) {
-                    val doneIds = ids.take(outcome.succeeded + outcome.skipped + outcome.failed.size).toSet()
-                    _state.update { s -> s.copy(selectedIds = s.selectedIds - doneIds) }
+                if (outcome.succeededIds.isNotEmpty()) {
+                    val committed = outcome.succeededIds.toSet()
+                    _state.update { s -> s.copy(selectedIds = s.selectedIds - committed) }
                 }
                 bulkUi("移入回收站", ids.size, outcome)
             }
@@ -289,20 +299,26 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
         if (activeJob?.isActive == true) { showError("已有任务正在执行"); return }
         cancelRequested = false
         _state.update { it.copy(duplicateState = DuplicateUiState(scanning = true), error = null) }
-        val job = viewModelScope.launch {
+        lateinit var job: Job
+        job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            val myJob = coroutineContext[Job]
             try {
                 val groups = repo.findDuplicateGroups(includeTrash = false)
                 val names = repo.allCards().filter { it.deletedAt == null }.associate { it.id to it.name }
+                if (activeJob !== myJob) return@launch
                 _state.update { it.copy(duplicateState = DuplicateUiState(scanning = false, groups = groups, cardNames = names)) }
             } catch (c: CancellationException) {
+                if (activeJob !== myJob) return@launch
                 _state.update { it.copy(duplicateState = null) }
             } catch (t: Throwable) {
+                if (activeJob !== myJob) return@launch
                 _state.update { it.copy(duplicateState = DuplicateUiState(scanning = false, error = t.message ?: "重复检测失败")) }
             } finally {
-                if (activeJob === coroutineContext[Job]) activeJob = null
+                if (activeJob === myJob) activeJob = null
             }
         }
         activeJob = job
+        job.start()
     }
 
     fun toggleDuplicateSelection(snapshotId: String) = _state.update { s ->
@@ -328,11 +344,14 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                 val outcome = repo.moveToTrashBatch(cardIds, { cancelRequested || !coroutineContext.isActive }, progress)
                 _state.update { s ->
                     val cur = s.duplicateState ?: return@update s
-                    val removed = chosen.take(outcome.succeeded)
+                    val removedCards = outcome.succeededIds.toSet()
+                    val removedSnapshots = cur.groups.flatMap { it.occurrences }
+                        .filter { it.cardId in removedCards }
+                        .map { it.snapshotId }.toSet()
                     cur.copy(
-                        selectedSnapshotIds = emptySet(),
+                        selectedSnapshotIds = cur.selectedSnapshotIds - removedSnapshots,
                         groups = cur.groups.mapNotNull { g ->
-                            val left = g.occurrences.filterNot { it.snapshotId in removed || it.cardId in cardIds.take(outcome.succeeded) }
+                            val left = g.occurrences.filterNot { it.cardId in removedCards }
                             if (left.size > 1) g.copy(occurrences = left) else null
                         }
                     ).let { s.copy(duplicateState = it) }
@@ -352,7 +371,9 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
         }
         cancelRequested = false
         _state.update { it.copy(importState = ImportReviewState(loading = true, total = uris.size), error = null) }
-        val job = viewModelScope.launch {
+        lateinit var job: Job
+        job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            val myJob = coroutineContext[Job]
             try {
                 val context = getApplication<Application>()
                 val cards = repo.allCards().filter { it.deletedAt == null }
@@ -368,20 +389,28 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                 for (uri in uris) {
                     coroutineContext.ensureActive()
                     if (cancelRequested) break
-                    val displayName = queryDisplayName(context, uri) ?: "未命名文件"
+                    val displayName = withContext(Dispatchers.IO) { queryDisplayName(context, uri) } ?: "未命名文件"
                     val declared = withContext(Dispatchers.IO) { queryDeclaredSize(context, uri) }
                     val review = if (declared != null && declared > BulkImportAdmission.MAX_FILE_BYTES) {
-                        BulkImportAdmission.review(displayName, declared, null, hashToNames)
+                        withContext(Dispatchers.Default) {
+                            BulkImportAdmission.review(displayName, declared, null, hashToNames)
+                        }
                     } else {
                         val read = withContext(Dispatchers.IO) {
                             readLimited(context, uri, BulkImportAdmission.MAX_FILE_BYTES)
                         }
                         when {
-                            read.error != null -> BulkImportAdmission.review(displayName, declared ?: -1L, null, hashToNames, readError = read.error)
-                            read.tooLarge -> BulkImportAdmission.review(displayName, BulkImportAdmission.MAX_FILE_BYTES + 1L, null, hashToNames)
+                            read.error != null -> withContext(Dispatchers.Default) {
+                                BulkImportAdmission.review(displayName, declared ?: -1L, null, hashToNames, readError = read.error)
+                            }
+                            read.tooLarge -> withContext(Dispatchers.Default) {
+                                BulkImportAdmission.review(displayName, BulkImportAdmission.MAX_FILE_BYTES + 1L, null, hashToNames)
+                            }
                             else -> {
                                 val bytes = read.bytes
-                                BulkImportAdmission.review(displayName, bytes?.size?.toLong() ?: 0L, bytes, hashToNames).also { result ->
+                                withContext(Dispatchers.Default) {
+                                    BulkImportAdmission.review(displayName, bytes?.size?.toLong() ?: 0L, bytes, hashToNames)
+                                }.also { result ->
                                     if (result.canSave && result.sha256 != null) {
                                         hashToNames.getOrPut(result.sha256.lowercase(Locale.ROOT)) { ArrayList() }.add(result.displayName)
                                     }
@@ -396,21 +425,25 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                         s.copy(importState = cur.copy(done = done, entries = entries.toList()))
                     }
                 }
+                if (activeJob !== myJob) return@launch
                 _state.update { s ->
                     val cur = s.importState ?: return@update s
                     s.copy(importState = cur.copy(loading = false, done = done, entries = entries.toList()))
                 }
             } catch (c: CancellationException) {
+                if (activeJob !== myJob) return@launch
                 _state.update { it.copy(importState = null) }
             } catch (t: Throwable) {
+                if (activeJob !== myJob) return@launch
                 _state.update { s ->
                     s.copy(importState = s.importState?.copy(loading = false), error = "读取导入文件失败：${t.message ?: "未知错误"}")
                 }
             } finally {
-                if (activeJob === coroutineContext[Job]) activeJob = null
+                if (activeJob === myJob) activeJob = null
             }
         }
         activeJob = job
+        job.start()
     }
 
     /**
@@ -419,80 +452,86 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
      */
     fun confirmImport(selectedIndices: Set<Int>) {
         val importState = _state.value.importState ?: return
-        if (importState.loading) return
+        if (importState.loading || importState.saving) return
+        if (activeJob?.isActive == true) { showError("已有任务正在执行"); return }
         val chosen = importState.entries.filterIndexed { i, e -> i in selectedIndices && e.review.canSave }
         if (chosen.isEmpty()) { showError("未勾选任何通过校验的文件；请至少选择一项"); return }
-        viewModelScope.launch {
-            if (activeJob?.isActive == true) { showError("已有任务正在执行"); return@launch }
-            val context = getApplication<Application>()
-            startOperation("批量导入保存", chosen.size) { progress ->
-                val failures = ArrayList<String>()
-                var succeeded = 0
-                var done = 0
-                for (entry in chosen) {
-                    coroutineContext.ensureActive()
-                    if (cancelRequested) break
-                    val name = entry.review.displayName
-                    try {
-                        val bytes = withContext(Dispatchers.IO) {
-                            val read = readLimited(context, entry.uri, BulkImportAdmission.MAX_FILE_BYTES)
-                            when {
-                                read.error != null -> throw IllegalStateException(read.error)
-                                read.tooLarge -> throw IllegalStateException("文件超过导入上限")
-                                else -> read.bytes ?: throw IllegalStateException("读取结果为空")
-                            }
+        _state.update { s -> s.copy(importState = s.importState?.copy(saving = true)) }
+        val context = getApplication<Application>()
+        startOperation("批量导入保存", chosen.size) { progress ->
+            val failures = ArrayList<String>()
+            var succeeded = 0
+            var done = 0
+            for (entry in chosen) {
+                if (cancelRequested) break
+                coroutineContext.ensureActive()
+                val name = entry.review.displayName
+                try {
+                    val bytes = withContext(Dispatchers.IO) {
+                        val read = readLimited(context, entry.uri, BulkImportAdmission.MAX_FILE_BYTES)
+                        when {
+                            read.error != null -> throw IllegalStateException(read.error)
+                            read.tooLarge -> throw IllegalStateException("文件超过导入上限")
+                            else -> read.bytes ?: throw IllegalStateException("读取结果为空")
                         }
-                        // 复核当前数据库：防止其他界面刚刚导入同一内容。
-                        val allCards = repo.allCards().filter { it.deletedAt == null }
-                        val cardNames = allCards.associate { it.id to it.name }
-                        val hashToNames = LinkedHashMap<String, MutableList<String>>()
-                        repo.allSnapshots().filter { it.cardId in cardNames && it.sha256.isNotBlank() }.forEach { snap ->
-                            hashToNames.getOrPut(snap.sha256.lowercase(Locale.ROOT)) { ArrayList() }
-                                .add(cardNames[snap.cardId] ?: "未命名资料")
-                        }
-                        val again = BulkImportAdmission.review(name, bytes.size.toLong(), bytes, hashToNames)
-                        if (!again.canSave) {
-                            failures += "$name：${again.message}"
-                        } else {
-                            val cardName = name.substringBeforeLast('.').ifBlank { name }.take(80)
-                            val created = repo.createCard(name = cardName, notes = "批量导入：$name", folderId = null)
-                            var committed = false
-                            try {
-                                when (val write = repo.addSnapshotFromBytes(
-                                    cardId = created.id, bytes = bytes, source = SnapshotSource.IMPORT_FILE,
-                                    note = "批量导入 $name", originalName = name
-                                )) {
-                                    is SnapshotWriteResult.Created -> { committed = true; succeeded++ }
-                                    is SnapshotWriteResult.Duplicate -> failures += "$name：相同内容已存在，未重复保存"
-                                    is SnapshotWriteResult.Failed -> failures += "$name：${write.reason}"
-                                }
-                            } finally {
-                                if (!committed) {
-                                    // 回滚本次刚创建且未成功写入快照的空资料，不触碰任何既有资料。
-                                    runCatching { repo.purgeCard(created.id) }
-                                }
-                            }
-                        }
-                    } catch (c: CancellationException) {
-                        throw c
-                    } catch (t: Throwable) {
-                        failures += "$name：${t.message ?: "保存失败"}"
                     }
-                    done++
-                    progress(done, chosen.size)
+                    // 复核当前数据库：防止其他界面刚刚导入同一内容。
+                    val allCards = repo.allCards().filter { it.deletedAt == null }
+                    val cardNames = allCards.associate { it.id to it.name }
+                    val hashToNames = LinkedHashMap<String, MutableList<String>>()
+                    repo.allSnapshots().filter { it.cardId in cardNames && it.sha256.isNotBlank() }.forEach { snap ->
+                        hashToNames.getOrPut(snap.sha256.lowercase(Locale.ROOT)) { ArrayList() }
+                            .add(cardNames[snap.cardId] ?: "未命名资料")
+                    }
+                    val again = withContext(Dispatchers.Default) {
+                        BulkImportAdmission.review(name, bytes.size.toLong(), bytes, hashToNames)
+                    }
+                    if (!again.canSave) {
+                        failures += "$name：${again.message}"
+                    } else {
+                        val cardName = name.substringBeforeLast('.').ifBlank { name }.take(80)
+                        val created = repo.createCard(name = cardName, notes = "批量导入：$name", folderId = null)
+                        var committed = false
+                        try {
+                            when (val write = repo.addSnapshotFromBytes(
+                                cardId = created.id, bytes = bytes, source = SnapshotSource.IMPORT_FILE,
+                                note = "批量导入 $name", originalName = name
+                            )) {
+                                is SnapshotWriteResult.Created -> { committed = true; succeeded++ }
+                                is SnapshotWriteResult.Duplicate -> failures += "$name：相同内容已存在，未重复保存"
+                                is SnapshotWriteResult.Failed -> failures += "$name：${write.reason}"
+                            }
+                        } finally {
+                            if (!committed) {
+                                // 回滚本次刚创建且未成功写入快照的空资料，不触碰任何既有资料。
+                                runCatching { repo.purgeCard(created.id) }
+                            }
+                        }
+                    }
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (t: Throwable) {
+                    failures += "$name：${t.message ?: "保存失败"}"
                 }
-                val cancelled = cancelRequested || done < chosen.size
-                val summary = buildString {
-                    append("成功保存 $succeeded 项")
-                    if (failures.isNotEmpty()) append("，失败 ${failures.size} 项")
-                    if (cancelled) append("，已取消（未处理项目未保存）")
-                }
-                _state.update { it.copy(importState = null) }
-                OperationUi(
-                    title = "批量导入保存", running = false, total = chosen.size, done = done,
-                    succeeded = succeeded, failures = failures, cancelled = cancelled, summary = summary
-                )
+                done++
+                progress(done, chosen.size)
             }
+            val cancelled = cancelRequested || done < chosen.size
+            val summary = buildString {
+                append("成功保存 $succeeded 项")
+                if (failures.isNotEmpty()) append("，失败 ${failures.size} 项")
+                if (cancelled) append("，已取消（未处理项目未保存）")
+            }
+            // 取消或存在失败时保留原审阅列表与计数，供用户检查后重试；仅全部成功才关闭审阅。
+            if (cancelled || failures.isNotEmpty()) {
+                _state.update { s -> s.copy(importState = s.importState?.copy(saving = false)) }
+            } else {
+                _state.update { it.copy(importState = null) }
+            }
+            OperationUi(
+                title = "批量导入保存", running = false, total = chosen.size, done = done,
+                succeeded = succeeded, failures = failures, cancelled = cancelled, summary = summary
+            )
         }
     }
 
@@ -509,9 +548,15 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                 val context = getApplication<Application>()
                 val outcome = withContext(Dispatchers.IO) {
                     val resolver = context.contentResolver
-                    val out = resolver.openOutputStream(uri, "w") ?: throw IllegalStateException("无法打开目标文件")
-                    out.use { stream ->
-                        repo.exportSnapshotsZip(snaps, stream, { cancelRequested || !coroutineContext.isActive }, progress)
+                    try {
+                        val out = resolver.openOutputStream(uri, "w") ?: throw IllegalStateException("无法打开目标文件")
+                        out.use { stream ->
+                            repo.exportSnapshotsZip(snaps, stream, { cancelRequested || !coroutineContext.isActive }, progress)
+                        }
+                    } catch (t: Throwable) {
+                        // 写入中断/异常同样清理半成品 ZIP，避免遗留看似完整的导出文件。
+                        runCatching { resolver.delete(uri, null, null) }
+                        throw t
                     }
                 }
                 if (outcome.cancelled) {

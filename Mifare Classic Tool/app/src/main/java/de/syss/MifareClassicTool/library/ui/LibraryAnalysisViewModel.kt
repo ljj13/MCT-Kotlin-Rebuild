@@ -24,7 +24,9 @@ import de.syss.MifareClassicTool.library.data.FolderEntity
 import de.syss.MifareClassicTool.library.data.LibraryDatabaseProvider
 import de.syss.MifareClassicTool.library.data.LibraryRepository
 import de.syss.MifareClassicTool.library.data.SnapshotEntity
+import de.syss.MifareClassicTool.library.domain.SnapshotFormat
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -125,8 +127,11 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
     val state: StateFlow<LibraryAnalysisUiState> = _state.asStateFlow()
 
     private var activeJob: Job? = null
+    @Volatile
     private var cancelRequested = false
     private var nonce = 0L
+    /** CreateDocument 已发起但结果尚未回调的一次性内容；不放进 UI 状态，避免配置变更重复拉起选择器。 */
+    private var pendingExport: ReportExportRequest? = null
 
     private data class TaskResult(
         val detail: String,
@@ -152,7 +157,6 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
 
     fun cancelActive() {
         cancelRequested = true
-        activeJob?.cancel()
     }
 
     fun refreshLibraryContext() {
@@ -204,7 +208,9 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
                 focusTaskId = id, running = true, progressDone = 0, progressTotal = 0, error = null
             )
         }
-        val job = viewModelScope.launch {
+        lateinit var job: Job
+        job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            val myJob = coroutineContext[Job]
             try {
                 val result = block { done, total ->
                     _state.update { s ->
@@ -214,7 +220,7 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
                         )
                     }
                 }
-                coroutineContext.ensureActive()
+                if (activeJob !== myJob) return@launch
                 updateTask(id) {
                     it.copy(
                         status = AnalysisTaskStatus.COMPLETED,
@@ -233,6 +239,7 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
                     )
                 }
             } catch (c: CancellationException) {
+                if (activeJob !== myJob) return@launch
                 updateTask(id) {
                     it.copy(
                         status = AnalysisTaskStatus.CANCELLED,
@@ -242,6 +249,7 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
                 }
                 _state.update { it.copy(running = false) }
             } catch (t: Throwable) {
+                if (activeJob !== myJob) return@launch
                 updateTask(id) {
                     it.copy(
                         status = AnalysisTaskStatus.FAILED,
@@ -253,10 +261,11 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
                     s.copy(running = false, error = "${t.message ?: "分析失败"}。未修改任何源文件，可修正后重试。")
                 }
             } finally {
-                if (activeJob === coroutineContext[Job]) activeJob = null
+                if (activeJob === myJob) activeJob = null
             }
         }
         activeJob = job
+        job.start()
     }
 
     private fun displayName(uri: Uri): String {
@@ -293,6 +302,7 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
                 val buffer = ByteArray(16 * 1024)
                 var total = 0
                 while (true) {
+                    if (cancelRequested) throw CancellationException("用户取消")
                     coroutineContext.ensureActive()
                     val n = stream.read(buffer)
                     if (n < 0) break
@@ -313,10 +323,12 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
     fun analyzeLocalFile(uri: Uri) {
         startTask("单文件只读分析") { progress ->
             progress(0, 1)
-            val name = displayName(uri)
+            val name = withContext(Dispatchers.IO) { displayName(uri) }
             val bytes = readLocal(uri)
             progress(0, 2)
+            if (cancelRequested) throw CancellationException("用户取消")
             val analysis = withContext(Dispatchers.Default) { LocalFileAnalyzer.analyze(name, bytes) }
+            if (cancelRequested) throw CancellationException("用户取消")
             val report = ReportCenter.singleFileAnalysis(analysis)
             progress(2, 2)
             TaskResult(
@@ -332,8 +344,10 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
             val items = ArrayList<BatchHealthItem>()
             var done = 0
             uris.forEachIndexed { index, uri ->
+                if (cancelRequested) throw CancellationException("用户取消")
                 coroutineContext.ensureActive()
-                val name = runCatching { displayName(uri) }.getOrDefault("本地文件 ${index + 1}")
+                val name = withContext(Dispatchers.IO) { runCatching { displayName(uri) }.getOrNull() }
+                    ?: "本地文件 ${index + 1}"
                 val item = try {
                     val bytes = readLocal(uri)
                     val analysis = withContext(Dispatchers.Default) { LocalFileAnalyzer.analyze(name, bytes) }
@@ -468,14 +482,18 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
             val cardB = repo.getCard(snapB.cardId)
             val nameA = cardA?.name ?: "已移除资料"
             val nameB = cardB?.name ?: "已移除资料"
-            val linesA = repo.readSnapshotText(snapA) ?: throw IllegalArgumentException("快照 A 文件缺失或无法读取")
-            val linesB = repo.readSnapshotText(snapB) ?: throw IllegalArgumentException("快照 B 文件缺失或无法读取")
+            val bytesA = repo.readSnapshotBytes(snapA) ?: throw IllegalArgumentException("快照 A 文件缺失或无法读取")
+            val bytesB = repo.readSnapshotBytes(snapB) ?: throw IllegalArgumentException("快照 B 文件缺失或无法读取")
+            val linesA = diffLines(bytesA, snapA, "快照 A")
+            val linesB = diffLines(bytesB, snapB, "快照 B")
+            if (cancelRequested) throw CancellationException("用户取消")
             progress(1, 3)
             val titleA = "$nameA · ${snapA.id.take(8)}"
             val titleB = "$nameB · ${snapB.id.take(8)}"
             val diff = withContext(Dispatchers.Default) {
-                EditorDiffer.diff(titleA, linesA.toTypedArray(), titleB, linesB.toTypedArray())
+                EditorDiffer.diff(titleA, linesA, titleB, linesB)
             }
+            if (cancelRequested) throw CancellationException("用户取消")
             progress(2, 3)
             val report = ReportCenter.diffSummary(diff, subjectLabel = "$titleA ↔ $titleB")
             progress(3, 3)
@@ -485,6 +503,23 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
                 targetTab = 2, report = report
             )
         }
+    }
+
+    /**
+     * Diff 2.0 的输入适配：文本快照按 UTF-8 解析；MFD 二进制仅在容量属于标准
+     * 320 / 1024 / 2048 / 4096 字节时按原始扇区/块布局无损展开。其他容量明确拒绝，
+     * 不把二进制字节误当文本，也不补零或截断。
+     */
+    private fun diffLines(bytes: ByteArray, snapshot: SnapshotEntity, label: String): Array<String> {
+        val format = SnapshotFormat.fromName(snapshot.format).takeIf { it != SnapshotFormat.UNKNOWN }
+            ?: SnapshotFormat.fromFileName(snapshot.originalFileName)
+        if (format == SnapshotFormat.DUMP_BINARY) {
+            return LocalFileAnalyzer.binaryDumpLines(bytes)
+                ?: throw IllegalArgumentException(
+                    "$label 为二进制镜像，但容量 ${bytes.size} 字节不在支持范围（320 / 1024 / 2048 / 4096 字节）；未进行差异比较"
+                )
+        }
+        return String(bytes, Charsets.UTF_8).removePrefix("\uFEFF").lines().toTypedArray()
     }
 
     // ------------------------------ 报告预览 / 导出 / 分享 ------------------------------
@@ -532,9 +567,23 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
         }
     }
 
+    /**
+     * 首次拉起 CreateDocument 时把请求内容移入 pendingExport；同一 nonce 再次调用返回 null，
+     * 因此旋转/重组/LaunchedEffect 重放都不会重复拉起选择器。exportRequest 保留到回调，
+     * 让 ActivityResultLauncher 在等待结果期间保持注册。
+     */
+    fun consumeExportForLaunch(nonce: Long): ReportExportRequest? {
+        val request = _state.value.exportRequest ?: return null
+        if (request.nonce != nonce) return null
+        if (pendingExport?.nonce == nonce) return null
+        pendingExport = request
+        return request
+    }
+
     /** 将用户确认导出的字节写入系统选择器返回的 URI；不创建后台临时文件。 */
     fun completeExport(uri: Uri?) {
-        val request = _state.value.exportRequest ?: return
+        val request = pendingExport ?: return
+        pendingExport = null
         _state.update { it.copy(exportRequest = null) }
         if (uri == null) {
             _state.update { it.copy(message = "已取消导出；没有写入任何文件") }
