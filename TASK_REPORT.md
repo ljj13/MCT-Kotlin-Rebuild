@@ -1,12 +1,12 @@
 # MCT Kotlin v1.4.0（4.3.1）— Compatibility & Performance 正式发布报告
 
-> 发布状态：**V1_4_0_RELEASE_IN_PROGRESS**（预发布文档提交；发布与下载回验完成后仅更新本报告记录证据）
+> 发布状态：**V1_4_0_RELEASED**（正式发布完成；发布后仅更新本报告记录正式结果与下载回验证据）
 >
 > 正式版本：`versionName=1.4.0`，`versionCode=82`，Tag `v1.4.0`
 >
-> 源码：`feature/compatibility-performance`（派生于 v1.3.0 `0e17169`，最终源码提交 `a8fcfd5`），已以 `--no-ff` 合并至 `master`
+> 源码：`feature/compatibility-performance`（派生于 v1.3.0 `0e17169`，最终源码提交 `a8fcfd5`），已以 `--no-ff` 合并至 `master`（合并提交 `1012c3f`），发布文档提交 `da91322`，annotated Tag `v1.4.0` 指向 `da91322`
 >
-> 本报告是 P23 唯一维护的任务报告。发布文档已提交至 `master`；annotated Tag、推送、GitHub Release 与下载回验在文档提交后执行，最终证据仅在发布完成后更新到本报告。
+> 本报告是 P23 唯一维护的任务报告。正式发布页：<https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.4.0>（Latest 稳定版）。`master`、Tag 与 GitHub Release 已发布，附件已从 GitHub 重下载并完成哈希、签名证书与版本一致性回验。
 
 ## 1. 结论摘要
 
@@ -14,7 +14,7 @@
 
 **最终验收结果**：最终源码树 JVM **27 suites / 223 tests 全通过**；API 36 **86/86 instrumentation 全通过**；API 23 在基线对照后修复测试视口与 KeyMap 小屏布局问题，修复提交上全量 **86/86 通过**，最终提交 API 23 定向回归 **9/9 通过**；Lint **0 errors / 91 warnings**（v1.3.0 为 158，本轮峰值 171，最终净减少 67）；正式签名 APK 校验通过且证书与 v1.3.0 一致；v1.3.0→正式 v1.4.0 渠道覆盖升级、v1.3 加密备份→v1.4 恢复、v1.4 加密备份 round-trip、编辑器强制停止后的草稿恢复均已实测通过。R8 保持 DEFERRED。
 
-**交付状态（预发布文档提交）**：已产出正式签名 `dist/release/MCT-Kotlin-v1.4.0.apk` 与 `dist/release/SHA256SUMS.txt`；完整开发成果（含验收证据和就绪报告）已通过保留历史的合并提交进入 `master`。已核对最终源码及构建配置自签名构建后未变化，因此直接复用已验收的签名产物，不重复签名。README、CHANGELOG、根 `SHA256SUMS.txt` 与本报告已同步为正式发布状态；annotated Tag、推送、GitHub Release 及下载回验在文档提交后执行。本地签名校验使用既有生产证书且未读取/打印/复制凭据；低版本运行矩阵只代表已列出的 AVD/操作，不等同真机全部 NFC/写卡路径验收。
+**交付状态（正式发布完成，V1_4_0_RELEASED）**：已产出并发布正式签名 `dist/release/MCT-Kotlin-v1.4.0.apk` 与 `dist/release/SHA256SUMS.txt`；完整开发成果（含验收证据和就绪报告）已通过保留历史的 `--no-ff` 合并提交 `1012c3fa1a0736e77d7b731d9c9e2ec110b505d0` 进入 `master`。已核对最终源码及构建配置自签名构建后未变化，因此直接复用已验收的签名产物，不重复签名。README、CHANGELOG、根 `SHA256SUMS.txt` 与发布报告已同步为正式发布状态；annotated Tag `v1.4.0` 与 `master` 已推送，GitHub Release（id `486580790`）已作为 Latest 正式稳定版发布，两份附件已从 GitHub 重下载并核验通过，证据见第 7.1 节。正式发布后不再改动应用、构建、文档或附件，仅更新本报告记录结果并推送。本地签名校验使用既有生产证书且未读取/打印/复制凭据；低版本运行矩阵只代表已列出的 AVD/操作，不等同真机全部 NFC/写卡路径验收。
 
 ## 2. P23 阶段完成情况
 
@@ -30,7 +30,7 @@
 | P23.7 数据完整性 | 完成回归与设备端实演 | 含草稿强制停止恢复、加密备份创建/恢复、v1.3 备份→v1.4 恢复、正式签名渠道覆盖升级；另有写出失败/取消、损坏输入、升级事务测试 |
 | P23.8 全量回归 | 完成 | 最终 JVM 223、API 36 instrumentation 86、API 23 全量 86（修复提交）及最终定向 9、Lint、Manifest、性能/内存复测 |
 | P23.9 发布收口 | 完成至 RELEASE_READY | `1.4.0/82`、正式签名 APK、证书与哈希核验、正式渠道升级验证；随后在获得授权后进入正式发布执行 |
-| P23.10 正式发布 | 进行中 | 已保留历史合并至 `master`，同步正式发布文档；待 annotated Tag、推送、GitHub Release 与下载回验，完成后仅更新本报告 |
+| P23.10 正式发布 | 完成 | 已保留历史合并至 `master`；发布文档提交 `da91322`，annotated Tag `v1.4.0`（tag object `730022a`，指向 `da91322`）与 `master` 已推送；GitHub Release id `486580790` 正式 Latest 稳定版发布，APK 与 `SHA256SUMS.txt` 下载回验通过；最终状态 `V1_4_0_RELEASED` |
 
 ## 3. 主要修复与工程治理
 
@@ -157,9 +157,28 @@ API 23 的四项既有失败为 `DiffToolComposeTest.testDiffToolWithDumpsAndTog
 - `dist/release/SHA256SUMS.txt` 中 `MCT-Kotlin-v1.4.0.apk` 哈希与重新计算完全匹配；该文件同时作为 GitHub Release 的校验资产上传。根目录 `SHA256SUMS.txt` 已从 v1.3.0 基线更新为 v1.4.0 正式校验值（82 / 1.4.0 / 正式包哈希 / 生产证书指纹），与 `dist/release` 清单的 APK 哈希一致。先前在 `dist/prerelease/v1.4.0-rc1/` 留存的 Debug 与未签名 RC 仅为历史候选记录，最终交付以本节正式签名包为准，历史 Release 附件未修改。
 - 正式签名 v1.4.0 已通过 API 36 覆盖升级验证（见第 6 节）。最终源码 `a8fcfd5` 之后仅有验收证据与文档提交 `c8162a9`，应用源码、资源、Gradle 构建配置、签名配置及版本号相对签名产物均未变化；因此复用既有正式签名 APK，无需重复构建或重新签名。
 
+### 7.1 正式发布、推送与 GitHub 下载回验证据（2026-12-17）
+
+- **分支关系与合并**：最终应用源码 `a8fcfd5` 位于 `feature/compatibility-performance`（其后仅验收证据/文档提交 `c8162a9`）；`release/v1.4.0` 指向 `a8fcfd5`，仅用于签名门禁与溯源，不推送。`master` 自 v1.3.0 `0e17169` 通过保留历史的 `--no-ff` 合并提交 `1012c3fa1a0736e77d7b731d9c9e2ec110b505d0`（父提交 `0e17169`、`c8162a9`）纳入完整开发成果，合并树与 `c8162a9` 一致；`feature/compatibility-performance` 与 `release/v1.4.0` 均保留且为 `master` 祖先。
+- **发布文档提交**：`da91322608ab425ec9a8b6f55f9fb7f4a269e663`（父 `1012c3f`，2026-12-17T23:18:14+08:00）仅修改 `README.md`、`README.zh-CN.md`、`README.zh-TW.md`、`CHANGELOG.md`、根 `SHA256SUMS.txt` 与本报告共 6 个文件。`git diff a8fcfd5..da91322 -- 'Mifare Classic Tool/app/src' 'Mifare Classic Tool/app/build.gradle' 'Mifare Classic Tool/build.gradle' 'Mifare Classic Tool/settings.gradle' 'Mifare Classic Tool/gradle.properties' 'Mifare Classic Tool/gradle' build_all.ps1` 为空，确认发布文档提交未改应用源码或构建配置，继续复用已验收签名 APK。
+- **Annotated Tag 与推送**：`v1.4.0` 为 annotated tag，tag object `730022a85eecb27b6349d409634e24a53e9c1e52`（Git 类型 `tag`），tagger `ljj13 <ljj13@users.noreply.github.com>`，tag 时间 2026-12-17T23:18:24+08:00，指向发布提交 `da91322608ab425ec9a8b6f55f9fb7f4a269e663`；GitHub API 的 `refs/tags/v1.4.0` 解引用后一致。`master` 与 `refs/tags/v1.4.0` 通过 `git push --atomic` 推送成功，远端 `refs/tags/v1.4.0^{}` = `da91322`。本次报告回验提交仅在 `da91322` 之后更新 `TASK_REPORT.md` 并推送，Tag 保持指向 `da91322`，不移动、不重打。
+- **GitHub Release 元数据**：`gh release create v1.4.0 ... --verify-tag --latest` 成功；`GET /repos/ljj13/MCT-Kotlin-Rebuild/releases/tags/v1.4.0` 返回 id `486580790`、tag `v1.4.0`、标题 `MCT Kotlin v1.4.0（4.3.1）— Compatibility & Performance`、`draft=false`、`prerelease=false`、`target_commitish=master`、`created_at=2026-12-17T15:18:24Z`、`published_at=2026-12-17T15:20:03Z`、`html_url=https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.4.0`；`/releases/latest` 返回同一 id/tag，正式 Release 页面 HEAD 返回 HTTP 200。发布说明已核对包含正式 Release Notes：1000 条批量耗时减少约 22%、重命名/缺失扫描优化、加密备份修复、草稿保护、旧 Android/小屏兼容、三语支持、Lint 158→91、升级兼容，并明确性能数据来自模拟器 A/B，不是真机或低端设备 SLA，不夸大真机收益。
+- **附件下载与哈希**：使用 `gh release download v1.4.0 --repo ljj13/MCT-Kotlin-Rebuild --dir <全新临时目录>` 从 GitHub 重新下载两份附件，与 GitHub API `digest`、已上传本地文件逐一比对：
+
+| Release 附件 | Asset id | 大小 (bytes) | GitHub API digest（sha256:） | 重下载文件 SHA-256 | 与本地源文件核对 |
+| --- | ---: | ---: | --- | --- | --- |
+| `MCT-Kotlin-v1.4.0.apk` | 896422681 | 12,410,634 | `536690df19f52e963131ccd338ee08168b8024153981ae8f6d1084f95d322afb` | `536690DF19F52E963131CCD338EE08168B8024153981AE8F6D1084F95D322AFB` | 与 `dist/release/MCT-Kotlin-v1.4.0.apk` 大小、字节/哈希一致 |
+| `SHA256SUMS.txt` | 896422682 | 227 | `cd021e43cae1041610756d5c8aeba132315fb53513b808a1a64960df72b5b9fb` | `CD021E43CAE1041610756D5C8AEBA132315FB53513B808A1A64960DF72B5B9FB` | 与 `dist/release/SHA256SUMS.txt` 哈希一致；内容含 APK 预期 SHA-256 `536690DF...ABF`，state 均为 `uploaded` |
+
+- **校验清单口径**：根目录 `SHA256SUMS.txt` 是带生成时间、版本、证书等上下文的仓库校验清单（SHA-256 `55D9CD8E4F7C3E12F3337ED5F29DB358C68E58C8018E30F8DA2DE17CFEF8C434`），其 APK 校验行与上传的 `dist/release/SHA256SUMS.txt` 完全相同；Release 资产 `SHA256SUMS.txt` 的 API digest 对应上传的 `dist/release` 文件本身（`cd021e...`），不是 APK 哈希。
+- **重下载 APK 签名与证书**：对从 GitHub 下载的 APK 执行 SDK build-tools 36.0.0 `apksigner verify --verbose --print-certs`，exit 0：`Verifies`；v1 scheme=true、v2 scheme=true、v3/v3.1/v4=false；Number of signers=1；DN `CN=MCT Kotlin, OU=Open Source Development, O=MCT Kotlin, L=Shenzhen, ST=Guangdong, C=CN`；证书 SHA-256 `1b5da72b57859771a75175e64d825472075fc6016ae6c18f1ba5cedea4769104`；RSA 3072；与本地正式签名产物及历史 v1.3.0 生产证书一致。仅有 `META-INF` 版本/元数据条目的非 JAR 保护提示，不改变 V1/V2 签名验证成功结果。
+- **重下载 APK 版本与包名**：`aapt2 dump badging` exit 0：`package: name='de.syss.MifareClassicTool' versionCode='82' versionName='1.4.0'`，`minSdkVersion:'21'`，`targetSdkVersion:'35'`，`compileSdkVersion='35'`，应用标签 `MIFARE Classic Tool`；版本号、包名与正式发布规格（1.4.0 / 82）及 Tag/Release Notes/清单一致。
+- **历史资产只读保护**：远端 `v1.0.0`、`v1.0.1`、`v1.0.2`、`v1.1.0`、`v1.2.0`、`v1.3.0` 的 Tag 对象哈希与本地一致；v1.3.0 Release（id `486046391`）及附件未改动：APK id `894811502`、12,327,898 bytes、digest `sha256:702e2e6c18e3b329399a2f3c5ce1b70ef1bef2783c26c2940b436a81348cc1cb`；`SHA256SUMS.txt` id `894811504`、227 bytes、digest `sha256:d2f111e483ba9d6e0998d6bbb2f426a3bac6e04692d6e8195cee031578f4d002`，与发布前读取结果一致，未修改任何历史正式 Tag 或 Release 附件。
+- **发布边界与最终状态**：仅复用已验收正式签名 APK 并发布，无新增功能、无 NFC 核心改动、R8 保持关闭、未提前开展 v2.0.0；README、CHANGELOG、发布说明均保留模拟器 A/B 的性能口径。正式发布与下载回验完成后仅更新本报告并推送，最终状态 **V1_4_0_RELEASED**。
+
 ## 8. R8、遗留项与边界
 
 - R8 保持 `minifyEnabled=false`、`shrinkResources=false`，**DEFERRED**：`getIdentifier` 动态资源仍存在于 `AccessConditionScreen.kt:79`、`TagInfoTool.kt:227/231/236`，历史 `shrinkResources` 曾误删 `ac_sector_trailer_*`；本轮没有以牺牲兼容性换取体积冒险，未宣称 R8 验证通过。
 - 依赖未做无验证大版本升级或激进删除；保留历史兼容入口；重复依赖审计有记录但未以删依赖充当成果。
 - 未完成：全应用旧页面文案与 PDF 固定元信息/页脚本地化残余；无障碍焦点/触控全量系统验收；API 25–28/30/32–34 等未列出版本；完整 UI 帧率/Compose 重组/Diff/大文件导出内存矩阵；存储写满/掉电/进程强杀的全链路实机注入；实体 NFC/写卡不要求在模拟器验收。以上为已知边界，不阻断 v1.4.0 正式稳定发布。
-- 最终源码提交：`a8fcfd5`（其前 `95cb30a`）；基线 `8c77747`，P23.1 提交 `f5b0f78`。源码/报告工作分支 `feature/compatibility-performance` 指向 `c8162a9`，已通过保留历史的 `--no-ff` 合并进入 `master`（合并提交 `1012c3fa1a0736e77d7b731d9c9e2ec110b505d0`），并未改写既有提交。本地签名门禁分支 `release/v1.4.0` 仅指向 `a8fcfd5`，保留为签名溯源，不推送。Git 工作区临时测试日志与夹具在交付前已清理，保留原有未跟踪文件；本报告为唯一阶段报告。
+- 最终源码提交：`a8fcfd5`（其前 `95cb30a`）；基线 `8c77747`，P23.1 提交 `f5b0f78`。源码/报告工作分支 `feature/compatibility-performance` 指向 `c8162a9`，已通过保留历史的 `--no-ff` 合并进入 `master`（合并提交 `1012c3fa1a0736e77d7b731d9c9e2ec110b505d0`），并未改写既有提交。本地签名门禁分支 `release/v1.4.0` 仅指向 `a8fcfd5`，保留为签名溯源，不推送。正式发布提交 `da91322` 与 annotated Tag `v1.4.0`（tag object `730022a85eecb27b6349d409634e24a53e9c1e52`）已推送；正式发布后仅本报告更新并推送，Tag 与 Release 附件不再变更。Git 工作区临时测试日志与夹具在交付前已清理，保留原有未跟踪文件；本报告为唯一阶段报告。
