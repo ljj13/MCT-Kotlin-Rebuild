@@ -76,6 +76,24 @@ class BackupArchiveTest {
     }
 
     @Test
+    fun buildZipToFile_syncsAndProducesExtractableArchive() {
+        val dir = tempDir()
+        val payload = "00112233".toByteArray()
+        val source = File(dir, "snapshot.dump").apply { writeBytes(payload) }
+        val target = File(dir, "backup.zip")
+        val written = BackupArchive.buildZipToFile(
+            manifest(sha = "sha-of-synthetic"),
+            mapOf("snap-1" to source),
+            target
+        )
+        assertEquals(target.length(), written)
+        assertTrue(target.length() > 0)
+        val extracted = BackupArchive.extractTo(target.readBytes(), File(dir, "out"))
+        assertTrue(extracted is BackupArchive.ExtractResult.Success)
+        assertTrue(File(dir, "out/files/snap-1.dump").readBytes().contentEquals(payload))
+    }
+
+    @Test
     fun extract_rejectsPathTraversal() {
         val dir = tempDir()
         val buffer = ByteArrayOutputStream()

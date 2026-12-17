@@ -13,6 +13,7 @@ import de.syss.MifareClassicTool.library.files.Hashing
 import de.syss.MifareClassicTool.library.files.LibraryPaths
 import java.io.File
 import java.util.UUID
+import kotlin.coroutines.cancellation.CancellationException
 
 /** 恢复冲突策略。 */
 enum class RestoreStrategy(val label: String) {
@@ -207,6 +208,10 @@ class BackupEngine(
                     includedCardIds = included
                 )
             )
+        } catch (c: CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            Result.failure(IllegalStateException("备份失败：${t.message ?: t.javaClass.simpleName}", t))
         } finally {
             stagingZip.delete()
         }
