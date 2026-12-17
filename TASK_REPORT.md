@@ -1,242 +1,144 @@
-# MCT Kotlin v1.2.0 — Professional Editor 汇总报告（P21 / P21.1 / P21.2）
+# MCT Kotlin v1.3.0 — 文件管理与专业分析中心汇总报告（P22）
 
-> 分支 `feature/professional-editor` → 已合并 `master` · 2026-12-15 / 2026-12-16 · 基于已发布的 v1.1.0（`master` 基线 `f786398`）
-> 本报告是唯一汇总文档，覆盖 P21.0–P21.12、P21.1（Diff 2.0 / Data Inspector / 体验优化）与 P21.2（最终审查、签名、合并与发布）。
-> 发布状态：**V1_2_0_RELEASED**（2026-12-16）· 正式提交 `fae1c69` · annotated Tag `v1.2.0`（`c37c7cd` → `fae1c69`）
-> Release：https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.2.0（Latest，非预发行）
-> 正式 APK：`MCT-Kotlin-v1.2.0.apk` · 11,873,551 B · SHA-256 `BAAE2311D045E83C1A6BE1A6B58F318902518645E5141BAC8917DE8C1FAF6CFB`
+> 分支：`feature/file-management-analytics`（基于 `master` / v1.2.0 提交 `b7677f8`）
+> 状态：**V1_3_0_RELEASE_READY**（发布候选，尚未合并、打标签或发布）
+> 版本：`versionName 1.3.0` / `versionCode 81`；数据库 Room v2 与备份格式保持兼容
 
-## 0. P21.2 正式发布结果（2026-12-16，最终状态）
+## 0. 最终结论
 
-### 0.1 发布前最后审查
+P22 已完成功能设计、实现、缺陷修复、自动化回归、规模性能基准、v1.2.0 覆盖升级实测、文档同步、签名 Release 候选构建和 APK 清单审计。最终交付为两个独立 APK：已签名 Release 候选与独立 Debug 包。未执行 `push`、`merge`、`tag` 或 GitHub Release。
 
-- 敏感信息遮蔽复核通过：`DataInspector.isSensitiveByte/sensitiveMask`（trailer 字节 0–5、10–15；manufacturer 0–4）→ HEX/ASCII/Binary 输出 `**`/`*`，`uint()`/`utf8Field()` 遇遮蔽返回「含已遮蔽字节」；`EditorDiffer.exportReport()` 始终脱敏（`maskedHex`，AC 仅输出 6–9 字节）；`Diff2Screen` 默认遮蔽（`masked.contains(i) && !showSensitive`）。
-- 历史快照只读 / 草稿 / 异常保存路径复核：`EditorViewModel.openFromLines`（`readOnly && librarySnapshotId != null`）、`EditorDraftStore`、`AtomicFileStore` 未改动；模拟器实测快照进入编辑器显示「只读」并提示「历史快照以只读模式打开，可另存为新版本」（`docs/screenshots/p21/editor-snapshot-readonly.png`）。
-- 升级兼容（实测）：Android 16 模拟器安装 v1.1.0（`versionCode 79`）→ 创建资料库卡片并导入 `demo-1k.dump` 快照（2 KB，SHA 前缀 `f39c321f`）→ `adb install -r` v1.2.0（`versionCode 80`）→ 卡片、快照、哈希完整保留；「在编辑器中打开」以只读模式成功打开（`upgrade-after.png`）。DB 仍为 Room v2（无新迁移），备份格式版本 1 未变。
-- 界面状态：深色 / 横屏（自动显示 ASCII 列）/ 大字体 1.3× / 旋转后滚动位置与状态保持均已实测（`main-dark.png`、`editor-dark.png`、`editor-landscape.png`、`editor-largefont.png`）。
+### 0.1 最终产物
 
-### 0.2 最终修复（本轮发现并修复）
+| 产物 | 路径 | 大小 | SHA-256 |
+| --- | --- | ---: | --- |
+| Release 候选（签名已核验） | `dist/release/MCT-Kotlin-v1.3.0.apk` | 12,107,256 B | `77967F194F50A1F37BD1A8037302D0372BFC371D2428E1EBD142B740ABA985BC` |
+| Debug（独立包） | `dist/debug/MCT-Kotlin-debug.apk` | 17,457,730 B | `4DF5D032A4A6EC6EB7B91467615B190F478BA4DA01458C09651E37F8D43708EE` |
 
-| 问题 | 修复 | 提交 |
-| --- | --- | --- |
-| Android 16 SAF 下编辑器标题显示纯数字（`document:24`） | `ui/main/EditorEntryCard.kt` 改为 `queryDisplayName`（`OpenableColumns.DISPLAY_NAME`） | `784e59f` |
-| 从资料库打开快照时标题显示毫秒时间戳 `1797411324842` | `library/ui/CardDetailScreen.kt:262` 使用 `snapshot.createdAt.asReadableTime()` | `fae1c69` |
+- Release 由 `.\build_all.ps1 -Target Release -AllowExperimentalRelease` 构建，`apksigner verify` 严格证书指纹检查通过。
+- Debug 由 `.\build_all.ps1 -Target Debug` 构建，未覆盖 Release 包；两者位于各自分目录并各自维护 `SHA256SUMS.txt`。
 
-其余：`README.md` / `README.zh-CN.md` 更新到 v1.2.0（功能、下载表、已知限制、HCE 仅 Debug）；`CHANGELOG.md` v1.2.0 日期 2026-12-16（`784e59f`）。
+### 0.2 Release APK 清单与签名审计
 
-### 0.3 最终自动化验收
-
-| 项目 | 结果 |
+| 项目 | 实测结果 |
 | --- | --- |
-| JVM 单测 | 19 suites / 164 tests / 0 failures（`784e59f` 后与 `fae1c69` 后均通过） |
-| Android instrumentation（AVD test36 / Android 16） | 79 / 79 passed，0 failed（4m50s，`784e59f`） |
-| Lint | 0 errors / 116 warnings |
-| 正式签名构建 | `.\build_all.ps1 -Target Release`（master，DPAPI）：全量单测通过、证书指纹严格核验通过、BUILD SUCCESSFUL 2m50s |
-| Release 清单审计（签名 APK） | 31 activities；`debuggable=0`；权限仅 NFC（+ 动态接收器权限）；无 `DiagApduService`/`DiagNfcFService`/`HceDiagActivity`/`HceEmulationService`/`HceActivity`；Service 仅 `AppLocalesMetadataHolderService` 与 Room `MultiInstanceInvalidationService` |
+| 包名 / 版本 | `de.syss.MifareClassicTool` · `1.3.0`（81） |
+| 应用标签 | `MIFARE Classic Tool` |
+| minSdk / targetSdk / compileSdk | 21 / 35 / 35 |
+| 权限 | 仅 `android.permission.NFC` 与应用自动生成的 `de.syss.MifareClassicTool.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；无网络权限 |
+| 签名方案 | APK Signature Scheme v1 = true，v2 = true；v3 / v3.1 / v4 = false |
+| 签名证书 SHA-256 | `1b5da72b57859771a75175e64d825472075fc6016ae6c18f1ba5cedea4769104` |
+| Debug 标志 / HCE 复核 | 二进制 Manifest 中不存在 `debuggable=true`，不存在 `Diag` / HCE 的 Activity、Service 条目 |
 
-> `fae1c69`（1 行字符串格式化修复 + 证据截图）未重跑 instrumentation，已通过 JVM 单测与模拟器手动验收（标题显示为 `未命名卡片 · 2026-12-16 08:55`）。
+## 1. 架构与功能交付
 
-### 0.4 正式签名与发布
+### 1.1 纯 JVM 分析/策略层（Android 无关，可单测）
 
-| 项 | 值 |
+| 文件（位于 `Mifare Classic Tool/app/src/main/java/de/syss/MifareClassicTool/library/analysis/`） | 职责 |
 | --- | --- |
-| 版本 | `versionName 1.2.0` / `versionCode 80`；包名 `de.syss.MifareClassicTool`；label `MIFARE Classic Tool` |
-| 合并 | `feature/professional-editor` → `master` fast-forward（`f786398` → `784e59f` → `fae1c69`） |
-| 提交 | `9fc04ab` P21.1 收口；`784e59f` 发布前审查修正；`fae1c69` 标题时间修复 |
-| 推送 | `master` `f786398..fae1c69`；`refs/tags/v1.2.0` 新建（annotated `c37c7cd` → `fae1c69`） |
-| APK | `dist/release/MCT-Kotlin-v1.2.0.apk` · 11,873,551 B · SHA-256 `BAAE2311D045E83C1A6BE1A6B58F318902518645E5141BAC8917DE8C1FAF6CFB` |
-| SHA256SUMS.txt | 227 B · SHA-256 `945EF76DC5A7AEC8763F7D7A5DC9670BCDC4E1B23A7F470D2D390E66DB2C4A90` |
-| 签名证书 | SHA-256 `1b5da72b57859771a75175e64d825472075fc6016ae6c18f1ba5cedea4769104`（与 v1.1.0 / v1.0.x 一致） |
-| Release | 名称 `MCT Kotlin v1.2.0（4.3.1）— Professional Editor` · Latest · 非预发行 · https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.2.0 |
-| 下载回验 | 从 GitHub 重新下载 APK + SHA256SUMS：哈希一致（`BAAE2311…`），`aapt2` 版本 80/1.2.0，`apksigner` 证书一致 |
-| 历史 Tag | `v1.0.0` `fe9746a`、`v1.0.1` `03b7f5a`、`v1.0.2` `bf88ce5`、`v1.1.0` `8c169ec` 均未变动 |
+| `FileManagementPolicy.kt` | 批量导入准入、命名去重、标签/回收站策略、安全路径与拒绝原因 |
+| `LocalFileAnalysis.kt` | 复用 `DumpDocumentCodec` / `M1Semantics` / `EditorDiffer` 做本地只读分析与批量聚合；格式、结构、健康状态、差异和证据计数；未知不判损坏 |
+| `ReportCenter.kt` | 统一报告模型与中心：单文件、完整性、历史快照差异、批量统计；敏感字段过滤与脱敏投影 |
+| `ReportRenderer.kt` | HTML / Markdown / JSON 渲染，HTML 采用离线静态样式与 CSP |
+| `ReportPdfRenderer.kt` | Android `PdfDocument` A4 报告输出，支持自动换行与分页 |
 
-### 0.5 遗留 / 说明
+### 1.2 数据与仓库层
 
-- 应用锁与数据库静态加密仍未实现（后续独立版本），文档已如实说明。
-- 未开始 v1.3.0 开发。
-- 旧 HCE 帧诊断页面仍仅存在于 Debug 清单（Release 由 `app/src/release/AndroidManifest.xml` 排除）。
+- 扩展 `library/data/LibraryRepository.kt`：组合查询、批量重命名/收藏/备注/标签/回收站、SHA-256 重复组、缺失文件与孤立文件、快照完整性、批量导入与导出、分析任务数据访问、快照差异读取。
+- 增强 `domain/LibraryModels.kt` / `SnapshotFormat`：支持二进制 `.mfd` 与文本 dump 的格式识别；二进制 Diff 按标准 MIFARE Classic 容量（320/1024/2048/4096 字节）精确转换块行，不再把字节按 UTF-8 解码。非标准容量明确拒绝，不猜测补齐。
+- 数据库仍为 Room `VERSION=2`（`MIGRATION_1_2` 保留），无破坏性迁移；备份格式版本保持 v1。
 
-## 1. 开发基线与范围
+### 1.3 ViewModel 与 Compose 工作台
 
-- 开发分支：`feature/professional-editor`（P21.2 已 fast-forward 合并到 `master` 并推送；未改动任何已发布 Tag）。
-- 版本：`versionCode 80` / `versionName 1.2.0`（v1.1.0 为 79）。
-- 红线遵守：未改 NFC 读写核心与写卡状态机；未改 Dump/Key 文件格式；保留旧 `DiffTool` 与旧 `DumpEditor`；未引入网络；未读取生产签名凭据；未创建 Release；测试只用合成文件。
+- `library/ui/LibraryBatchViewModel.kt`：批量任务单向状态流，`OperationUi(title, running, done, total, succeeded, skipped, failures, cancelled, summary)`；批量导入回顾、重复组选择、进度、协作式取消、逐项失败反馈。
+- `library/ui/LibraryAnalysisViewModel.kt`：四个分析与报告页签的数据编排，包含本地文件分析、资料库健康、历史趋势、完整性检查、报告预览与 SAF 导出/分享、任务列表；导出请求一次性消费。
+- `library/ui/LibraryListScreen.kt`：列表/网格、多选/全选/反选、搜索、收藏/分组/卡型/最近修改/高级筛选、批量操作入口和确认。
+- `library/ui/LibraryBatchDialogs.kt`：导入保存/回顾、重命名、标签、备注、分组、回收站确认等对话框。
+- `library/ui/LibraryAnalysisScreen.kt`：专业分析与报告中心工作台（本地文件、资料库检查、报告中心、任务列表）。
+- `res/xml/file_provider_paths.xml`：仅暴露报告分享所需的临时导出目录。
 
-## 2. 阶段完成情况
+### 1.4 关键正确性修复
 
-| 阶段 | 内容 | 状态 |
-| --- | --- | --- |
-| P21.0 | 基线确认 + 编辑器/M1/Diff/Library 相关模块审计 | 完成 |
-| P21.1 | Editor Domain：`EditorDocument`/`EditorBlock`/`EditorSector`/`EditorSelection`/`EditorHistory`/`EditorSession` + `DumpDocumentCodec` 无损解析/序列化 | 完成 |
-| P21.2 | Hex Editor 2.0：偏移 / HEX / ASCII 三栏、扇区标题、块索引、修改高亮、字节编辑/复制/粘贴/填充、跳转 | 完成 |
-| P21.3 | 有界 Undo/Redo（200 步 / 100k 字节差量）、去重空白操作、保存后重置基线、`revertToOpening` | 完成 |
-| P21.4 | 草稿保护：`EditorDraftStore` 私有目录 JSON、脏状态每 ≥8s 自动保存、重开恢复预览、退出确认、源文件 SHA-256 冲突检测 | 完成 |
-| P21.5 | 扇区结构总览：复用 `M1Semantics`，扇区网格色块、图例、点击跳转 | 完成 |
-| P21.6 | HEX/ASCII 搜索 + 按偏移/扇区/块跳转 + **Data Inspector 数据解释面板（P21.1 补全）** | 完成 |
-| P21.7 | **Professional Diff 2.0 独立界面（P21.1 补全）** | 完成 |
-| P21.8 | Card Library 联动：当前/历史快照 → 编辑器（历史只读）→ 保存为新快照（备注、SHA-256 去重、失败回滚） | 完成 |
-| P21.9 | ViewModel/StateFlow/Coroutines/单向数据流；JVM 性能基准；M3 深浅色、中/繁/英字符串；**P21.1 体验优化** | 完成 |
-| P21.10 | 文件安全与隐私：`AtomicFileStore` 原子写入、路径校验、草稿仅私有目录、导出仅用户触发（SAF） | 完成 |
-| P21.11 | JVM / instrumentation / Lint / Debug / androidTest / 无签名 Release / 模拟器实跑与截图 | 完成 |
-| P21.12 | 版本、README、CHANGELOG、Release 清单核对 | 完成（未签名候选） |
-
-### P21.1 新增交付（本轮）
-
-1. **Diff 2.0**（`editor/diff/`）：`EditorDiffer` 复用 `M1Differ` 语义生成 `EditorDiff`（`DiffSectorRow`/`DiffBlockRow`/`DiffSummary`），支持 SAME/CHANGED/UNKNOWN/ONE_SIDED 四态、未读取块不补零且不判为变化；`Diff2Screen` 提供 HEX/ASCII 对照、差异字节高亮、差异统计、上一处/下一处、仅显示差异、按扇区筛选、敏感信息默认遮蔽（`**`/`*`）、导出脱敏差异报告（SAF）；入口：旧 `DiffTool` 顶栏「专业对比 2.0」按钮 + 首页「专业编辑器」进入后的对比。旧 `DiffTool` 行为不变。
-2. **Data Inspector**（`editor/domain/DataInspector.kt`）：对选区实时解释 HEX / ASCII / Binary / UInt8·16·32·64 / Int8·16·32·64（LE 与 BE）/ UTF-8；长度不足显示「不可用（不足 N 字节）」而非补零；符号位、溢出用 `toULong()` 语义处理，非法 UTF-8 明确标注；敏感字节默认遮蔽（`sensitiveMask`），可切换「显示敏感」；新增「复制解释结果」。不推测未知字段业务含义。
-3. **编辑器体验优化**：软键盘 `imePadding`；HEX 与 ASCII 行内横向共享滚动（偏移列固定）；选区栏按钮可横向滚动；搜索输入 250ms 防抖并自动取消上一任务；过滤条件变化后列表回顶；源文件外部修改提示条；浅色/深色主题沿用 MCT UI 2.0 配色；中/繁/英字符串补齐。
-
-## 3. 新增与修改代码
-
-**新增（`app/src/main/java/de/syss/MifareClassicTool/`）**
-
-| 文件 | 行数 | 说明 |
-| --- | --- | --- |
-| `editor/diff/EditorDiffer.kt` | 378 | `EditorDiff`（`displayRows`/`displayIndexOf`/`exportReport`/`maskedHex`）、`EditorDiffer.diff(oldLines, newLines)` |
-| `editor/diff/Diff2ViewModel.kt` | 273 | 选本地文件/历史快照（`loadLocalFile`/`loadSnapshot`）、对比、跳转索引、导出状态、脱敏开关 |
-| `editor/diff/Diff2Screen.kt` | 849 | `Diff2Activity`、`Diff2Host`、`Diff2Screen`、`DiffBlockCard`、`DiffSectorHeader`、`FilterRow`、`SnapshotPickerDialog`、`exportReportTo(uri)` |
-| `editor/domain/DataInspector.kt` | 189 | `DataInspector.inspect(bytes, masked)`、`Field`/`Inspection`、`toText()`、`sensitiveMask(document, start, end)`、`isSensitiveByte` |
-| `editor/domain/EditorModel.kt` | 213 | `EditorDocument`/`EditorSector`/`EditorBlock`（`ordinal`、`isRead`、`isManufacturer`、`isTrailer`、`isExtendedSector`）、`EditorPosition`、`EditorSelection` |
-| `editor/domain/DumpDocumentCodec.kt` | 206 | Dump 文本无损解析/序列化（`+Sector: N`、`*` 未读行保留、`parseHexOrNull`） |
-| `editor/domain/EditorSession.kt` | 226 | `applyBytes`、`undo`/`redo`/`revertToBaseline`/`markSaved`、`editableReason`、`EditorHistory` 上限 200 步 |
-| `editor/domain/EditorSearch.kt` | 143 | HEX/ASCII 搜索、环形命中导航 |
-| `editor/domain/EditorStructure.kt` | 123 | `EditorStructureBuilder.build`（基于 `M1Semantics.analyze`） |
-| `editor/draft/EditorDraftStore.kt` | 152 | `filesDir/editor-drafts/*.json` 草稿读写（id、源路径、源 SHA-256、选区、文本、时间戳） |
-| `editor/ui/EditorViewModel.kt` | 660 | 状态与动作：打开、选区、编辑/填充、撤销/重做、恢复初始、只读/Trailer 切换、搜索/跳转、解释面板、草稿、`exportTo(SAF)`、`saveSourceFile`、`saveToLibrary(note)` |
-| `editor/ui/ProfessionalEditorScreen.kt` | 1190 | `EditorActivity` + Compose 界面（工具栏、Hex 网格、选区栏、解释面板、搜索/结构/跳转/历史面板、保存/草稿对话框、源文件冲突条） |
-| `ui/main/EditorEntryCard.kt` | — | 首页「专业编辑器」卡片（SAF 选取 Dump → `EditorActivity`） |
-
-**修改**
-
-- `ui/main/MainMenuScreen.kt`：首页插入 `ProfessionalEditorEntry()`。
-- `library/ui/CardDetailScreen.kt`：快照操作区新增「在编辑器中打开 / 只读查看」。
-- `ui/diff/DiffToolScreen.kt` + `Activities/DiffTool.kt`：顶栏新增「专业对比 2.0」入口（`btn_open_diff2`）。
-- `app/build.gradle`：`versionCode 80` / `versionName '1.2.0'`。
-- `res/values*/strings.xml`（3 语言）：编辑器与 Diff 2.0 字符串。
-- `AndroidManifest.xml`：注册 `EditorActivity`、`Diff2Activity`（`exported=false`；`EditorActivity` `windowSoftInputMode=adjustResize`）。
-- `CHANGELOG.md`、`README.md`：v1.2.0 条目、功能说明（应用锁如实写为 not implemented）、版本表。
-
-**测试新增**
-
-- `app/src/test/.../editor/EditorCoreTest.kt`（12 用例）
-- `app/src/test/.../editor/EditorPerformanceTest.kt`（2 用例：1K/4K 解析·结构·序列化 + 200 次编辑/撤销/重做/搜索基准）
-- `app/src/test/.../editor/DataInspectorTest.kt`（9 用例：HEX/ASCII/Binary、整数 LE/BE、符号与溢出、不足长度不补零、非法 UTF-8、敏感遮蔽）
-- `app/src/test/.../editor/EditorDifferTest.kt`（6 用例：SAME/CHANGED、UNKNOWN 不判为变化、ONE_SIDED、AC/Key 变化、导出脱敏报告、扇区筛选与仅差异行）
-- `app/src/androidTest/.../editor/EditorSmokeTest.kt`（2 用例）
-- `app/src/androidTest/.../editor/Diff2AndInspectorTest.kt`（3 用例：合成对比摘要与标签过滤、仅差异开关、编辑器内 Data Inspector + 遮蔽）
-
-## 4. 核心架构
-
-- **文档模型**：`EditorDocument` 保存扇区与全局块列表；每块保留原始文本行与当前 16 字节，未知/未读数据**绝不**填充 0x00；扇区布局（0–31 每扇区 4 块、32–39 每扇区 16 块）与 `M1Semantics` 一致。
-- **编辑事务**：`EditorSession.applyBytes(selection, values, label)` → 校验可编辑性 → 差量入 `EditorHistory` → `EditResult.Applied/Rejected(reason)`；无变化不入历史。
-- **Undo/Redo**：双栈差量历史（上限 200 步）；`markSaved()` 重置基线并清空历史；保存失败保持脏状态；旋转不丢历史（ViewModel 持有会话）。
-- **草稿保护**：脏状态最迟 8s 自动保存，退出/`onCleared` 兜底；重开恢复预览；保存/导出后清理草稿；`sourceSha256` 不一致提示冲突。
-- **Diff 2.0**：`EditorDiffer.diff(Array<String>, Array<String>)` → `EditorDiff`；`displayRows(onlyDifferences, sectorFilter)` 为纯函数；未读块 `DiffStatus.UNKNOWN`，`oldBytes`/`newBytes` 为 null 时不强制显示为 0；`maskedHex` 只遮蔽 key/UID 字节。
-- **Data Inspector**：`DataInspector.inspect(bytes: ByteArray, masked: BooleanArray?)` → `Inspection(byteLength, hex, spacedHex, ascii, binary, fields, maskedIndices, truncated)`；`sensitiveMask(document, start, end): BooleanArray` 对厂商块 UID 与 trailer Key 字节置 true；`toText()` 用于复制。
-- **仅本地**：编辑器与 Diff 2.0 不触发任何 NFC 操作。
-
-## 5. 功能与页面清单
-
-1. **首页**：专业编辑器卡片（副标题「HEX 编辑、结构总览、搜索与差异比较」，现已与功能一致）。
-2. **编辑器页面**：顶栏（返回 / 文件名 / 卡型·块数 / 保存），工具栏 chips：撤销、重做、搜索、跳转、结构总览、编辑历史、草稿；Hex 网格（偏移列、扇区标题行、块索引、字节格、修改高亮、范围选区）；底部选区栏（块/字节/偏移/已选字节数 + 编辑 / 复制 / 粘贴 / 填充 / 解释）。
-3. **搜索面板**：HEX/ASCII 模式、输入校验、命中计数、上一个/下一个（250ms 防抖）。
-4. **跳转面板**：按偏移（十六进制）、按扇区、按块。
-5. **结构总览面板**：扇区行 + 色块 + 状态文字，点击定位。
-6. **编辑历史面板**：可撤销/可重做步数、只读与 Trailer 状态、撤销/重做/恢复初始/切换只读/Trailer 解锁。
-7. **解释面板（Data Inspector）**：HEX/ASCII/Binary、UInt/Int 各宽度 LE/BE、UTF-8、遮蔽提示、显示敏感开关、复制。
-8. **Diff 2.0 页面**：两侧来源（本地文件 A/B 或历史快照）、汇总条、扇区标题 + 块卡片（old/new 十六进制与 ASCII、差异高亮、AC/Key/值块语义）、仅显示差异、扇区筛选、上一处/下一处、遮蔽开关、导出脱敏报告。
-9. **保存**：保存回源文件（`AtomicFileStore`）/ 另存为（SAF `CreateDocument("text/plain")`）/ 保存到资料库为新快照（备注、去重提示）。
-10. **资料库联动**：`CardDetailScreen` 每个快照「在编辑器中打开」（当前）或「只读查看」（历史，`readOnly=true`）。
-
-## 6. Card Library 与数据安全复核（P21.1 第四节）
-
-- 历史快照只读：`EditorViewModel.openFromLines` 中 `readOnly = readOnly`、`librarySnapshotLocked = readOnly && librarySnapshotId != null`。
-- 另存为新快照：`saveToLibrary(note)` → `LibraryRepository.addSnapshotFromText(cardId, text, SnapshotSource.SAVE_VERSION, note)`；`Created`/`Duplicate`/`Failed` 分别处理，失败不改动现有快照。
-- 哈希去重、文件写入失败回滚（`AtomicFileStore` 先写 `.tmp` 再原子替换）、草稿中断恢复（`EditorDraftStore.loadAll`）由既有 `LibraryRepositoryTest`/`AtomicFileStoreTest`/`EditorCoreTest` 覆盖，本轮全部通过。
-- 兼容性：`LibraryDatabase.VERSION = 2`、`DB_NAME = "card-library.db"`、`MIGRATION_1_2` 存在、无 `fallbackToDestructiveMigration`；`BackupArchive.CURRENT_FORMAT = 1`、`BackupHeader.FORMAT_VERSION = 1`、`DEFAULT_ITERATIONS = 210_000`、`MAX_BACKUP_BYTES = 512 MiB` 均未改动 → v1.1.0 数据库与 `.mctbackup` 备份完全兼容。
-- 本轮未修改既有数据库 schema、备份格式与 `BackupEngine`/`BackupArchive`/`BackupCrypto`。
-
-## 7. 发现并修复的实际缺陷
-
-| # | 缺陷 | 位置 | 修复 |
-| --- | --- | --- | --- |
-| 1 | 只读打开失效：`readOnly = readOnly && librarySnapshotId != null` 忽略显式只读；`librarySnapshotLocked = librarySnapshotId != null` 把当前快照也锁死 | `editor/ui/EditorViewModel.kt:128,141` | 改为 `readOnly = readOnly`、`librarySnapshotLocked = readOnly && librarySnapshotId != null` |
-| 2 | `JSONObject.optString(key, null)` 3 条可空实参警告 | `editor/draft/EditorDraftStore.kt` | 新增 `stringOrNull(key)` |
-| 3 | Diff 2.0 中 SAME 块被提前 `return` 隐藏，导致「仅显示差异」关闭后无内容 | `editor/diff/Diff2Screen.kt`（原 :616） | 删除提前返回；合成对比默认 `onlyDifferences = true` |
-| 4 | 关闭「仅显示差异」后 LazyColumn 保留旧锚点 `sec_2`，列表停在原扇区，用户看不到前面内容 | `editor/diff/Diff2Screen.kt` | `LaunchedEffect(state.onlyDifferences, state.sectorFilter) { listState.scrollToItem(0) }` |
-| 5 | `acVerdictChanged` 为 `false` 时也输出「AC 语义判定: keyBReadable 翻转」 | `editor/diff/EditorDiffer.kt:160` | 改成 `if (sector.acVerdictChanged == true)`；同时修复 lint `SuspiciousIndentation` |
-| 6 | 导出报告只在有 CHANGED 时列出扇区，存在 UNKNOWN 证据缺失时报告为空 | `editor/diff/EditorDiffer.kt` | 无变化但有 UNKNOWN 时继续输出「无法判定」明细 |
-| 7 | 性能/单元测试自身缺陷：`measure` 类型、300 步 vs 上限 200、4K 行数 296、搜索在编辑后执行 | `test/.../EditorPerformanceTest.kt` | `measure<T>` + `timed`；rounds=200；`assertEquals(296, out.size)`；搜索移至编辑之前 |
-
-## 8. 未完成事项与已知限制
-
-1. **应用锁与数据库静态加密未实现**（v1.1.0 亦未实现），README/CHANGELOG 已如实标注。
-2. **性能基准仅覆盖纯 JVM 合成数据**（Windows）：未做真机 profile；未对 Compose 帧耗时做测量；长列表滚动性能仅靠 LazyColumn 默认优化。
-3. **深色主题 / 旋转 / 大字体未逐一截图取证**：旋转状态保持由 ViewModel 设计保证，未在模拟器上逐项截图。
-4. **旧 `DumpEditor` 未替换**：专业编辑器通过首页卡片与资料库快照入口进入，两套入口并存。
-5. **模拟器无 NFC 硬件**：Editor/Diff 2.0 为纯离线功能，模拟器验收仅覆盖离线路径；NFC 路径由既有机型测试覆盖。
-6. **Data Inspector 敏感遮蔽规则**：按厂商块 UID 字节与 trailer 8 字节 key 位置判断；遇到自定义布局可能偏保守（多遮蔽），不会漏遮蔽。
-
-## 9. 性能测试结果（纯 JVM，Windows，合成 Dump）
-
-| 场景 | 实测（`[perf]` 输出） |
+| 问题 | 修复结果 |
 | --- | --- |
-| parse 1K（64 块） | 0 ms |
-| parse 4K（256 块） | 1 ms |
-| structure 4K | 8 ms（热）/ 360 ms（冷） |
-| serialize 4K（296 行） | 0 ms |
-| 200 次单字节编辑 | 49–159 ms |
-| 200 次 undo / 200 次 redo | 16 ms / 13 ms |
-| HEX 搜索 4K（16 字节模式，原始文档） | 10 ms |
+| 取消批量任务可能丢失已完成计数或 UI 继续更新 | 任务改用 `CoroutineStart.LAZY` 启动，按 Job 身份保护状态更新；协作式取消保留已完成项及 `succeededIds` |
+| 批量操作失败/取消后多选状态误清 | 只清理实际提交成功的 `succeededIds`；重命名预览与实际执行使用同一 UI 顺序及保留名称集合 |
+| 导入保存中可重复点击或 dismissing 造成状态丢失 | 保存期间锁定回顾状态，取消/失败保留待确认条目，全部成功后才清空 |
+| 二进制 `.mfd` 快照 Diff 错乱或异常容量被静默处理 | 使用标准容量到块行的精确转换；非标准容量明确拒绝；新增回归测试 |
+| 标签 REMOVE 会创建不存在的标签 | 未知标签 REMOVE 不改动资料库；已有标签 ADD/REMOVE 正确回报成功 ID |
+| PDF 换行使用 API 24 的 `String.codePoints()` / `IntStream.toArray()` | 改为按 Unicode code point 手动遍历，兼容 minSdk 21；Debug Lint 3→0 errors |
+| ZIP 导出取消/失败遗留临时文件；旋转后重复拉起导出选择器 | 取消/失败清理临时文件；导出请求一次性消费 |
+| 分组选择、报告脱敏与未知数据语义 | 分组选择不再丢失；报告默认脱敏，不输出完整 UID、密钥或原始凭据；未知/未读不当作 0 或损坏 |
 
-## 10. 测试与构建结果
+### 1.5 文档与交付记录
 
-| 项目 | 命令 | 结果 |
-| --- | --- | --- |
-| JVM 单测 | `.\gradlew.bat :app:testDebugUnitTest` | **19 suites / 164 tests / 0 failures**（P21 基线 149 + DataInspectorTest 9 + EditorDifferTest 6） |
-| Android instrumentation | `.\gradlew.bat :app:connectedDebugAndroidTest`（`ANDROID_SERIAL=emulator-5554`，AVD test36，Android 16） | **79 tests / 0 failed**（P21 基线 76 + Diff2AndInspectorTest 3），4m1s |
-| Lint | `.\gradlew.bat :app:lintDebug` | **0 errors / 116 warnings**（警告为既有基线类） |
-| Debug APK | `.\gradlew.bat :app:assembleDebug` | 成功 |
-| 无签名 Release | `$env:MCT_ALLOW_UNSIGNED_RELEASE='true'; .\gradlew.bat :app:assembleRelease` | 成功 |
-| Release 清单审计 | 合并清单 `merged_manifests/release/.../AndroidManifest.xml` | 31 个 activity；`debuggable=0`；权限仅 `NFC` + `de.syss.MifareClassicTool.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；`DiagApduService`/`HceDiagActivity` 仅存于注释（`tools:node="remove"` 生效）；`Diff2Activity`/`EditorActivity`/`DiffTool` 各 1 处；无 `DiagNfcFService`/`HceEmulationService`/`HceActivity` |
-| 升级兼容核对 | DB/备份常量检查 | `LibraryDatabase.VERSION=2`（含 `MIGRATION_1_2`，无破坏性迁移）；`BackupArchive.CURRENT_FORMAT=1`；`BackupCrypto.FORMAT_VERSION=1`、`DEFAULT_ITERATIONS=210_000`、`MAX_BACKUP_BYTES=512 MiB` |
+- 更新 `README.md`、`README.zh-CN.md`、`README.zh-TW.md`、`CHANGELOG.md`，版本与发布候选边界同步为 v1.3.0（81）。
+- 视觉证据：`docs/screenshots/p22/01-library-list.png`（1080×2400），已验证默认中文资料库空态列表的顶栏、搜索/筛选、统计与引导布局。
 
-> 构建期间一次 Gradle daemon OOM（`hs_err_pid43436.log`：`There is insufficient memory ... malloc failed`），清理崩溃日志并 `gradlew --stop` 后分步构建通过，与代码无关。
+## 2. 自动化验证结果
 
-### 模拟器验收（AVD test36 / Android 16 / 1080×2400）
+### 2.1 JVM 单元测试
 
-- 安装 Debug 包，首页显示新卡片「专业编辑器」（`docs/screenshots/p21/main-menu.png`）。
-- 点击进入 SAF 选择器 → 选中 `/sdcard/Download/demo-1k.dump`（合成 16 扇区）→ 编辑器正常渲染：标题 `demo-1k.dump / MIFARE Classic 1K · 64 块`、工具栏、偏移+HEX 网格、扇区标题、修改标记（`editor.png`）。
-- 点击「结构总览」弹出 16 扇区网格（`editor-structure.png`）。
-- Diff 2.0 / Data Inspector 由 instrumentation 用例 `Diff2AndInspectorTest` 在模拟器上实跑验证（3/3）。
-- 截图位置：`docs/screenshots/p21/`。
+- 命令：`.\gradlew.bat :app:testDebugUnitTest`
+- 结果：**25 个测试套件、214 项测试、0 failures、0 errors、0 skipped**。
+- P22 新增测试覆盖：`FileManagementPolicyTest`、`LocalFileAnalysisTest`、`ReportCenterTest`、`BulkImportAdmissionTest`、`ZipBatchExporterTest`、`BinaryDumpDiffTest`，以及既有 P21/领域回归。
+- 其中 `BinaryDumpDiffTest` 验证 320/1024/2048/4096 字节精确映射、0/16/321/1000/1023/2047/4095/4097/8192 非法容量拒绝，以及 1K 镜像单字节修改只命中一个变化块。
 
-## 11. APK 交付（候选，未分发）
+### 2.2 Android Instrumentation（真实 AVD：`test36` / Android 16 / `emulator-5554`）
 
-| 项 | Debug | 无签名 Release |
-| --- | --- | --- |
-| 路径 | `Mifare Classic Tool/app/build/outputs/apk/debug/app-debug.apk` | `Mifare Classic Tool/app/build/outputs/apk/release/app-release-unsigned.apk` |
-| 大小 | 18,199,748 bytes | 11,772,544 bytes |
-| 包名 | `de.syss.MifareClassicTool.debug` | `de.syss.MifareClassicTool` |
-| version | `versionCode 80` / `versionName 1.2.0` | `versionCode 80` / `versionName 1.2.0` |
-| SHA-256 | `B7054DDCDE056C04377AFDB1C87934A96CD946076B92456675DDA38630C9767E` | `812944EAA54EE281B7C8596CEC49FCF6A63B188DE86B8649858F4BAC6136AB32` |
+- 全量回归（修复后重新构建并安装 debug + androidTest APK）：
+  - 命令：`adb shell am instrument -w de.syss.MifareClassicTool.debug.test/androidx.test.runner.AndroidJUnitRunner`
+  - 结果：**OK (83 tests)**，耗时 215.672 s，日志 `p22-instrumentation-final.log`。
+- 关键行为覆盖：
+  - `LibraryRepositoryInstrumentedTest`（7 项）：快照不可变/去重、回收站恢复/彻底清除、缺失文件、旧 dump 扫描不改源文件、标签 REMOVE 不创建未知标签、重命名取消时精确回报已提交 ID。
+  - `LibraryP22WorkspaceTest`（2 项）：真实 Activity + Compose 语义树验证资料库顶栏、网格/列表切换、多选模式、菜单进入专业分析与报告中心及页签状态。
+  - 既有 UI/编辑器/导入导出/主题等 instrumented 回归继续通过。
+- 规模基准测试 `LibraryScaleInstrumentedTest.libraryScale_100_500_1000` 独立运行：**OK (1 test)**，耗时 63.315 s，日志 `p22-perf-instrumentation.log`。因此 instrumented 测试总计 84 项（83 项全量 + 1 项独立基准）。
+- Debug Lint：修复后在 API 21 兼容配置下通过，**0 errors**；仅保留非阻断 warning。
 
-## 12. Git 提交清单（feature/professional-editor）
+### 2.3 v1.2.0 覆盖升级兼容性实测
 
-| 提交 | 说明 |
+在 `test36` 上对真实已安装的 `de.syss.MifareClassicTool` v1.2.0（versionCode 80）执行 `adb -s emulator-5554 install -r dist/release/MCT-Kotlin-v1.3.0.apk`：
+
+| 阶段 | 实测证据 |
 | --- | --- |
-| `932f236` | feat(editor): P21 专业编辑器核心、界面与资料库联动 |
-| `8cac390` | chore(release): v1.2.0 收口：版本、文档、测试与模拟器验收证据 |
-| 本条提交（HEAD） | feat(editor): P21.1 Diff 2.0、Data Inspector 与发布收口 |
+| 升级前 v1.2.0 资料库 | 共 1 条资料 · 1 个快照 · 回收站 0；卡片「未命名卡片」、MIFARE Classic 1K、更新于 2026-12-16 08:55 |
+| 安装 | `Performing Streamed Install` / `Success`，无卸载、无清数据 |
+| 升级后版本 | `versionCode=81`、`versionName=1.3.0`；主菜单显示「App 版本: 1.3.0」 |
+| 升级后资料库 | 仍为共 1 条资料 · 1 个快照 · 回收站 0；同一卡片/容量/版本数/时间保留，并显示新增「高级筛选」「多选」入口 |
 
-基线：`f786398`（v1.1.0 同步 master 的提交）；截至 P21.1 未推送、未合并 master、未改 Tag（P21.2 已合并并发布，见 §0）。
+日志：`p22-upgrade.log`。结论：v1.2.0 → v1.3.0 覆盖安装后资料库记录和私有快照可见、未丢失；未更改 Room schema 或备份格式。
 
-## 13. 正式发布（已由 P21.2 完成）
+## 3. 规模性能基准（100 / 500 / 1000）
 
-1. ~~评审并合并 `feature/professional-editor` 到 `master`~~ → 已完成（fast-forward 到 `fae1c69`）。
-2. ~~运行 `.\build_all.ps1 -Target Release` 生成正式签名包，核对证书指纹 `1B5DA72B…`~~ → 已完成（`BAAE2311…`）。
-3. ~~创建 `v1.2.0` annotated Tag 并推送；补全 Release Notes~~ → 已完成（tag `c37c7cd`，Release 已发布）。
-4. ~~用户明确授权后推送 / 发布~~ → 用户已于 P21.2 正式授权；历史 Tag 未改动。
+测试环境：AVD `test36`（Android 16，软件渲染模拟器，Debug instrumentation），内存 Room + 应用私有真实文件系统。每一规模逐项执行：创建卡片 → 写入 1K 文本 dump 快照（真实临时文件、SHA-256、Room 记录）→ `observeItems().first()` 列表读取 → 批量重命名全部卡片 → 缺失文件完整性扫描。每项只测一轮，数据为单次观察值，用于规模趋势验证，不等同于低端真机 SLA。
 
-详见 §0。
+| 规模 | 创建卡片+写快照文件/哈希/DB (ms) | 列表读取 (ms) | 批量重命名全部 (ms) | 缺失扫描 (ms) | 合计 (ms) |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 4,381 | 252 | 663 | 34 | 5,330 |
+| 500 | 16,351 | 80 | 2,877 | 160 | 19,469 |
+| 1000 | 30,926 | 115 | 5,566 | 342 | 36,949 |
+
+- 观察：创建/写入与批量重命名随规模近线性增长；1000 条全部创建约 30.9 s（均值约 31 ms/条，含文件原子写、哈希与数据库），全部重命名约 5.6 s；缺失扫描 342 ms。
+- 列表读取在 100 条首次 252 ms、后续 80–115 ms，存在首次/缓存与调度波动，不应解读为规模越大越快。
+- 原始数据：`p22-perf-results.log`；测试源码：`Mifare Classic Tool/app/src/androidTest/java/de/syss/MifareClassicTool/library/LibraryScaleInstrumentedTest.kt`。
+
+## 4. Git 与发布边界
+
+- 分支：`feature/file-management-analytics`；基线 `master` / `origin/master` 保持 v1.2.0 提交 `b7677f8`；既有 `v1.2.0` 标签及发布未改动。
+- 功能/加固提交：
+  - `1fb3bf1 feat(library): P22 本地文件分析、脱敏报告与批量管理核心`
+  - `40ab6dc feat(library): P22 分析与报告中心工作台`
+  - `b117968 fix(library): harden P22 batch workflows and binary diff`
+  - `c9d140b docs: prepare v1.3.0 release candidate notes`
+- 随后提交包含规模 benchmark 与本报告；报告无法记录自身提交哈希，最终哈希见交付回复中的 `git log -1`。
+- 严格未执行：`git push`、合并到 `master`、创建 `v1.3.0` tag、GitHub Release、修改既有发布基线 `SHA256SUMS.txt`。
+
+## 5. 剩余问题与已知限制
+
+1. **发布动作未做（按任务边界）**：当前只是签名发布候选；合并、打标签、推送与 GitHub Release 需在获得正式授权后执行。
+2. **未在实体 NFC 手机上验证射频流程**：AVD 无 NFC 硬件；本次未改动 NFC 读写核心、写卡状态机或 HCE（HCE 仅 Debug，Release Manifest 已审计无 HCE 条目）。P22 新功能均为离线本地数据路径。
+3. **性能数据范围有限**：为 Android 16 软件模拟器上的单轮 Debug 基准，未采集低端物理机、多轮统计或 1000 条以上压力曲线。
+4. **UI 验收深度**：已有 Compose 语义自动化与空态列表截图；未对每个新增对话框、SAF 系统文件选择器交互路径、深色/大字体/横屏逐屏截图验收。文件读写、取消、批量失败、报告脱敏与导出格式由 JVM/instrumentation 测试覆盖。
+5. **本地化**：新增 P22 界面文案以中文为主，尚未将所有新字符串完整外置到英/简中/繁中三套资源；既有主框架和旧功能多语言未破坏。
+6. **模拟人工操作未覆盖的边界**：超大文件、极低存储空间、进程被杀时导出恢复等未做设备级故障注入；现有实现具备临时文件清理、原子写与取消检查，但仍建议正式发布前在物理机做一轮探索性测试。
