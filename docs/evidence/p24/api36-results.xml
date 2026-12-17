@@ -1,0 +1,283 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="91" failures="0" errors="0" skipped="0" time="345.516" timestamp="2026-12-17T19:15:39" hostname="localhost">
+  <testsuite name="de.syss.MifareClassicTool.AccessConditionDecoderComposeTest" tests="2" failures="0" errors="0" skipped="0" time="13.853" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testAccessConditionDecoderWithSectors" classname="de.syss.MifareClassicTool.AccessConditionDecoderComposeTest" time="10.985" />
+    <testcase name="testAccessConditionDecoderEmptyState" classname="de.syss.MifareClassicTool.AccessConditionDecoderComposeTest" time="2.868" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.BccToolComposeTest" tests="2" failures="0" errors="0" skipped="0" time="13.083" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testBccCalculationInvalidLength" classname="de.syss.MifareClassicTool.BccToolComposeTest" time="7.858" />
+    <testcase name="testBccCalculationSuccess" classname="de.syss.MifareClassicTool.BccToolComposeTest" time="5.225" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.CloneUidToolComposeTest" tests="2" failures="0" errors="0" skipped="0" time="7.876" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testCloneUidToolStructure" classname="de.syss.MifareClassicTool.CloneUidToolComposeTest" time="3.626" />
+    <testcase name="testCloneUidToolInputAndCalculate" classname="de.syss.MifareClassicTool.CloneUidToolComposeTest" time="4.25" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.DeviceAcceptanceTest" tests="23" failures="0" errors="0" skipped="0" time="53.303" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="test04_LaunchPreferences" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="2.787" />
+    <testcase name="test08_LaunchAccessConditionTool" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="2.43" />
+    <testcase name="test19_LaunchHexToAscii" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="1.305" />
+    <testcase name="test07_LaunchDataConversionTool" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="2.949" />
+    <testcase name="test15_LaunchDumpEditorWithData" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="1.494" />
+    <testcase name="test10_LaunchUidLogTool" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="2.03" />
+    <testcase name="test01_AppDataInitialization" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="0.053" />
+    <testcase name="test02_LaunchMainMenu" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="2.935" />
+    <testcase name="test06_LaunchValueBlockTool" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="2.955" />
+    <testcase name="test09_LaunchTagInfoTool" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="2.103" />
+    <testcase name="test13_LaunchFileChooserForKeys" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="2.916" />
+    <testcase name="test17_LaunchAccessConditionDecoder" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="2.412" />
+    <testcase name="test21_LaunchWriteTagWithDump" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="2.432" />
+    <testcase name="test18_LaunchValueBlocksToInt" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="2.267" />
+    <testcase name="test16_LaunchDiffToolWithData" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="2.355" />
+    <testcase name="test14_LaunchKeyEditor" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="1.717" />
+    <testcase name="test23_PreferencesPersistenceOnDevice" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="0.081" />
+    <testcase name="test20_LaunchKeyMapCreator" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="2.671" />
+    <testcase name="test05_LaunchBccTool" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="2.431" />
+    <testcase name="test11_LaunchCloneUidTool" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="2.484" />
+    <testcase name="test03_LaunchHelpAndInfo" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="7.464" />
+    <testcase name="test12_LaunchImportExportTool" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="3.03" />
+    <testcase name="test22_NonNfcIntentHandling" classname="de.syss.MifareClassicTool.DeviceAcceptanceTest" time="0.002" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.DiffToolComposeTest" tests="2" failures="0" errors="0" skipped="0" time="5.359" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testDiffToolWithDumpsAndToggle" classname="de.syss.MifareClassicTool.DiffToolComposeTest" time="2.718" />
+    <testcase name="testDiffToolEmptyState" classname="de.syss.MifareClassicTool.DiffToolComposeTest" time="2.641" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.DumpEditorComposeTest" tests="6" failures="0" errors="0" skipped="0" time="21.025" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testMenuDispatchesSaveAction" classname="de.syss.MifareClassicTool.DumpEditorComposeTest" time="4.38" />
+    <testcase name="testSaveDialogAcceptsFileName" classname="de.syss.MifareClassicTool.DumpEditorComposeTest" time="4.222" />
+    <testcase name="testDeadSectorRendersErrorInsteadOfField" classname="de.syss.MifareClassicTool.DumpEditorComposeTest" time="2.715" />
+    <testcase name="testMenuDispatchesWriteDumpAction" classname="de.syss.MifareClassicTool.DumpEditorComposeTest" time="3.537" />
+    <testcase name="testQuitDialogDispatchesDontSave" classname="de.syss.MifareClassicTool.DumpEditorComposeTest" time="3.352" />
+    <testcase name="testDumpEditorStructure" classname="de.syss.MifareClassicTool.DumpEditorComposeTest" time="2.819" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.FileChooserComposeTest" tests="2" failures="0" errors="0" skipped="0" time="5.332" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testFileChooserEmptyState" classname="de.syss.MifareClassicTool.FileChooserComposeTest" time="2.308" />
+    <testcase name="testFileChooserWithFilesAndSelection" classname="de.syss.MifareClassicTool.FileChooserComposeTest" time="3.024" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.HelpAndInfoComposeTest" tests="1" failures="0" errors="0" skipped="0" time="2.997" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testHelpAndInfoScreenDisplayed" classname="de.syss.MifareClassicTool.HelpAndInfoComposeTest" time="2.997" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.ImportExportComposeTest" tests="4" failures="0" errors="0" skipped="0" time="13.013" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testImportDumpFormatDialogSelection" classname="de.syss.MifareClassicTool.ImportExportComposeTest" time="3.564" />
+    <testcase name="testExportKeysFormatDialogFromRequest" classname="de.syss.MifareClassicTool.ImportExportComposeTest" time="3.5" />
+    <testcase name="testImportExportScreenStructure" classname="de.syss.MifareClassicTool.ImportExportComposeTest" time="2.492" />
+    <testcase name="testExportDumpFormatDialogFromRequest" classname="de.syss.MifareClassicTool.ImportExportComposeTest" time="3.457" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.KeyEditorComposeTest" tests="3" failures="0" errors="0" skipped="0" time="8.522" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testKeyEditorStructureAndContent" classname="de.syss.MifareClassicTool.KeyEditorComposeTest" time="2.416" />
+    <testcase name="testSaveConflictDialogActions" classname="de.syss.MifareClassicTool.KeyEditorComposeTest" time="3.058" />
+    <testcase name="testKeyEditorDialogsAndMenus" classname="de.syss.MifareClassicTool.KeyEditorComposeTest" time="3.048" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.KeyMapCreatorComposeTest" tests="1" failures="0" errors="0" skipped="0" time="2.845" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testKeySelectionAndRangeControlsDoNotStartScan" classname="de.syss.MifareClassicTool.KeyMapCreatorComposeTest" time="2.845" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.MainMenuComposeTest" tests="3" failures="0" errors="0" skipped="0" time="11.691" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testToolsDialogOpensAndCloses" classname="de.syss.MifareClassicTool.MainMenuComposeTest" time="3.823" />
+    <testcase name="testAboutDialogOpensAndClosesAndReopens" classname="de.syss.MifareClassicTool.MainMenuComposeTest" time="4.842" />
+    <testcase name="testAllMainMenuEntriesDisplayed" classname="de.syss.MifareClassicTool.MainMenuComposeTest" time="3.026" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.MctStartupDialogsComposeTest" tests="3" failures="0" errors="0" skipped="0" time="9.134" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testDonateDialogCheckboxToggles" classname="de.syss.MifareClassicTool.MctStartupDialogsComposeTest" time="3.376" />
+    <testcase name="testMessageDialogRendersTitleAndButtons" classname="de.syss.MifareClassicTool.MctStartupDialogsComposeTest" time="2.919" />
+    <testcase name="testMessageDialogDismissInvokesCallback" classname="de.syss.MifareClassicTool.MctStartupDialogsComposeTest" time="2.839" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.MctThemeTest" tests="2" failures="0" errors="0" skipped="0" time="4.398" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testDarkSchemeUsesPalette" classname="de.syss.MifareClassicTool.MctThemeTest" time="2.253" />
+    <testcase name="testLightSchemeUsesPalette" classname="de.syss.MifareClassicTool.MctThemeTest" time="2.145" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.PreferencesComposeTest" tests="2" failures="0" errors="0" skipped="0" time="5.251" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testPreferencesScreenStructure" classname="de.syss.MifareClassicTool.PreferencesComposeTest" time="2.61" />
+    <testcase name="testToggleCustomSectorCount" classname="de.syss.MifareClassicTool.PreferencesComposeTest" time="2.641" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.ReadTagComposeTest" tests="1" failures="0" errors="0" skipped="0" time="2.87" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testReadFailureAndCancelDoNotStartAnotherRead" classname="de.syss.MifareClassicTool.ReadTagComposeTest" time="2.87" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.TagInfoComposeTest" tests="2" failures="0" errors="0" skipped="0" time="5.231" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testTagInfoWithMfcTag" classname="de.syss.MifareClassicTool.TagInfoComposeTest" time="2.488" />
+    <testcase name="testTagInfoEmptyState" classname="de.syss.MifareClassicTool.TagInfoComposeTest" time="2.743" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.UidLogComposeTest" tests="2" failures="0" errors="0" skipped="0" time="5.865" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testUidLogWithEntriesAndClearDialog" classname="de.syss.MifareClassicTool.UidLogComposeTest" time="3.195" />
+    <testcase name="testUidLogEmptyState" classname="de.syss.MifareClassicTool.UidLogComposeTest" time="2.67" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.ValueBlocksToIntComposeTest" tests="2" failures="0" errors="0" skipped="0" time="5.228" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testValueBlocksToIntWithData" classname="de.syss.MifareClassicTool.ValueBlocksToIntComposeTest" time="2.541" />
+    <testcase name="testValueBlocksToIntEmptyState" classname="de.syss.MifareClassicTool.ValueBlocksToIntComposeTest" time="2.687" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.WriteTagComposeTest" tests="3" failures="0" errors="0" skipped="0" time="8.784" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testShellAndSixModeSelectorsPresent" classname="de.syss.MifareClassicTool.WriteTagComposeTest" time="2.69" />
+    <testcase name="testDefaultModeIsWriteBlock" classname="de.syss.MifareClassicTool.WriteTagComposeTest" time="2.46" />
+    <testcase name="testModeSwitchRevealsOnlyTargetContent" classname="de.syss.MifareClassicTool.WriteTagComposeTest" time="3.634" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.WriteTagShellComposeTest" tests="1" failures="0" errors="0" skipped="0" time="3.219" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="testShellRendersTopBarAndSafetyNotice" classname="de.syss.MifareClassicTool.WriteTagShellComposeTest" time="3.219" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.editor.Diff2AndInspectorTest" tests="3" failures="0" errors="0" skipped="0" time="18.873" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="diff2_showsSummary_filters_and_neverLeaksKeys" classname="de.syss.MifareClassicTool.editor.Diff2AndInspectorTest" time="4.596" />
+    <testcase name="editor_dataInspector_opensAndShowsValues" classname="de.syss.MifareClassicTool.editor.Diff2AndInspectorTest" time="9.791" />
+    <testcase name="diff2_onlyDifferencesToggle_hidesIdenticalRows" classname="de.syss.MifareClassicTool.editor.Diff2AndInspectorTest" time="4.486" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.editor.EditorSmokeTest" tests="2" failures="0" errors="0" skipped="0" time="8.618" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="opensReadOnlyDocumentShowsReadOnlyBadge" classname="de.syss.MifareClassicTool.editor.EditorSmokeTest" time="4.219" />
+    <testcase name="opensSyntheticDumpAndShowsHexView" classname="de.syss.MifareClassicTool.editor.EditorSmokeTest" time="4.399" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.library.LibraryRepositoryInstrumentedTest" tests="9" failures="0" errors="0" skipped="0" time="1.933" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="snapshotIsImmutable_whenNewVersionAdded" classname="de.syss.MifareClassicTool.library.LibraryRepositoryInstrumentedTest" time="0.593" />
+    <testcase name="tagRemove_doesNotCreateUnknownTag_andExistingTagIsRemoved" classname="de.syss.MifareClassicTool.library.LibraryRepositoryInstrumentedTest" time="0.207" />
+    <testcase name="recycleBin_restoreAndPurge_works" classname="de.syss.MifareClassicTool.library.LibraryRepositoryInstrumentedTest" time="0.366" />
+    <testcase name="identicalContent_isDetectedAsDuplicate" classname="de.syss.MifareClassicTool.library.LibraryRepositoryInstrumentedTest" time="0.108" />
+    <testcase name="listProjectionAndTrash_keepSnapshotCountsSizesAndCurrentSnapshot" classname="de.syss.MifareClassicTool.library.LibraryRepositoryInstrumentedTest" time="0.236" />
+    <testcase name="batchRename_changesOnlyNameAndPreservesOtherMetadata" classname="de.syss.MifareClassicTool.library.LibraryRepositoryInstrumentedTest" time="0.106" />
+    <testcase name="cancelledBatch_reportsExactCommittedIds_forUiCleanup" classname="de.syss.MifareClassicTool.library.LibraryRepositoryInstrumentedTest" time="0.106" />
+    <testcase name="legacyScan_doesNotModifySourceFiles" classname="de.syss.MifareClassicTool.library.LibraryRepositoryInstrumentedTest" time="0.105" />
+    <testcase name="missingSnapshotFile_isReported" classname="de.syss.MifareClassicTool.library.LibraryRepositoryInstrumentedTest" time="0.106" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.library.LibraryScaleInstrumentedTest" tests="1" failures="0" errors="0" skipped="0" time="64.094" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="libraryScale_100_500_1000" classname="de.syss.MifareClassicTool.library.LibraryScaleInstrumentedTest" time="64.094" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.library.ui.LibraryP22WorkspaceTest" tests="2" failures="0" errors="0" skipped="0" time="14.217" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="libraryToolbar_gridToggleAndSelectionMode" classname="de.syss.MifareClassicTool.library.ui.LibraryP22WorkspaceTest" time="6.239" />
+    <testcase name="libraryMenu_opensAnalysisCenter_andAllTabsRender" classname="de.syss.MifareClassicTool.library.ui.LibraryP22WorkspaceTest" time="7.978" />
+  </testsuite>
+  <testsuite name="de.syss.MifareClassicTool.ui.MctUi3ComponentsTest" tests="5" failures="0" errors="0" skipped="0" time="14.783" timestamp="2026-12-17T19:15:39" hostname="localhost">
+    <properties>
+      <property name="device" value="test36(AVD) - 16" />
+      <property name="flavor" value="" />
+      <property name="project" value=":app" />
+    </properties>
+    <testcase name="topAppBarBackExposesLocalizedDescriptionAndInvokesCallback" classname="de.syss.MifareClassicTool.ui.MctUi3ComponentsTest" time="3.754" />
+    <testcase name="loadingStateShowsMessage" classname="de.syss.MifareClassicTool.ui.MctUi3ComponentsTest" time="2.535" />
+    <testcase name="confirmDialogInvokesConfirmAndDismissCallbacks" classname="de.syss.MifareClassicTool.ui.MctUi3ComponentsTest" time="3.106" />
+    <testcase name="themeAppliesDesignTokens" classname="de.syss.MifareClassicTool.ui.MctUi3ComponentsTest" time="2.468" />
+    <testcase name="statePanelShowsMergedContentAndInvokesAction" classname="de.syss.MifareClassicTool.ui.MctUi3ComponentsTest" time="2.92" />
+  </testsuite>
+</testsuites>

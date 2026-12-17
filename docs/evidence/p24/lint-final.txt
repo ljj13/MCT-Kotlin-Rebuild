@@ -1,0 +1,399 @@
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\ui\LocalizedContext.kt:24: Warning: Found dynamic locale changes, but did not find corresponding Play Core library calls for downloading languages and splitting by language is not disabled in the bundle configuration [AppBundleLocaleChanges]
+        config.setLocales(LocaleList.forLanguageTags(tags))
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "AppBundleLocaleChanges":
+   When changing locales at runtime (e.g. to provide an in-app language
+   switcher), the Android App Bundle must be configured to not split by locale
+   or the Play Core library must be used to download additional locales at
+   runtime.
+
+   https://developer.android.com/guide/app-bundle/configure-base#handling_language_changes
+
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\gradle\wrapper\gradle-wrapper.properties:3: Warning: A newer version of Gradle than 9.4.1 is available: 9.9.4 [AndroidGradlePluginVersion]
+distributionUrl=https\://services.gradle.org/distributions/gradle-9.4.1-bin.zip
+                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "AndroidGradlePluginVersion":
+   This detector looks for usage of the Android Gradle Plugin where the
+   version you are using is not the current stable release. Using older
+   versions is fine, and there are cases where you deliberately want to stick
+   with an older version. However, you may simply not be aware that a more
+   recent version is available, and that is what this lint check helps find.
+
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\ui\accesscondition\AccessConditionScreen.kt:79: Warning: Use of this function is discouraged because resource reflection makes it harder to perform build optimizations and compile-time verification of code. It is much more efficient to retrieve resources by identifier (e.g. R.foo.bar) than by name (e.g. getIdentifier("bar", "foo", null)). [DiscouragedApi]
+        context.resources.getIdentifier(prefix + rowNr, "string", context.packageName)
+                          ~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\Activities\TagInfoTool.kt:227: Warning: Use of this function is discouraged because resource reflection makes it harder to perform build optimizations and compile-time verification of code. It is much more efficient to retrieve resources by identifier (e.g. R.foo.bar) than by name (e.g. getIdentifier("bar", "foo", null)). [DiscouragedApi]
+        var ret = resources.getIdentifier(
+                            ~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\Activities\TagInfoTool.kt:231: Warning: Use of this function is discouraged because resource reflection makes it harder to perform build optimizations and compile-time verification of code. It is much more efficient to retrieve resources by identifier (e.g. R.foo.bar) than by name (e.g. getIdentifier("bar", "foo", null)). [DiscouragedApi]
+            ret = resources.getIdentifier(
+                            ~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\Activities\TagInfoTool.kt:236: Warning: Use of this function is discouraged because resource reflection makes it harder to perform build optimizations and compile-time verification of code. It is much more efficient to retrieve resources by identifier (e.g. R.foo.bar) than by name (e.g. getIdentifier("bar", "foo", null)). [DiscouragedApi]
+            ret = resources.getIdentifier(
+                            ~~~~~~~~~~~~~
+
+   Explanation for issues of type "DiscouragedApi":
+   Discouraged APIs are allowed and are not deprecated, but they may be unfit
+   for common use (e.g. due to slow performance or subtle behavior).
+
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:292: Warning: Formatting %d followed by words ("differing"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="diff_n_changes">%1$d differing blocks</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:837: Warning: Formatting %d followed by words ("bytes"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_file_capacity_line">File size: %1$s (%2$d bytes)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:838: Warning: Formatting %d followed by words ("bytes"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_logical_capacity_line">Logical capacity: %1$s (%2$d bytes) · %3$d blocks · %4$d sectors</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:847: Warning: Formatting %d followed by words ("blocks"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_legend_line">%1$s: %2$d blocks · %3$s · %4$s%%</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:860: Warning: Formatting %d followed by words ("blocks"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_structure_line">EditorStructure: %1$s · %2$d blocks (read %3$d / unread %4$d / modified %5$d) · %6$d sectors</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:863: Warning: Formatting %d followed by words ("sectors"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_evidence_title">Sector evidence visualisation (%1$d sectors)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:865: Warning: Formatting %d followed by words ("blocks"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_sector_row">S%1$02d · %2$d%% read · %3$d blocks capacity · %4$d anomalies</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:889: Warning: Formatting %d followed by words ("items"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_health_summary_total">%1$d items · structurally healthy %2$d · partial evidence %3$d · structural anomaly %4$d · invalid format %5$d · unverified format %6$d · unreadable %7$d</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:890: Warning: Formatting %d followed by words ("blocks"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_health_summary_blocks">Read %1$d / unread %2$d / unknown %3$d / anomaly %4$d blocks · logical capacity %5$s · file size %6$s</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:891: Warning: Formatting %d followed by words ("items"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_health_more">… See the full redacted report for the remaining %1$d items.</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:893: Warning: Formatting %d followed by words ("blocks"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_health_item_line">%1$s · read %2$d / unread %3$d / unknown %4$d / anomaly %5$d blocks · %6$s</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:898: Warning: Formatting %d followed by words ("items"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_integrity_more">… See the full redacted report for the remaining %1$d items.</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:925: Warning: Formatting %d followed by words ("more"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_more_failures">… and %1$d more</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:927: Warning: Formatting %d followed by words ("items"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_rename_title">Batch rename (%1$d items)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:935: Warning: Formatting %d followed by words ("items"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_rename_preview">Preview (%1$d items)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:936: Warning: Formatting %d followed by words ("more"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_rename_more">… and %1$d more items</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:964: Warning: Formatting %d followed by words ("files"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_import_review_title">Import review (%1$d files)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:986: Warning: Formatting %d followed by words ("groups"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_dup_found">Found %1$d groups of identical content, covering %2$d snapshots. Decide which copy to keep yourself.</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:988: Warning: Formatting %d followed by words ("copies"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_dup_group_title">Group %1$d · %2$d copies</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1013: Warning: Formatting %d followed by words ("selected"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_selected_count">%1$d selected</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1030: Warning: Formatting %d followed by words ("cards"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_stats_line">%1$d cards · %2$d snapshots · %3$d in Trash</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1037: Warning: Formatting %d followed by words ("versions"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_version_count">%1$d versions</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1063: Warning: Formatting %d followed by words ("selected"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_trash_batch_message">The %1$d selected cards will be moved to Trash. Their snapshot files are not deleted immediately and can be restored from Trash later.</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1066: Warning: Formatting %d followed by words ("copies"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_trash_duplicates_message">You explicitly checked %1$d copies covering %2$d cards. Unchecked copies are unaffected; the app does not choose which copy to keep for you. They can be restored after being moved to Trash.</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1067: Warning: Formatting %d followed by words ("cards"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_trash_duplicates_confirm">Move to Trash (%1$d cards)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1075: Warning: Formatting %d followed by words ("sectors"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_capacity_sectors_unconfirmed">%1$d sectors (type unconfirmed)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1076: Warning: Formatting %d followed by words ("sectors"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_capacity_summary">%1$s · %2$d sectors / %3$d blocks</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1101: Warning: Formatting %d followed by words ("succeeded"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_bulk_summary_success">%1$d succeeded</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1102: Warning: Formatting %d followed by words ("skipped"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_bulk_summary_skipped">, %1$d skipped</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1103: Warning: Formatting %d followed by words ("failed"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_bulk_summary_failed">, %1$d failed</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1106: Warning: Formatting %d followed by words ("problems"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_err_rename_plan">Rename plan has %1$d problems: %2$s</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1135: Warning: Formatting %d followed by words ("saved"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_import_save_summary_success">%1$d saved</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1143: Warning: Formatting %d followed by words ("snapshots"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_export_summary_done">Exported %1$d snapshots (%2$d bytes)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1144: Warning: Formatting %d followed by words ("failed"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_export_summary_failed">, %1$d failed</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1157: Warning: Formatting %d followed by words ("items"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_title_batch_check_count">Local batch health check (%1$d items)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1160: Warning: Formatting %d followed by words ("items"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_detail_batch_health">%1$d items: structurally healthy %2$d, partial evidence %3$d, structural anomaly %4$d, unreadable %5$d</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1162: Warning: Formatting %d followed by words ("snapshots"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_detail_integrity">Checked %1$d snapshots: %2$d digests match, %3$d need attention. Missing files and mismatches are recorded as observed; source files were not modified.</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1167: Warning: Formatting %d followed by words ("snapshots"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_detail_group_health">Group “%1$s”: %2$d snapshots; healthy %3$d, partial evidence %4$d, structural anomaly %5$d, unreadable %6$d</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1169: Warning: Formatting %d followed by words ("cards"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_detail_stats">%1$d cards (%2$d in Trash), %3$d snapshots, logical capacity %4$s; %5$d missing-file alerts.</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings.xml:1180: Warning: Formatting %d followed by words ("bytes"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p22_err_binary_size">%1$s is a binary image, but its size %2$d bytes is not supported (320 / 1024 / 2048 / 4096 bytes); no diff was performed</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23.xml:64: Warning: Formatting %d followed by words ("cards"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_backup_counts">%1$d cards · %2$d snapshots · %3$d tags · %4$d groups</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23.xml:65: Warning: Formatting %d followed by words ("card"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_backup_conflicts">%1$d card conflicts · %2$d duplicate snapshots · approx. %3$d KB</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23.xml:87: Warning: Formatting %d followed by words ("versions"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_trash_deleted_at">Deleted %1$s · %2$d versions</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23.xml:111: Warning: Formatting %d followed by words ("identical"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_compare_summary_blocks">%1$d identical blocks · %2$d changed blocks · %3$d unknown blocks · %4$d one-sided sectors</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23.xml:112: Warning: Formatting %d followed by words ("sectors"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_compare_summary_ac">%1$d sectors with AC changes · %2$d value blocks changed</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23.xml:114: Warning: Formatting %d followed by words ("changed"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_compare_sector_line">Sector %1$d · %2$d changed · %3$d unknown · trailer %4$s</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23.xml:115: Warning: Formatting %d followed by words ("snapshot"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_msg_missing_snapshots">%1$d snapshot files are missing; resolve them from Card details</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23.xml:128: Warning: Formatting %d followed by words ("orphan"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_msg_orphans_cleaned">Cleaned up %1$d orphan files</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23.xml:142: Warning: Formatting %d followed by words ("cards"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_msg_backup_created">Backup created: %1$d cards / %2$d snapshots (%3$d KB)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23.xml:146: Warning: Formatting %d followed by words ("cards"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_msg_restore_done">Restore complete: added %1$d cards / %2$d snapshots</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23_diff.xml:20: Warning: Formatting %d followed by words ("sectors"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_diff_card_kinds">%1$s %2$d sectors  ↔  %3$s %4$d sectors</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23_editor.xml:8: Warning: Formatting %d followed by words ("blocks"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_ed_block_count">%1$d blocks</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23_editor.xml:19: Warning: Formatting %d followed by words ("bytes"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_ed_copied_bytes">Copied %1$d bytes</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23_editor.xml:26: Warning: Formatting %d followed by words ("blocks"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_ed_sector_read_summary">%1$s · %2$d/%3$d blocks</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23_editor.xml:29: Warning: Formatting %d followed by words ("bytes"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_ed_selected_bytes">%1$d bytes selected</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23_editor.xml:32: Warning: Formatting %d followed by words ("blocks"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_ed_draft_meta">%1$d blocks · %2$s</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23_editor.xml:34: Warning: Formatting %d followed by words ("matches"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_ed_search_match_summary">%1$d matches, current match: %2$d</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23_editor.xml:40: Warning: Formatting %d followed by words ("bytes"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_ed_selection_interpret_summary">Selection: %1$d bytes (interpreting %2$d bytes)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23_editor.xml:48: Warning: Formatting %d followed by words ("blocks"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_ed_structure_summary">%1$s · %2$d blocks · Read %3$d · Unread %4$d</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23_editor.xml:55: Warning: Formatting %d followed by words ("steps"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_ed_history_counts">Undo available: %1$d steps · Redo available: %2$d steps</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23_hce.xml:20: Warning: Formatting %d followed by words ("entries"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_hce_toast_stopped_saved">Saved %1$d entries: %2$s</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23_hce.xml:22: Warning: Formatting %d followed by words ("minutes"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_hce_stop_reason_auto">Auto-stopped (%1$d minutes)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p23_hce.xml:23: Warning: Formatting %d followed by words ("minutes"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p23_hce_toast_started_auto">Recording started; stops automatically in %1$d minutes</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p24.xml:213: Warning: Formatting %d followed by words ("bytes"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p24_ed_inspect_length">Length: %1$d bytes%2$s</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values\strings_p24.xml:214: Warning: Formatting %d followed by words ("bytes"): This should probably be a plural rather than a string [PluralsCandidate]
+    <string name="p24_ed_inspect_truncated"> (only the first %1$d bytes are interpreted)</string>
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "PluralsCandidate":
+   This lint check looks for potential errors in internationalization where
+   you have translated a message which involves a quantity and it looks like
+   other parts of the string may need grammatical changes.
+
+   For example, rather than something like this:
+     <string name="try_again">Try again in %d seconds.</string>
+   you should be using a plural:
+      <plurals name="try_again">
+           <item quantity="one">Try again in %d second</item>
+           <item quantity="other">Try again in %d seconds</item>
+       </plurals>
+   This will ensure that in other languages the right set of translations are
+   provided for the different quantity classes.
+
+   (This check depends on some heuristics, so it may not accurately determine
+   whether a string really should be a quantity. You can use tools:ignore to
+   filter out false positives.
+
+   https://developer.android.com/guide/topics/resources/string-resource.html#Plurals
+
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values-zh-rTW\strings.xml:620: Warning: Replace "-" with an "en dash" character (–, &#8211;) ? [TypographyDashes]
+    <string name="pref_custom_sector_count_label">扇區數量 (1-40)</string>
+                                                  ~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values-zh-rTW\strings.xml:621: Warning: Replace "-" with an "en dash" character (–, &#8211;) ? [TypographyDashes]
+    <string name="pref_retry_auth_count_label">重試次數 (1-1000)</string>
+                                               ~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values-zh-rTW\strings.xml:660: Warning: Replace "-" with an "en dash" character (–, &#8211;) ? [TypographyDashes]
+    <string name="hce_diag_subtitle">檢查 14443-3A 訊框能否到達本應用程式。全程手機本地完成，記錄可直接分享，無需電腦。</string>
+                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\values-zh-rTW\strings.xml:674: Warning: Replace "-" with an "en dash" character (–, &#8211;) ? [TypographyDashes]
+    <string name="hce_diag_hint">讀卡機固定且僅有 M1 模式：預期結果是長時間視窗內零訊框到達。建議持續記錄 3-5 分鐘，證據更紮實。</string>
+                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "TypographyDashes":
+   The "n dash" (u2013, &#8211;) and the "m dash" (u2014, &#8212;) characters
+   are used for ranges (n dash) and breaks (m dash). Using these instead of
+   plain hyphens can make text easier to read and your application will look
+   more polished.
+
+   https://en.wikipedia.org/wiki/Dash
+
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\res\drawable\ic_launcher_logo.png: Warning: The following unrelated icon files have identical contents: ic_launcher.png, ic_launcher_logo.png [IconDuplicates]
+
+   Explanation for issues of type "IconDuplicates":
+   If an icon is repeated under different names, you can consolidate and just
+   use one of the icons and delete the others to make your application
+   smaller. However, duplicated icons usually are not intentional and can
+   sometimes point to icons that were accidentally overwritten or accidentally
+   not updated.
+
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\ui\conversion\DataConversionScreen.kt:204: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                                                             ~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\ui\conversion\DataConversionScreen.kt:219: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                                                         ~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\ui\conversion\DataConversionScreen.kt:237: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                                                             ~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\Activities\DiffTool.kt:91: Warning: Use the KTX extension property SparseArray.size instead? [UseKtx]
+            for (i in 0 until dump.size()) {
+                              ~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\Activities\DiffTool.kt:91: Warning: Use the KTX extension property SparseArray.size instead? [UseKtx]
+            for (i in 0 until dump.size()) {
+                              ~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\Activities\KeyMapCreator.kt:294: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+                    val e = sharedPref.edit()
+                            ~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\Activities\KeyMapCreator.kt:415: Warning: Use the KTX extension function SparseArray.isEmpty instead? [UseKtx]
+        if (keyMap == null || keyMap.size() == 0) {
+                              ~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\Activities\KeyMapCreator.kt:485: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        val sharedEditor = sharedPref.edit()
+                           ~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\MCDiffUtils.kt:102: Warning: Use the KTX extension property SparseArray.size instead? [UseKtx]
+        val map = LinkedHashMap<Int, Array<String>>(dump.size())
+                                                    ~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\MCDiffUtils.kt:103: Warning: Use the KTX extension property SparseArray.size instead? [UseKtx]
+        for (i in 0 until dump.size()) {
+                          ~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\MCReader.kt:125: Warning: Use the KTX extension function SparseArray.isNotEmpty instead? [UseKtx]
+        if (keyMap != null && keyMap.size() > 0) {
+                              ~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\Activities\MainMenu.kt:404: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+        val uri = Uri.parse("market://details?id=eu.dedb.nfc.service")
+                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\Activities\MainMenu.kt:411: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+                    Uri.parse("https://play.google.com/store/apps/details?id=eu.dedb.nfc.service")
+                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\Activities\MainMenu.kt:419: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        sharedPref.edit().putBoolean("is_first_run", false).apply()
+        ~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\Activities\MainMenu.kt:430: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+            getPreferences(Context.MODE_PRIVATE).edit()
+            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\ui\main\MctAboutDialog.kt:50: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                                    ~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\Activities\Preferences.kt:211: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+        val edit = Common.getPreferences().edit()
+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+D:\Project\MCT-Kotlin-Rebuild\Mifare Classic Tool\app\src\main\java\de\syss\MifareClassicTool\Activities\ReadTag.kt:171: Warning: Use the KTX extension function SparseArray.isNotEmpty instead? [UseKtx]
+            if (rawDump.size() != 0) {
+                ~~~~~~~~~~~~~~~~~~~
+
+   Explanation for issues of type "UseKtx":
+   The Android KTX libraries decorates the Android platform SDK as well as
+   various libraries with more convenient extension functions available from
+   Kotlin, allowing you to use default parameters, named parameters, and
+   more.
+
+   Available options:
+
+   **remove-defaults** (default is true):
+   Whether to skip arguments that match the defaults provided by the extension.
+
+   Extensions often provide default values for some of the parameters. For example:
+   ```kotlin
+   fun Path.readLines(charset: Charset = Charsets.UTF_8): List<String> { return Files.readAllLines(this, charset) }
+   ```
+   This lint check will by default automatically omit parameters that match the default, so if your code was calling
+
+   ```kotlin
+   Files.readAllLines(file, Charset.UTF_8)
+   ```
+   lint would replace this with
+   ```kotlin
+   file.readLines()
+   ```
+   rather than
+
+   ```kotlin
+   file.readLines(Charset.UTF_8
+   ```
+   You can turn this behavior off using this option.
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UseKtx">
+           <option name="remove-defaults" value="true" />
+       </issue>
+   </lint>
+   ```
+
+   **require-present** (default is true):
+   Whether to only offer extensions already available.
+
+   This option lets you only have lint suggest extension replacements if those extensions are already available on the class path (in other words, you're already depending on the library containing the extension method.)
+
+   To configure this option, use a `lint.xml` file with an <option> like this:
+
+   ```xml
+   <lint>
+       <issue id="UseKtx">
+           <option name="require-present" value="true" />
+       </issue>
+   </lint>
+   ```
+
+0 errors, 94 warnings

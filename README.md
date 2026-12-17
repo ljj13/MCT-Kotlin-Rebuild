@@ -1,6 +1,6 @@
 # MIFARE Classic Tool — Kotlin Rebuild
 
-[![Version](https://img.shields.io/badge/version-v1.4.0-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
+[![Version](https://img.shields.io/badge/version-v1.5.0--rc1-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE.txt)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.2.10-purple.svg)](https://kotlinlang.org)
 [![Compose Material 3](https://img.shields.io/badge/UI-Compose%20Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
@@ -57,6 +57,30 @@ An Android NFC app for reading, writing and analyzing MIFARE Classic RFID tags �
   preview and HTML / PDF / Markdown / JSON export; reports are sanitized by default and never uploaded.
 - Duplicate detection is advisory only (SHA-256 metadata); suspected duplicates are never deleted
   automatically, and every delete or purge requires an explicit confirmation.
+
+**Unified Experience** (`v1.5.0`, release candidate)
+
+- **One analysis workspace:** a read-only Analysis Center combines M1 diagnostics, sector/block
+  structure and evidence counts, file integrity, snapshot history, local batch analysis and the
+  sanitized Report Center. Known, unknown, unread, one-sided and anomalous states remain distinct;
+  reports default to redaction and cover HTML / PDF / Markdown / JSON.
+- **One professional editor flow:** open local files, library drafts and immutable snapshots from
+  shared entry points; use read-only preview, search/jump, structure navigation, data inspection,
+  bounded undo/redo and draft recovery; save edits as a new library version without overwriting
+  history. Legacy Dump Editor and Diff tools remain available where feature parity is intentionally
+  deferred.
+- **One Diff 2.0 flow:** compare local SAF files, library snapshots or the current editor buffer;
+  side-by-side HEX/ASCII, changed/unknown/one-sided statistics, sector filter, previous/next change,
+  default sensitive-byte masking and sanitized TXT/HTML/PDF/Markdown/JSON reports. Shared decoding
+  rejects unsupported binary capacities instead of guessing.
+- **Connected navigation and UI 3.0:** home groups the primary workbench actions and resumes recent
+  work; shared MCT top bars, cards, loading/empty/error/success states, confirmations and spacing
+  are applied across Library, Card Detail, Editor, Diff, and Analysis. English, Simplified Chinese
+  and Traditional Chinese labels are complete, including previously leaked legacy labels.
+- **Compatibility and guardrails:** Room schema v2, `.mctbackup` v1 and existing dump formats are
+  unchanged; NFC read/write core, write-card state machine and access-control behavior are untouched;
+  no app lock, database encryption, card emulation or credential-copy feature was added. R8 remains
+  disabled. Candidate validation uses synthetic data on emulators only.
 
 **Compatibility & performance** (`v1.4.0`, latest stable)
 
@@ -136,7 +160,8 @@ Grab the latest APK from [Releases](https://github.com/ljj13/MCT-Kotlin-Rebuild/
 
 | Version | versionCode | Notes |
 |---|---|---|
-| **v1.4.0** | 82 | **Latest stable** — Compatibility & Performance: faster batch rename/integrity scanning, encrypted-backup write fix, editor draft protection, older-Android/small-screen fixes, trilingual support |
+| **v1.5.0-rc1** | 83 | **Release candidate** — Unified Experience: integrated Analysis Center, Professional Editor and Diff 2.0 workflows, UI 3.0 navigation/components, trilingual completeness, upgrade compatibility |
+| **v1.4.0** | 82 | Latest published stable — Compatibility & Performance: faster batch rename/integrity scanning, encrypted-backup write fix, editor draft protection, older-Android/small-screen fixes, trilingual support |
 | **v1.3.0** | 81 | Previous stable — File management & Analysis Center: batch workflows, duplicate/integrity checks, local analysis, sanitized reports |
 | v1.2.0 | 80 | Professional Editor: document model, undo/redo, draft recovery, Data Inspector, Diff 2.0, library round-trip |
 | **v1.1.0** | 79 | Card Library: local card records, immutable history, encrypted backup |
@@ -149,7 +174,8 @@ Grab the latest APK from [Releases](https://github.com/ljj13/MCT-Kotlin-Rebuild/
   See [compatible](docs/COMPATIBLE_DEVICES.md) / [incompatible](docs/INCOMPATIBLE_DEVICES.md) lists.
 - Release APKs are signed with the project key; verify `SHA256SUMS.txt` and the certificate
   `1B:5D:A7:2B:...` before installing.
-- v1.4.0 is latest on the [v1.4.0 release page](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.4.0).
+- v1.4.0 remains the latest published release on the [v1.4.0 release page](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.4.0);
+  v1.5.0 is a signed release **candidate** prepared locally and is not yet published.
 
 An experimental **HCE frame diagnosis** screen exists in **Debug builds only** (used to prove why a
 phone cannot emulate MIFARE Classic). It is stripped from release builds — see [docs/experiment](docs/experiment).
