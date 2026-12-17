@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,8 +90,8 @@ class HceDiagActivity : BasicActivity() {
         if (isVolume && DiagLog.isRecording()) {
             DiagLog.record(
                 DiagChannel.MARK,
-                "打点（音量键）",
-                note = "用户按下音量键，表示此刻正贴近读卡器"
+                getString(R.string.p23_hce_log_mark_volume_event),
+                note = getString(R.string.p23_hce_log_mark_volume_note)
             )
             return true
         }
@@ -152,7 +153,8 @@ fun HceDiagScreen(onBack: () -> Unit) {
             }.isSuccess
             Toast.makeText(
                 context,
-                if (ok) "已另存为所选文件" else "另存为失败",
+                if (ok) context.getString(R.string.p23_hce_toast_saved_as)
+                else context.getString(R.string.p23_hce_toast_save_as_failed),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -163,7 +165,7 @@ fun HceDiagScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = { Text(stringResourceLabel(R.string.title_activity_hce_diag)) },
                 navigationIcon = {
-                    TextButton(onClick = onBack) { Text("返回") }
+                    TextButton(onClick = onBack) { Text(stringResource(R.string.p23_hce_back)) }
                 }
             )
         }
@@ -198,9 +200,9 @@ fun HceDiagScreen(onBack: () -> Unit) {
                 Column(Modifier.padding(12.dp)) {
                     Text(
                         text = when {
-                            apduFrames > 0 -> "收到 RF 帧：$apduFrames"
-                            recording -> "记录中 · ${elapsedSec}s"
-                            else -> "未开始"
+                            apduFrames > 0 -> stringResource(R.string.p23_hce_status_apdu, apduFrames)
+                            recording -> stringResource(R.string.p23_hce_status_recording, elapsedSec)
+                            else -> stringResource(R.string.p23_hce_status_idle)
                         },
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
@@ -208,9 +210,9 @@ fun HceDiagScreen(onBack: () -> Unit) {
                     )
                     Text(
                         text = when {
-                            apduFrames > 0 -> "有帧到达 App，请立刻结束并保存后分享"
-                            recording -> "把手机贴到读卡器上；RF 帧计数：$apduFrames"
-                            else -> "先点「开始记录」，再贴到读卡器"
+                            apduFrames > 0 -> stringResource(R.string.p23_hce_hint_apdu)
+                            recording -> stringResource(R.string.p23_hce_hint_recording, apduFrames)
+                            else -> stringResource(R.string.p23_hce_hint_idle)
                         },
                         fontSize = 12.sp,
                         color = cardTextColor
@@ -227,9 +229,9 @@ fun HceDiagScreen(onBack: () -> Unit) {
                 labelRes = R.string.hce_diag_ready_aid,
                 ok = ready.aidRouted,
                 status = when {
-                    ready.aidCount > 0 -> "已路由 ${ready.aidCount}"
-                    ready.preferred -> "服务已注册"
-                    else -> "不可用"
+                    ready.aidCount > 0 -> stringResource(R.string.p23_hce_aid_routed, ready.aidCount)
+                    ready.preferred -> stringResource(R.string.p23_hce_service_registered)
+                    else -> stringResource(R.string.p23_hce_unavailable)
                 }
             )
             ReadyLine(R.string.hce_diag_ready_preferred, ready.preferred)
@@ -240,14 +242,15 @@ fun HceDiagScreen(onBack: () -> Unit) {
             // ---- 记录时长（到点自动结束，避免手忙脚乱） ----
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "时长",
+                    stringResource(R.string.p23_hce_duration_label),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 listOf(1, 3, 5, 0).forEach { minutes ->
                     TextButton(onClick = { durationMin = minutes }, enabled = !recording) {
                         Text(
-                            text = if (minutes == 0) "手动" else "${minutes}分",
+                            text = if (minutes == 0) stringResource(R.string.p23_hce_duration_manual)
+                            else stringResource(R.string.p23_hce_duration_minutes, minutes),
                             fontSize = 12.sp,
                             fontWeight = if (durationMin == minutes) FontWeight.Bold
                             else FontWeight.Normal,
@@ -266,7 +269,9 @@ fun HceDiagScreen(onBack: () -> Unit) {
                 ready = checkReady(context, false)
                 Toast.makeText(
                     context,
-                    file?.let { "已保存 ${DiagLog.snapshot().size} 条：${it.name}" } ?: "已结束",
+                    file?.let {
+                        context.getString(R.string.p23_hce_toast_stopped_saved, DiagLog.snapshot().size, it.name)
+                    } ?: context.getString(R.string.p23_hce_toast_stopped),
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -274,7 +279,9 @@ fun HceDiagScreen(onBack: () -> Unit) {
             LaunchedEffect(recording, durationMin) {
                 if (recording && durationMin > 0) {
                     delay(durationMin * 60_000L)
-                    if (DiagLog.isRecording()) stopAndSave("自动停止（${durationMin} 分钟）")
+                    if (DiagLog.isRecording()) {
+                        stopAndSave(context.getString(R.string.p23_hce_stop_reason_auto, durationMin))
+                    }
                 }
             }
 
@@ -289,15 +296,18 @@ fun HceDiagScreen(onBack: () -> Unit) {
                         ready = checkReady(context, preferred)
                         Toast.makeText(
                             context,
-                            if (durationMin > 0) "已开始记录，${durationMin} 分钟后自动停止"
-                            else "已开始记录（手动结束）",
+                            if (durationMin > 0) context.getString(R.string.p23_hce_toast_started_auto, durationMin)
+                            else context.getString(R.string.p23_hce_toast_started_manual),
                             Toast.LENGTH_SHORT
                         ).show()
                     },
                     enabled = !recording
                 ) { Text(stringResourceLabel(R.string.hce_diag_btn_start)) }
 
-                OutlinedButton(onClick = { stopAndSave("用户手动结束") }, enabled = recording) {
+                OutlinedButton(
+                    onClick = { stopAndSave(context.getString(R.string.p23_hce_stop_reason_user)) },
+                    enabled = recording
+                ) {
                     Text(stringResourceLabel(R.string.hce_diag_btn_stop))
                 }
 
@@ -305,18 +315,22 @@ fun HceDiagScreen(onBack: () -> Unit) {
                     onClick = {
                         DiagLog.record(
                             DiagChannel.MARK,
-                            "打点（此刻贴近读卡器）",
-                            note = "打点时窗口内 RF 帧=$apduFrames"
+                            context.getString(R.string.p23_hce_log_mark_event),
+                            note = context.getString(R.string.p23_hce_log_mark_note, apduFrames)
                         )
                     },
                     enabled = recording
-                ) { Text("打点") }
+                ) { Text(stringResource(R.string.p23_hce_mark)) }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(onClick = {
                     DiagLog.clear()
-                    Toast.makeText(context, "仅清空屏幕，已保存文件不受影响", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.p23_hce_toast_cleared),
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }) { Text(stringResourceLabel(R.string.hce_diag_btn_clear)) }
 
                 OutlinedButton(onClick = { shareLog(context) }) {
@@ -371,7 +385,7 @@ fun HceDiagScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun ReadyLine(labelRes: Int, ok: Boolean, status: String = if (ok) "就绪" else "不可用") {
+private fun ReadyLine(labelRes: Int, ok: Boolean, status: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(
             text = if (ok) "● " else "○ ",
@@ -386,7 +400,9 @@ private fun ReadyLine(labelRes: Int, ok: Boolean, status: String = if (ok) "就�
             modifier = Modifier.weight(1f)
         )
         Text(
-            text = status,
+            text = status ?: stringResource(
+                if (ok) R.string.p23_hce_status_ready else R.string.p23_hce_unavailable
+            ),
             fontSize = 11.sp,
             color = if (ok) Color(0xFF1B5E20) else Color(0xFFB00020)
         )
@@ -424,11 +440,11 @@ private fun checkReady(context: Context, preferred: Boolean): Ready {
 
 private fun registerPreferred(activity: Activity): Boolean {
     if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) {
-        Toast.makeText(activity, "系统版本过低，无法注册前台优先服务", Toast.LENGTH_SHORT).show()
+        Toast.makeText(activity, activity.getString(R.string.p23_hce_toast_os_too_old), Toast.LENGTH_SHORT).show()
         return false
     }
     val adapter = NfcAdapter.getDefaultAdapter(activity) ?: run {
-        Toast.makeText(activity, "本机没有 NFC 适配器", Toast.LENGTH_SHORT).show()
+        Toast.makeText(activity, activity.getString(R.string.p23_hce_toast_no_nfc), Toast.LENGTH_SHORT).show()
         return false
     }
     return try {
@@ -437,7 +453,11 @@ private fun registerPreferred(activity: Activity): Boolean {
             ComponentName(activity, DiagApduService::class.java)
         )
     } catch (t: Throwable) {
-        Toast.makeText(activity, "注册前台优先服务失败：${t.javaClass.simpleName}", Toast.LENGTH_LONG)
+        Toast.makeText(
+            activity,
+            activity.getString(R.string.p23_hce_toast_register_failed, t.javaClass.simpleName),
+            Toast.LENGTH_LONG
+        )
             .show()
         false
     }
@@ -464,17 +484,17 @@ private fun shareLog(context: Context) {
         Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "MCT HCE 诊断日志")
+            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.p23_hce_share_subject))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     } else {
         Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "MCT HCE 诊断日志")
+            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.p23_hce_share_subject))
             putExtra(Intent.EXTRA_TEXT, DiagLog.exportText())
         }
     }
-    context.startActivity(Intent.createChooser(intent, "分享日志"))
+    context.startActivity(Intent.createChooser(intent, context.getString(R.string.p23_hce_share_chooser)))
 }
 
 @Composable

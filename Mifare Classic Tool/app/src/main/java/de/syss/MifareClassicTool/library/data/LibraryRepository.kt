@@ -67,18 +67,18 @@ class LibraryRepository(
     /** 列表页数据流：卡片 + 标签名 + 分组名 + 快照数 + 当前快照。 */
     fun observeItems(): Flow<List<CardListItem>> = combine(
         cards.observeActive(),
-        snapshots.observeAll(),
+        snapshots.observeActiveSummaries(),
         tags.observeAll(),
         folders.observeAll(),
         crossRefs.observeAll()
-    ) { cardList, snapshotList, tagList, folderList, refs ->
+    ) { cardList, projections, tagList, folderList, refs ->
         val tagNameById = tagList.associate { it.id to it.name }
         val folderNameById = folderList.associate { it.id to it.name }
-        val snapshotsByCard = snapshotList.groupBy { it.cardId }
+        val projectionByCard = projections.associateBy { it.cardId }
         val tagsByCard = refs.groupBy({ it.cardId }, { tagNameById[it.tagId] ?: "" })
         cardList.map { card ->
-            val cardSnapshots = snapshotsByCard[card.id].orEmpty()
-            val current = cardSnapshots.firstOrNull { it.id == card.currentSnapshotId }
+            val projection = projectionByCard[card.id]
+            val current = projection?.currentSnapshot
             val type = current?.let { snapshot ->
                 SnapshotFormat.fromName(snapshot.format).takeIf { it != SnapshotFormat.UNKNOWN }
                     ?: SnapshotFormat.fromFileName(snapshot.originalFileName)
@@ -87,9 +87,9 @@ class LibraryRepository(
                 card = card,
                 tags = tagsByCard[card.id].orEmpty().filter { it.isNotEmpty() },
                 folderName = card.folderId?.let { folderNameById[it] },
-                snapshotCount = cardSnapshots.size,
+                snapshotCount = projection?.snapshotCount ?: 0,
                 currentSnapshot = current,
-                totalBytes = cardSnapshots.sumOf { it.sizeBytes },
+                totalBytes = projection?.totalBytes ?: 0L,
                 fileType = type
             )
         }
@@ -97,15 +97,15 @@ class LibraryRepository(
 
     fun observeTrash(): Flow<List<CardListItem>> = combine(
         cards.observeTrash(),
-        snapshots.observeAll()
-    ) { cardList, snapshotList ->
-        val counts = snapshotList.groupBy { it.cardId }
+        snapshots.observeTrashAggregates()
+    ) { cardList, aggregates ->
+        val byCard = aggregates.associateBy { it.cardId }
         cardList.map { card ->
-            val cardSnapshots = counts[card.id].orEmpty()
+            val aggregate = byCard[card.id]
             CardListItem(
                 card = card,
-                snapshotCount = cardSnapshots.size,
-                totalBytes = cardSnapshots.sumOf { it.sizeBytes }
+                snapshotCount = aggregate?.snapshotCount ?: 0,
+                totalBytes = aggregate?.totalBytes ?: 0L
             )
         }
     }
@@ -421,15 +421,17 @@ class LibraryRepository(
     // ------------------------------------------------------------------
 
     /** 数据库里有记录、磁盘上却没有文件的快照。 */
-    suspend fun findMissingFiles(): List<SnapshotEntity> =
-        snapshots.getAll().filter { snapshot ->
-            val file = LibraryPaths.resolveInside(context, snapshot.relativePath)
+    suspend fun findMissingFiles(): List<SnapshotEntity> {
+        val root = LibraryPaths.canonicalRoot(context) ?: return snapshots.getAll()
+        return snapshots.getAll().filter { snapshot ->
+            val file = LibraryPaths.resolveInside(root, snapshot.relativePath)
             file == null || !file.exists()
         }
+    }
 
     /** 磁盘上存在、但没有任何记录引用的文件。 */
     suspend fun findOrphanFiles(): List<File> {
-        val referenced = snapshots.getAll().map { it.relativePath }.toSet()
+        val referenced = snapshots.getAllRelativePaths().toHashSet()
         val root = LibraryPaths.snapshotsRoot(context)
         if (!root.exists()) return emptyList()
         val result = mutableListOf<File>()
@@ -506,18 +508,19 @@ class LibraryRepository(
                 failures += "${FileNamePolicy.truncateCodePoints(newName, 24)}：$problem"
             } else {
                 try {
-                    val card = cards.getById(cardId)
-                    if (card == null || card.deletedAt != null) {
-                        failures += "资料不存在或在回收站：${cardId.take(8)}"
-                    } else if (card.name == newName) {
-                        skipped++
-                    } else {
-                        cards.updateMetadata(
-                            id = cardId, name = newName, notes = card.notes, folderId = card.folderId,
-                            cardType = card.cardType, sectorCount = card.sectorCount, updatedAt = clock()
-                        )
+                    val changed = cards.renameActive(cardId, newName, clock())
+                    if (changed > 0) {
                         succeeded++
                         succeededIds += cardId
+                    } else {
+                        val card = cards.getById(cardId)
+                        if (card == null || card.deletedAt != null) {
+                            failures += "资料不存在或在回收站：${cardId.take(8)}"
+                        } else if (card.name == newName) {
+                            skipped++
+                        } else {
+                            failures += "${FileNamePolicy.truncateCodePoints(newName, 24)}：更新失败"
+                        }
                     }
                 } catch (c: kotlinx.coroutines.CancellationException) {
                     throw c

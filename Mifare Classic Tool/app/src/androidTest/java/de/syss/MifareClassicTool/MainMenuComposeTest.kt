@@ -52,13 +52,16 @@ class MainMenuComposeTest {
         }
 
         // Core entries
-        composeTestRule.onNodeWithTag("nfc_status_card").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("btn_read_tag").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("btn_write_tag").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("btn_edit_dump").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("btn_edit_keys").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("btn_tools").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("btn_help").assertIsDisplayed()
+        // 页面本来就在 verticalScroll 中；小屏（如 API 23）需像用户一样滚动后
+        // 才完整可见。逐项滚动并保留 IsDisplayed 断言，不降低验收标准。
+        composeTestRule.onNodeWithTag("nfc_status_card").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_read_tag").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_write_tag").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_edit_dump").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_edit_keys").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_tools").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("btn_help").performScrollTo().assertIsDisplayed()
+        // 两个信息入口固定在顶部工具栏，不属于下方滚动容器。
         composeTestRule.onNodeWithTag("btn_preferences").assertIsDisplayed()
         composeTestRule.onNodeWithTag("btn_about").assertIsDisplayed()
         composeTestRule.onNodeWithTag("app_version_footer").performScrollTo().assertIsDisplayed()
@@ -97,7 +100,7 @@ class MainMenuComposeTest {
         }
 
         // Open tools dialog
-        composeTestRule.onNodeWithTag("btn_tools").performClick()
+        composeTestRule.onNodeWithTag("btn_tools").performScrollTo().performClick()
 
         // Verify sub-tools are listed
         composeTestRule.onNodeWithTag("tool_tag_info").assertIsDisplayed()

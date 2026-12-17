@@ -62,7 +62,7 @@ class KeyMapCreatorComposeTest {
         composeTestRule.onNode(
             isToggleable() and hasAnyAncestor(hasTestTag("key_file_std.keys")),
             useUnmergedTree = true
-        ).performClick()
+        ).assertIsDisplayed().performClick()
         composeTestRule.onNodeWithTag("btn_create_key_map").assertIsDisplayed()
         assertEquals("std.keys" to true, selected)
         assertEquals(0, createClicks)

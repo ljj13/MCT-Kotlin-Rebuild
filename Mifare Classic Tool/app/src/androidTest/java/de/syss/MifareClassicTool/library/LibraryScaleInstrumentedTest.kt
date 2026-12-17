@@ -1,6 +1,7 @@
 package de.syss.MifareClassicTool.library
 
 import android.content.Context
+import android.os.Debug
 import android.os.SystemClock
 import android.util.Log
 import androidx.room.Room
@@ -69,9 +70,16 @@ class LibraryScaleInstrumentedTest {
                 }
                 val createMs = SystemClock.elapsedRealtime() - started
 
+                Runtime.getRuntime().gc()
+                val pssBeforeListKb = Debug.getPss()
+                val javaHeapBeforeListKb =
+                    (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1024
                 val readStarted = SystemClock.elapsedRealtime()
                 val items = repo.observeItems().first()
                 val readMs = SystemClock.elapsedRealtime() - readStarted
+                val pssAfterListKb = Debug.getPss()
+                val javaHeapAfterListKb =
+                    (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory()) / 1024
                 assertEquals(size, items.size)
 
                 val renameStarted = SystemClock.elapsedRealtime()
@@ -91,7 +99,10 @@ class LibraryScaleInstrumentedTest {
                 Log.i(
                     "P22_PERF",
                     "n=$size create_file_sha_db_ms=$createMs list_read_ms=$readMs " +
-                        "batch_rename_ms=$renameMs missing_scan_ms=$integrityMs total_ms=$totalMs"
+                        "batch_rename_ms=$renameMs missing_scan_ms=$integrityMs total_ms=$totalMs " +
+                        "pss_before_list_kb=$pssBeforeListKb pss_after_list_kb=$pssAfterListKb " +
+                        "java_heap_before_list_kb=$javaHeapBeforeListKb " +
+                        "java_heap_after_list_kb=$javaHeapAfterListKb"
                 )
             } finally {
                 db.close()

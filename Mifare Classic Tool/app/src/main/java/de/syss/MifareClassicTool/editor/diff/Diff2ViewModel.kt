@@ -63,7 +63,7 @@ data class Diff2UiState(
  */
 class Diff2ViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val context: Context = application.applicationContext
+    private val context: Context get() = getApplication<Application>().applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     var state by mutableStateOf(Diff2UiState())

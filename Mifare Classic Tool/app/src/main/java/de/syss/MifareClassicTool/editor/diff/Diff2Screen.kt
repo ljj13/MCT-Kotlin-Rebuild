@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -157,10 +158,13 @@ fun Diff2Screen(vm: Diff2ViewModel, onClose: () -> Unit) {
                 runCatching {
                     context.contentResolver.openOutputStream(uri)?.use {
                         it.write(report.toByteArray(Charsets.UTF_8))
-                    } ?: error("无法打开目标文件")
+                    } ?: error(context.getString(R.string.p23_diff_err_open_target))
                 }.isSuccess
             }
-            vm.setMessage(if (ok) "差异报告已导出（已脱敏）" else "导出失败")
+            vm.setMessage(
+                if (ok) context.getString(R.string.p23_diff_msg_exported)
+                else context.getString(R.string.p23_diff_msg_export_failed)
+            )
         }
     }
 
@@ -178,26 +182,26 @@ fun Diff2Screen(vm: Diff2ViewModel, onClose: () -> Unit) {
             TopAppBar(
                 title = {
                     Column {
-                        Text("专业差异比较", fontSize = 16.sp)
+                        Text(stringResource(R.string.p23_diff_title), fontSize = 16.sp)
                         Text(
-                            "只读 · 默认遮蔽敏感字段 · 报告始终脱敏",
+                            stringResource(R.string.p23_diff_subtitle),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 },
                 navigationIcon = {
-                    TextButton(onClick = onClose) { Text("返回") }
+                    TextButton(onClick = onClose) { Text(stringResource(R.string.p23_diff_back)) }
                 },
                 actions = {
                     TextButton(
                         onClick = { vm.swapSides() },
                         enabled = state.bothLoaded && !state.loading
-                    ) { Text("交换") }
+                    ) { Text(stringResource(R.string.p23_diff_swap)) }
                     TextButton(
                         onClick = { exportLauncher.launch("diff-report.txt") },
                         enabled = state.diff != null && !state.loading
-                    ) { Text("导出报告") }
+                    ) { Text(stringResource(R.string.p23_diff_export_report)) }
                 }
             )
         }
@@ -249,15 +253,15 @@ fun Diff2Screen(vm: Diff2ViewModel, onClose: () -> Unit) {
             val diff = state.diff
             if (state.loading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("正在计算差异…", fontSize = 13.sp)
+                    Text(stringResource(R.string.p23_diff_calculating), fontSize = 13.sp)
                 }
             } else if (diff == null) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("请选择左侧 A 与右侧 B 两个数据源", fontSize = 13.sp)
+                        Text(stringResource(R.string.p23_diff_pick_sources), fontSize = 13.sp)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "支持本地文件或资料库历史快照",
+                            stringResource(R.string.p23_diff_sources_hint),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -287,7 +291,8 @@ fun Diff2Screen(vm: Diff2ViewModel, onClose: () -> Unit) {
                 if (rows.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            if (state.onlyDifferences) "未发现可证实的差异" else "没有可显示的行",
+                            if (state.onlyDifferences) stringResource(R.string.p23_diff_no_proven_differences)
+                            else stringResource(R.string.p23_diff_no_rows),
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -363,7 +368,7 @@ private fun SourceRow(
         )
         Column(Modifier.weight(1f)) {
             Text(
-                text = source?.title ?: "未选择",
+                text = source?.title ?: stringResource(R.string.p23_diff_unselected),
                 fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -378,9 +383,15 @@ private fun SourceRow(
             }
         }
         if (source != null) {
-            TextButton(onClick = onClear) { Text("清除", fontSize = 12.sp) }
+            TextButton(onClick = onClear) { Text(stringResource(R.string.p23_diff_clear), fontSize = 12.sp) }
         }
-        TextButton(onClick = onPick) { Text(if (source == null) "选择" else "更换", fontSize = 12.sp) }
+        TextButton(onClick = onPick) {
+            Text(
+                if (source == null) stringResource(R.string.p23_diff_select)
+                else stringResource(R.string.p23_diff_change),
+                fontSize = 12.sp
+            )
+        }
     }
 }
 
@@ -405,21 +416,36 @@ private fun DiffSummaryCard(diff: EditorDiff) {
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "${diff.oldCardKind.label} ${diff.oldSectorCount} 扇区  ↔  ${diff.newCardKind.label} ${diff.newSectorCount} 扇区",
+                text = stringResource(
+                    R.string.p23_diff_card_kinds,
+                    diff.oldCardKind.label,
+                    diff.oldSectorCount,
+                    diff.newCardKind.label,
+                    diff.newSectorCount
+                ),
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCell("块", s.totalBlocks.toString())
-                StatCell("相同", s.sameBlocks.toString())
-                StatCell("变化", s.changedBlocks.toString())
-                StatCell("未知", s.unknownBlocks.toString())
-                StatCell("单侧", s.oneSidedBlocks.toString())
+                StatCell(stringResource(R.string.p23_diff_stat_blocks), s.totalBlocks.toString())
+                StatCell(stringResource(R.string.p23_diff_stat_same), s.sameBlocks.toString())
+                StatCell(stringResource(R.string.p23_diff_stat_changed), s.changedBlocks.toString())
+                StatCell(stringResource(R.string.p23_diff_stat_unknown), s.unknownBlocks.toString())
+                StatCell(stringResource(R.string.p23_diff_stat_one_sided), s.oneSidedBlocks.toString())
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "扇区: 变化 ${s.changedSectors} · 相同 ${s.sameSectors} · 未知 ${s.unknownSectors} · 单侧 ${s.oneSidedSectors} · 变化字节 ${s.changedBytes} · 值块变化 ${s.changedValueBlocks} · AC 变化 ${s.changedAcSectors}",
+                text = stringResource(
+                    R.string.p23_diff_sector_summary,
+                    s.changedSectors,
+                    s.sameSectors,
+                    s.unknownSectors,
+                    s.oneSidedSectors,
+                    s.changedBytes,
+                    s.changedValueBlocks,
+                    s.changedAcSectors
+                ),
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -451,10 +477,10 @@ private fun LegendRow() {
         Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        LegendItem("相同", MaterialTheme.colorScheme.surfaceVariant)
-        LegendItem("变化", MaterialTheme.colorScheme.errorContainer)
-        LegendItem("未知", StatusColors.unknownContainer)
-        LegendItem("单侧", StatusColors.oneSidedContainer)
+        LegendItem(stringResource(R.string.p23_diff_stat_same), MaterialTheme.colorScheme.surfaceVariant)
+        LegendItem(stringResource(R.string.p23_diff_stat_changed), MaterialTheme.colorScheme.errorContainer)
+        LegendItem(stringResource(R.string.p23_diff_stat_unknown), StatusColors.unknownContainer)
+        LegendItem(stringResource(R.string.p23_diff_stat_one_sided), StatusColors.oneSidedContainer)
     }
 }
 
@@ -488,24 +514,26 @@ private fun FilterRow(
             FilterChip(
                 selected = state.onlyDifferences,
                 onClick = onToggleOnlyDiff,
-                label = { Text("仅显示差异", fontSize = 11.sp) }
+                label = { Text(stringResource(R.string.p23_diff_only_changes), fontSize = 11.sp) }
             )
             Spacer(Modifier.width(8.dp))
             Box {
                 TextButton(onClick = onSectorMenu) {
+                    val sectorLabel = state.sectorFilter?.let { "S%02d".format(it) }
+                        ?: stringResource(R.string.p23_diff_all)
                     Text(
-                        "扇区: ${state.sectorFilter?.let { "S%02d".format(it) } ?: "全部"}",
+                        stringResource(R.string.p23_diff_sector_filter, sectorLabel),
                         fontSize = 11.sp
                     )
                 }
                 DropdownMenu(expanded = sectorMenu, onDismissRequest = onDismissSectorMenu) {
                     DropdownMenuItem(
-                        text = { Text("全部扇区", fontSize = 12.sp) },
+                        text = { Text(stringResource(R.string.p23_diff_all_sectors), fontSize = 12.sp) },
                         onClick = { onSectorSelected(null) }
                     )
                     for (sector in state.sectorOptions) {
                         DropdownMenuItem(
-                            text = { Text("扇区 $sector", fontSize = 12.sp) },
+                            text = { Text(stringResource(R.string.p23_diff_sector_n, sector), fontSize = 12.sp) },
                             onClick = { onSectorSelected(sector) }
                         )
                     }
@@ -513,14 +541,26 @@ private fun FilterRow(
             }
             Spacer(Modifier.weight(1f))
             Text(
-                text = if (state.changeCount == 0) "无变化块" else "第 ${state.changeIndex + 1}/${state.changeCount} 处",
+                text = if (state.changeCount == 0) {
+                    stringResource(R.string.p23_diff_no_changed_blocks)
+                } else {
+                    stringResource(
+                        R.string.p23_diff_change_position,
+                        state.changeIndex + 1,
+                        state.changeCount
+                    )
+                },
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onPrev, enabled = state.changeCount > 0) { Text("上一处", fontSize = 11.sp) }
-            TextButton(onClick = onNext, enabled = state.changeCount > 0) { Text("下一处", fontSize = 11.sp) }
+            TextButton(onClick = onPrev, enabled = state.changeCount > 0) {
+                Text(stringResource(R.string.p23_diff_prev), fontSize = 11.sp)
+            }
+            TextButton(onClick = onNext, enabled = state.changeCount > 0) {
+                Text(stringResource(R.string.p23_diff_next), fontSize = 11.sp)
+            }
             Spacer(Modifier.weight(1f))
         }
     }
@@ -533,11 +573,12 @@ private object StatusColors {
     val oneSidedContainer = Color(0xFFE1D5F5)
 }
 
+@Composable
 private fun statusLabel(status: DiffStatus): String = when (status) {
-    DiffStatus.SAME -> "相同"
-    DiffStatus.CHANGED -> "变化"
-    DiffStatus.UNKNOWN -> "未知（不可比较）"
-    DiffStatus.ONE_SIDED -> "单侧"
+    DiffStatus.SAME -> stringResource(R.string.p23_diff_stat_same)
+    DiffStatus.CHANGED -> stringResource(R.string.p23_diff_stat_changed)
+    DiffStatus.UNKNOWN -> stringResource(R.string.p23_diff_status_unknown)
+    DiffStatus.ONE_SIDED -> stringResource(R.string.p23_diff_stat_one_sided)
 }
 
 private fun statusColor(status: DiffStatus): Color = when (status) {
@@ -576,18 +617,22 @@ private fun DiffSectorHeader(sector: DiffSectorRow, showSemantic: Boolean) {
             .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("扇区 ${sector.sectorNumber}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                stringResource(R.string.p23_diff_sector_n, sector.sectorNumber),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
+            )
             Spacer(Modifier.width(6.dp))
             Text("trailer: ${statusLabel(sector.trailerStatus)}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(6.dp))
             if (sector.oneSided) {
-                Text("仅一侧存在", fontSize = 9.sp, color = StatusColors.oneSided)
+                Text(stringResource(R.string.p23_diff_sector_only_one_side), fontSize = 9.sp, color = StatusColors.oneSided)
             } else if (sector.hasDifferences) {
                 val parts = ArrayList<String>()
-                if (sector.changedBlocks > 0) parts += "变化 ${sector.changedBlocks}"
-                if (sector.unknownBlocks > 0) parts += "未知 ${sector.unknownBlocks}"
-                if (sector.acChanged) parts += "AC 变化"
-                if (sector.keyChanged) parts += "Key 变化(已遮蔽)"
+                if (sector.changedBlocks > 0) parts += stringResource(R.string.p23_diff_sector_changed_blocks, sector.changedBlocks)
+                if (sector.unknownBlocks > 0) parts += stringResource(R.string.p23_diff_sector_unknown_blocks, sector.unknownBlocks)
+                if (sector.acChanged) parts += stringResource(R.string.p23_diff_sector_ac_changed)
+                if (sector.keyChanged) parts += stringResource(R.string.p23_diff_sector_key_changed)
                 Text(parts.joinToString(" · "), fontSize = 9.sp, color = MaterialTheme.colorScheme.error)
             }
         }
@@ -596,8 +641,8 @@ private fun DiffSectorHeader(sector: DiffSectorRow, showSemantic: Boolean) {
             if (sector.acChanged && (sector.oldAc != null || sector.newAc != null)) {
                 sem += "AC ${sector.oldAc ?: "??"} → ${sector.newAc ?: "??"}"
             }
-            if (sector.acVerdictChanged == true) sem += "AC 语义判定翻转（keyB 可读性）"
-            if (sector.keyChanged) sem += "Key A/B 已变化（已遮蔽）"
+            if (sector.acVerdictChanged == true) sem += stringResource(R.string.p23_diff_ac_verdict_flipped)
+            if (sector.keyChanged) sem += stringResource(R.string.p23_diff_key_ab_changed)
             if (sem.isNotEmpty()) {
                 Text(
                     sem.joinToString(" · "),
@@ -624,7 +669,12 @@ private fun DiffBlockCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "S%02dB%d · 卡块 %03d".format(block.sectorNumber, block.blockInSector, block.cardBlockIndex),
+                stringResource(
+                    R.string.p23_diff_block_coord,
+                    block.sectorNumber,
+                    block.blockInSector,
+                    block.cardBlockIndex
+                ),
                 fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -692,7 +742,7 @@ private fun DiffBlockCard(
         }
         if (block.status == DiffStatus.UNKNOWN) {
             Text(
-                "至少一侧未读取/无数据：按未知处理，不视为零值，也不判定为变化",
+                stringResource(R.string.p23_diff_unknown_explanation),
                 fontSize = 9.sp,
                 color = StatusColors.unknown
             )
@@ -722,7 +772,8 @@ private fun SidePanel(
                     modifier = Modifier.width(14.dp)
                 )
                 Text(
-                    text = if (oneSided) "（仅另一侧存在）" else "（未读取 / 无数据）",
+                    text = if (oneSided) stringResource(R.string.p23_diff_side_only_other)
+                    else stringResource(R.string.p23_diff_side_unread),
                     fontSize = 10.sp,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -827,23 +878,28 @@ private fun SourcePickerDialog(
     LaunchedEffect(Unit) { vm.openSnapshotChoices() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (side == Diff2ViewModel.SIDE_A) "选择 A 侧数据源" else "选择 B 侧数据源") },
+        title = {
+            Text(
+                if (side == Diff2ViewModel.SIDE_A) stringResource(R.string.p23_diff_pick_source_a)
+                else stringResource(R.string.p23_diff_pick_source_b)
+            )
+        },
         text = {
             Column(Modifier.heightIn(max = 420.dp)) {
-                TextButton(onClick = onPickLocal) { Text("选择本地文件（.dump / .txt）") }
+                TextButton(onClick = onPickLocal) { Text(stringResource(R.string.p23_diff_pick_local)) }
                 HorizontalDivider()
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "资料库历史快照",
+                    stringResource(R.string.p23_diff_library_snapshots),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(4.dp))
                 if (state.snapshotLoading) {
-                    Text("正在加载快照…", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.p23_diff_loading_snapshots), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else if (state.snapshotChoices.isEmpty()) {
                     Text(
-                        "资料库暂无快照，或快照文件缺失",
+                        stringResource(R.string.p23_diff_no_snapshots),
                         fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -873,7 +929,7 @@ private fun SourcePickerDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.p23_diff_cancel)) } }
     )
 }
 

@@ -1,6 +1,7 @@
 package de.syss.MifareClassicTool.library.ui
 
 import de.syss.MifareClassicTool.editor.ui.EditorActivity
+import de.syss.MifareClassicTool.R
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -99,7 +100,7 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
     var showTrashConfirm by remember { mutableStateOf(false) }
 
     val addVersionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.addSnapshotFromUri(uri, queryDisplayName(context, uri), "手动添加")
+        if (uri != null) vm.addSnapshotFromUri(uri, queryDisplayName(context, uri), context.getString(R.string.p23_manual_add_note))
     }
 
     LaunchedEffect(state.message) {
@@ -115,13 +116,13 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(card?.name ?: "资料详情", maxLines = 1) },
-                navigationIcon = { TextButton(onClick = onBack) { Text("返回") } },
+                title = { Text(card?.name ?: tr(R.string.p23_detail_title), maxLines = 1) },
+                navigationIcon = { TextButton(onClick = onBack) { Text(tr(R.string.p23_back)) } },
                 actions = {
                     TextButton(onClick = { vm.toggleFavorite() }) {
-                        Text(if (card?.isFavorite == true) "★ 已收藏" else "☆ 收藏")
+                        Text(if (card?.isFavorite == true) tr(R.string.p23_favorited) else tr(R.string.p23_favorite))
                     }
-                    TextButton(onClick = { showEdit = true }) { Text("编辑") }
+                    TextButton(onClick = { showEdit = true }) { Text(tr(R.string.p23_edit)) }
                 }
             )
         }
@@ -148,16 +149,16 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(6.dp))
-                        Text("UID：${state.maskedUid ?: "未知（无可靠证据）"}", fontSize = 12.sp)
+                        Text(tr(R.string.p23_uid_value, state.maskedUid ?: tr(R.string.p23_uid_unknown)), fontSize = 12.sp)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "分组：${state.folders.firstOrNull { it.id == card?.folderId }?.name ?: "未分组"}",
+                            tr(R.string.p23_folder_value, state.folders.firstOrNull { it.id == card?.folderId }?.name ?: tr(R.string.p23_ungrouped)),
                             fontSize = 12.sp
                         )
                         Spacer(Modifier.height(4.dp))
-                        Text("创建：${(card?.createdAt ?: 0L).asReadableTime()} · 更新：${(card?.updatedAt ?: 0L).asReadableTime()}", fontSize = 11.sp)
+                        Text(tr(R.string.p23_created_updated, (card?.createdAt ?: 0L).asReadableTime(), (card?.updatedAt ?: 0L).asReadableTime()), fontSize = 11.sp)
                         card?.lastBackupAt?.let {
-                            Text("上次备份：${it.asReadableTime()}", fontSize = 11.sp)
+                            Text(tr(R.string.p23_last_backup, it.asReadableTime()), fontSize = 11.sp)
                         }
                         if (!card?.notes.isNullOrBlank()) {
                             Spacer(Modifier.height(8.dp))
@@ -169,8 +170,8 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             state.tags.forEach { LibraryChip("#${it.name}") }
-                            TextButton(onClick = { showTags = true }) { Text("管理标签") }
-                            TextButton(onClick = { showFolder = true }) { Text("分组") }
+                            TextButton(onClick = { showTags = true }) { Text(tr(R.string.p23_manage_tags)) }
+                            TextButton(onClick = { showFolder = true }) { Text(tr(R.string.p23_group)) }
                         }
                     }
                 }
@@ -179,23 +180,23 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
                     Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    TextButton(onClick = { addVersionLauncher.launch(arrayOf("*/*")) }) { Text("添加版本") }
+                    TextButton(onClick = { addVersionLauncher.launch(arrayOf("*/*")) }) { Text(tr(R.string.p23_add_version)) }
                     TextButton(onClick = {
                         val current = state.snapshots.firstOrNull { it.id == card?.currentSnapshotId }
                         if (current == null) {
-                            vm.showError("还没有当前版本")
+                            vm.showError(context.getString(R.string.p23_err_no_current))
                         } else {
                             compareBase = current
                         }
-                    }) { Text("对比版本") }
+                    }) { Text(tr(R.string.p23_compare_versions)) }
                     TextButton(onClick = {
                         val current = state.snapshots.firstOrNull { it.id == card?.currentSnapshotId }
                         if (current == null) {
-                            vm.showError("还没有当前版本")
+                            vm.showError(context.getString(R.string.p23_err_no_current))
                         } else {
                             vm.readSnapshotForDiagnostics(current) { lines ->
                                 if (lines == null) {
-                                    vm.showError("快照文件缺失，无法诊断")
+                                    vm.showError(context.getString(R.string.p23_err_snapshot_missing_diag))
                                 } else {
                                     context.startActivity(
                                         Intent(context, M1DiagnosticsActivity::class.java)
@@ -204,18 +205,18 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
                                 }
                             }
                         }
-                    }) { Text("M1 诊断") }
+                    }) { Text(tr(R.string.p23_m1_diag)) }
                     TextButton(onClick = {
                         val current = state.snapshots.firstOrNull { it.id == card?.currentSnapshotId }
-                        if (current == null) vm.showError("还没有当前版本")
+                        if (current == null) vm.showError(context.getString(R.string.p23_err_no_current))
                         else vm.snapshotText(current) { lines ->
-                            if (lines == null) vm.showError("快照文件缺失") else showText = lines
+                            if (lines == null) vm.showError(context.getString(R.string.p23_err_snapshot_missing)) else showText = lines
                         }
-                    }) { Text("查看文件") }
-                    TextButton(onClick = { showTrashConfirm = true }) { Text("移入回收站") }
+                    }) { Text(tr(R.string.p23_view_file)) }
+                    TextButton(onClick = { showTrashConfirm = true }) { Text(tr(R.string.p23_move_to_trash)) }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text("历史版本（${state.snapshots.size}）", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr(R.string.p23_history_versions, state.snapshots.size), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
             }
 
@@ -232,8 +233,8 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(snapshot.createdAt.asReadableTime(), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             Spacer(Modifier.weight(1f))
-                            if (isCurrent) LibraryChip("当前")
-                            if (missing) LibraryChip("文件缺失")
+                            if (isCurrent) LibraryChip(tr(R.string.p23_current))
+                            if (missing) LibraryChip(tr(R.string.p23_file_missing))
                         }
                         Spacer(Modifier.height(2.dp))
                         Text(
@@ -250,9 +251,9 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             if (!isCurrent) {
-                                TextButton(onClick = { vm.setCurrent(snapshot.id) }) { Text("设为当前") }
+                                TextButton(onClick = { vm.setCurrent(snapshot.id) }) { Text(tr(R.string.p23_set_current)) }
                             }
-                            TextButton(onClick = { vm.restoreSnapshot(snapshot.id) }) { Text("恢复为新版本") }
+                            TextButton(onClick = { vm.restoreSnapshot(snapshot.id) }) { Text(tr(R.string.p23_restore_new_version)) }
                             TextButton(onClick = {
                                 context.startActivity(
                                     EditorActivity.intentForSnapshot(
@@ -263,19 +264,19 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
                                         readOnly = !isCurrent
                                     )
                                 )
-                            }) { Text(if (isCurrent) "在编辑器中打开" else "只读查看") }
+                            }) { Text(if (isCurrent) tr(R.string.p23_open_editor) else tr(R.string.p23_read_only_view)) }
                             TextButton(onClick = {
                                 compareBase?.let { base ->
                                     if (base.id == snapshot.id) {
-                                        vm.showError("请选择另一个版本进行对比")
+                                        vm.showError(context.getString(R.string.p23_err_pick_other_version))
                                     } else {
                                         SnapshotCompareActivity.start(context, base.id, snapshot.id)
                                     }
                                 } ?: run {
                                     compareBase = snapshot
                                 }
-                            }) { Text(if (compareBase == null) "选为对比基准" else "与基准对比") }
-                            TextButton(onClick = { pendingDelete = snapshot }) { Text("删除") }
+                            }) { Text(if (compareBase == null) tr(R.string.p23_select_compare_base) else tr(R.string.p23_compare_with_base)) }
+                            TextButton(onClick = { pendingDelete = snapshot }) { Text(tr(R.string.p23_delete)) }
                         }
                     }
                 }
@@ -284,8 +285,7 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
             item {
                 Spacer(Modifier.height(24.dp))
                 Text(
-                    "提示：历史版本不可变。恢复旧版本会生成一个新版本，不会改写历史文件；" +
-                        "所有操作只作用于本地文件与资料库，不会触发任何 NFC 操作。",
+                    tr(R.string.p23_detail_history_notice),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -318,11 +318,11 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
     if (showFolder) {
         AlertDialog(
             onDismissRequest = { showFolder = false },
-            title = { Text("选择分组") },
+            title = { Text(tr(R.string.p23_select_group)) },
             text = {
                 Column {
                     TextButton(onClick = { vm.saveMetadata(card?.name ?: "", card?.notes ?: "", null); showFolder = false }) {
-                        Text("未分组")
+                        Text(tr(R.string.p23_ungrouped))
                     }
                     state.folders.forEach { folder ->
                         TextButton(onClick = {
@@ -332,41 +332,41 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showFolder = false }) { Text("关闭") } }
+            confirmButton = { TextButton(onClick = { showFolder = false }) { Text(tr(R.string.p23_close)) } }
         )
     }
 
     pendingDelete?.let { snapshot ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("删除这个版本？") },
-            text = { Text("将从资料库与磁盘移除该快照文件，此操作不可撤销。") },
+            title = { Text(tr(R.string.p23_delete_version_title)) },
+            text = { Text(tr(R.string.p23_delete_version_text)) },
             confirmButton = {
-                TextButton(onClick = { vm.deleteSnapshot(snapshot.id); pendingDelete = null }) { Text("删除") }
+                TextButton(onClick = { vm.deleteSnapshot(snapshot.id); pendingDelete = null }) { Text(tr(R.string.p23_delete)) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(tr(R.string.p23_cancel)) } }
         )
     }
 
     if (showTrashConfirm) {
         AlertDialog(
             onDismissRequest = { showTrashConfirm = false },
-            title = { Text("移入回收站？") },
-            text = { Text("资料会移入回收站，可随时恢复；文件不会被立即删除。") },
+            title = { Text(tr(R.string.p23_move_trash_title)) },
+            text = { Text(tr(R.string.p23_move_trash_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     showTrashConfirm = false
                     vm.moveToTrash { onBack() }
-                }) { Text("移入回收站") }
+                }) { Text(tr(R.string.p23_move_to_trash)) }
             },
-            dismissButton = { TextButton(onClick = { showTrashConfirm = false }) { Text("取消") } }
+            dismissButton = { TextButton(onClick = { showTrashConfirm = false }) { Text(tr(R.string.p23_cancel)) } }
         )
     }
 
     showText?.let { lines ->
         AlertDialog(
             onDismissRequest = { showText = null },
-            title = { Text("原始文件内容") },
+            title = { Text(tr(R.string.p23_raw_file_content)) },
             text = {
                 SelectionContainer {
                     Column(Modifier.height(360.dp).horizontalScroll(rememberScrollState())) {
@@ -378,7 +378,7 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { showText = null }) { Text("关闭") } }
+            confirmButton = { TextButton(onClick = { showText = null }) { Text(tr(R.string.p23_close)) } }
         )
     }
 }
@@ -394,16 +394,16 @@ private fun EditCardDialog(
     var newNotes by remember { mutableStateOf(notes) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("编辑资料") },
+        title = { Text(tr(R.string.p23_edit_card_title)) },
         text = {
             Column {
-                OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text("名称") }, singleLine = true)
+                OutlinedTextField(value = newName, onValueChange = { newName = it }, label = { Text(tr(R.string.p23_name)) }, singleLine = true)
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = newNotes, onValueChange = { newNotes = it }, label = { Text("备注") }, minLines = 3)
+                OutlinedTextField(value = newNotes, onValueChange = { newNotes = it }, label = { Text(tr(R.string.p23_notes)) }, minLines = 3)
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(newName, newNotes) }) { Text("保存") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        confirmButton = { TextButton(onClick = { onConfirm(newName, newNotes) }) { Text(tr(R.string.p23_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.p23_cancel)) } }
     )
 }
 
@@ -419,7 +419,7 @@ private fun TagDialog(
     var newTag by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("标签") },
+        title = { Text(tr(R.string.p23_tags)) },
         text = {
             Column {
                 Row(
@@ -441,7 +441,7 @@ private fun TagDialog(
                     OutlinedTextField(
                         value = newTag,
                         onValueChange = { newTag = it },
-                        label = { Text("新建标签") },
+                        label = { Text(tr(R.string.p23_new_tag)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -450,11 +450,11 @@ private fun TagDialog(
                             onCreate(newTag.trim())
                             newTag = ""
                         }
-                    }) { Text("添加") }
+                    }) { Text(tr(R.string.p23_add)) }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(current) }) { Text("保存") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        confirmButton = { TextButton(onClick = { onConfirm(current) }) { Text(tr(R.string.p23_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.p23_cancel)) } }
     )
 }

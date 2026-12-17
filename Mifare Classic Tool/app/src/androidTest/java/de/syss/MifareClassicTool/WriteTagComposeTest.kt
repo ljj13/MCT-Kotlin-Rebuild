@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.syss.MifareClassicTool.Activities.WriteTag
 import org.junit.Rule
@@ -50,11 +51,13 @@ class WriteTagComposeTest {
 
     @Test
     fun testModeSwitchRevealsOnlyTargetContent() {
-        composeTestRule.onNodeWithTag("radio_write_tag_mode_write_dump").performClick()
+        // 六个模式在同一个 verticalScroll 表单内。API 23 小屏上靠后的模式
+        // 当前不在视口内，先滚动到模式入口再点击，保留原有内容切换断言。
+        composeTestRule.onNodeWithTag("radio_write_tag_mode_write_dump").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("write_tag_content_write_dump").assertExists()
         composeTestRule.onNodeWithTag("write_tag_content_write_block").assertDoesNotExist()
 
-        composeTestRule.onNodeWithTag("radio_write_tag_mode_transfer_restore").performClick()
+        composeTestRule.onNodeWithTag("radio_write_tag_mode_transfer_restore").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("write_tag_content_transfer_restore").assertExists()
         composeTestRule.onNodeWithTag("write_tag_content_write_dump").assertDoesNotExist()
     }

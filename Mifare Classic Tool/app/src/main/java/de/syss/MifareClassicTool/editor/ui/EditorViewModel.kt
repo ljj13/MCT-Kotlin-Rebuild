@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.editor.domain.DataInspector
 import de.syss.MifareClassicTool.editor.domain.DumpDocumentCodec
 import de.syss.MifareClassicTool.editor.domain.EditResult
@@ -29,6 +30,7 @@ import de.syss.MifareClassicTool.library.domain.SnapshotSource
 import de.syss.MifareClassicTool.library.domain.SnapshotWriteResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -93,7 +95,8 @@ data class EditorUiState(
  */
 class EditorViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val context: Context = application.applicationContext
+    // 计算属性不形成 Context 字段；AndroidViewModel 本身已持有 Application。
+    private val context: Context get() = getApplication<Application>().applicationContext
     private val draftStore = EditorDraftStore(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -528,7 +531,14 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             lines = session.document.toLines().toList(),
             dirty = session.isDirty
         )
-        scope.launch(Dispatchers.IO) { draftStore.save(draft) }
+        persistenceScope.launch {
+            val saved = runCatching { draftStore.save(draft) }.getOrDefault(false)
+            if (!saved) {
+                scope.launch {
+                    state = state.copy(error = context.getString(R.string.p23_ed_draft_save_failed))
+                }
+            }
+        }
     }
 
     fun requestExit() {
@@ -548,13 +558,13 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val id = draftId
         state = state.copy(showExitConfirm = false)
         if (id != null) {
-            scope.launch(Dispatchers.IO) { draftStore.delete(id) }
+            persistenceScope.launch { draftStore.delete(id) }
         }
     }
 
     private fun cleanupDraft() {
         val id = draftId ?: return
-        scope.launch(Dispatchers.IO) { draftStore.delete(id) }
+        persistenceScope.launch { draftStore.delete(id) }
     }
 
     fun exportTo(uri: Uri) {
@@ -692,28 +702,37 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
         val session = state.session
         val id = draftId
         if (session != null && id != null && session.isDirty) {
-            runCatching {
-                draftStore.save(
-                    EditorDraft(
-                        id = id,
-                        title = state.title,
-                        sourcePath = state.sourcePath,
-                        sourceSha256 = state.sourceSha256,
-                        updatedAt = System.currentTimeMillis(),
-                        readOnly = session.readOnly,
-                        selection = state.selection,
-                        lines = session.document.toLines().toList(),
-                        dirty = true
-                    )
-                )
+            val draft = EditorDraft(
+                id = id,
+                title = state.title,
+                sourcePath = state.sourcePath,
+                sourceSha256 = state.sourceSha256,
+                updatedAt = System.currentTimeMillis(),
+                readOnly = session.readOnly,
+                selection = state.selection,
+                lines = session.document.toLines().toList(),
+                dirty = true
+            )
+            // 不在主线程 onCleared() 同步写盘；交给进程级 IO 作用域收尾。
+            // 单并发调度保证最后一次草稿保存按启动顺序落盘。
+            scope.cancel()
+            persistenceScope.launch {
+                runCatching { draftStore.save(draft) }
             }
+        } else {
+            scope.cancel()
         }
-        scope.cancel()
         super.onCleared()
     }
 
     companion object {
         private const val AUTOSAVE_INTERVAL_MS = 8_000L
         private const val SEARCH_DEBOUNCE_MS = 250L
+
+        /** 仅用于退出后收尾的轻量草稿写入/清理，不持有 Activity 或 ViewModel。 */
+        @OptIn(ExperimentalCoroutinesApi::class)
+        private val persistenceScope = CoroutineScope(
+            SupervisorJob() + Dispatchers.IO.limitedParallelism(1)
+        )
     }
 }

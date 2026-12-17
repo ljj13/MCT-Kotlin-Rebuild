@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="p23_hce_log_mark_volume_event">打点（音量键）</string>
+    <string name="p23_hce_log_mark_volume_note">用户按下音量键，表示此刻正贴近读卡器</string>
+    <string name="p23_hce_toast_saved_as">已另存为所选文件</string>
+    <string name="p23_hce_toast_save_as_failed">另存为失败</string>
+    <string name="p23_hce_back">返回</string>
+    <string name="p23_hce_status_apdu">收到 RF 帧：%1$d</string>
+    <string name="p23_hce_status_recording">记录中 · %1$ds</string>
+    <string name="p23_hce_status_idle">未开始</string>
+    <string name="p23_hce_hint_apdu">有帧到达 App，请立刻结束并保存后分享</string>
+    <string name="p23_hce_hint_recording">把手机贴到读卡器上；RF 帧计数：%1$d</string>
+    <string name="p23_hce_hint_idle">先点「开始记录」，再贴到读卡器</string>
+    <string name="p23_hce_aid_routed">已路由 %1$d</string>
+    <string name="p23_hce_service_registered">服务已注册</string>
+    <string name="p23_hce_unavailable">不可用</string>
+    <string name="p23_hce_duration_label">时长</string>
+    <string name="p23_hce_duration_manual">手动</string>
+    <string name="p23_hce_duration_minutes">%1$d分</string>
+    <string name="p23_hce_toast_stopped_saved">已保存 %1$d 条：%2$s</string>
+    <string name="p23_hce_toast_stopped">已结束</string>
+    <string name="p23_hce_stop_reason_auto">自动停止（%1$d 分钟）</string>
+    <string name="p23_hce_toast_started_auto">已开始记录，%1$d 分钟后自动停止</string>
+    <string name="p23_hce_toast_started_manual">已开始记录（手动结束）</string>
+    <string name="p23_hce_stop_reason_user">用户手动结束</string>
+    <string name="p23_hce_log_mark_event">打点（此刻贴近读卡器）</string>
+    <string name="p23_hce_log_mark_note">打点时窗口内 RF 帧=%1$d</string>
+    <string name="p23_hce_mark">打点</string>
+    <string name="p23_hce_toast_cleared">仅清空屏幕，已保存文件不受影响</string>
+    <string name="p23_hce_status_ready">就绪</string>
+    <string name="p23_hce_toast_os_too_old">系统版本过低，无法注册前台优先服务</string>
+    <string name="p23_hce_toast_no_nfc">本机没有 NFC 适配器</string>
+    <string name="p23_hce_toast_register_failed">注册前台优先服务失败：%1$s</string>
+    <string name="p23_hce_share_subject">MCT HCE 诊断日志</string>
+    <string name="p23_hce_share_chooser">分享日志</string>
+</resources>

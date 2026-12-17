@@ -1,6 +1,7 @@
 package de.syss.MifareClassicTool.library.ui
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -124,8 +125,11 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
 
     private fun s(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
 
-    private val context = application.applicationContext
-    private val repo = LibraryRepository(context, LibraryDatabaseProvider.get(context))
+    private val context: Context get() = getApplication<Application>().applicationContext
+    private val repo by lazy {
+        val app = getApplication<Application>().applicationContext
+        LibraryRepository(app, LibraryDatabaseProvider.get(app))
+    }
     private val _state = MutableStateFlow(LibraryAnalysisUiState())
     val state: StateFlow<LibraryAnalysisUiState> = _state.asStateFlow()
 

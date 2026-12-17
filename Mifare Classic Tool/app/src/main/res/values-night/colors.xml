@@ -18,6 +18,4 @@
     <color name="mct_outline">#30363D</color>
     <color name="mct_error">#F87171</color>
     <color name="mct_on_error">#450A0A</color>
-    <color name="mct_error_container">#991B1B</color>
-    <color name="mct_on_error_container">#FEE2E2</color>
-</resources>
+    </resources>

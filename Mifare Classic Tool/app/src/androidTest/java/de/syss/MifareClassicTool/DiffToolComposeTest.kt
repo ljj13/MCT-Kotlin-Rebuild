@@ -2,10 +2,12 @@ package de.syss.MifareClassicTool
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.syss.MifareClassicTool.ui.diff.DiffBlockItem
@@ -123,6 +125,10 @@ class DiffToolComposeTest {
         composeTestRule.onNodeWithTag("text_diff_percentage").assertTextContains("3.12 %", substring = true)
         composeTestRule.onNodeWithTag("list_diff_sectors").assertIsDisplayed()
         composeTestRule.onNodeWithTag("sector_card_0").assertIsDisplayed()
+        // API 23 的手机视口较短，第二张卡片在 LazyColumn 当前可见区域之外。
+        // 先像真实用户一样滚动列表，再保留原有的“卡片可见”断言。
+        composeTestRule.onNodeWithTag("list_diff_sectors")
+            .performScrollToNode(hasTestTag("sector_card_1"))
         composeTestRule.onNodeWithTag("sector_card_1").assertIsDisplayed()
 
         // 切换复选框。Checkbox 自身 onCheckedChange = null（语义动作挂在可点击的整行上），

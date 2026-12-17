@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.syss.MifareClassicTool.Common
+import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.library.backup.BackupEngine
 import de.syss.MifareClassicTool.library.backup.BackupOpenResult
 import de.syss.MifareClassicTool.library.backup.BackupProgress
@@ -32,6 +33,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+
+private fun Application.localized(id: Int, vararg args: Any?): String = getString(id, *args)
 
 data class LibraryUiState(
     val loading: Boolean = true,
@@ -82,7 +85,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     _state.value = _state.value.copy(stats = stats)
                     if (report.missingSnapshotFiles > 0) {
                         _state.value = _state.value.copy(
-                            error = "检测到 ${report.missingSnapshotFiles} 个快照文件缺失，可在资料详情页处理"
+                            error = getApplication<Application>().localized(R.string.p23_msg_missing_snapshots, report.missingSnapshotFiles)
                         )
                     }
                 }
@@ -139,7 +142,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                     refreshStats()
                     onCreated(card.id)
                 }
-                .onFailure { showError("创建失败：${it.message}") }
+                .onFailure { showError(getApplication<Application>().localized(R.string.p23_msg_create_failed, it.message)) }
         }
     }
 
@@ -150,8 +153,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun moveToTrash(cardId: String) {
         viewModelScope.launch {
             runCatching { repo.moveToTrash(cardId) }
-                .onSuccess { showMessage("已移入回收站"); refreshStats() }
-                .onFailure { showError("移入回收站失败：${it.message}") }
+                .onSuccess { showMessage(getApplication<Application>().localized(R.string.p23_msg_moved_trash)); refreshStats() }
+                .onFailure { showError(getApplication<Application>().localized(R.string.p23_msg_move_trash_failed, it.message)) }
         }
     }
 
@@ -163,24 +166,25 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
             }
             if (bytes == null) {
-                showError("无法读取所选文件")
+                showError(context.localized(R.string.p23_msg_read_failed))
                 return@launch
             }
-            val name = displayName?.substringBeforeLast('.')?.ifBlank { "导入的卡片" } ?: "导入的卡片"
+            val importedCard = context.localized(R.string.p23_msg_imported_card)
+            val name = displayName?.substringBeforeLast('.')?.ifBlank { importedCard } ?: importedCard
             runCatching {
-                val card = repo.createCard(name = name, notes = "从文件导入：${displayName ?: name}")
+                val card = repo.createCard(name = name, notes = context.localized(R.string.p23_msg_imported_from_file, displayName ?: name))
                 when (val result = repo.addSnapshotFromBytes(
                     cardId = card.id,
                     bytes = bytes,
                     source = SnapshotSource.IMPORT_FILE,
-                    note = "导入 ${displayName ?: "文件"}",
+                    note = context.localized(R.string.p23_msg_import_note, displayName ?: context.localized(R.string.p23_msg_file_word)),
                     originalName = displayName
                 )) {
-                    is SnapshotWriteResult.Created -> showMessage("已导入「$name」")
-                    is SnapshotWriteResult.Duplicate -> showMessage("相同内容已存在，未重复导入")
-                    is SnapshotWriteResult.Failed -> showError("导入失败：${result.reason}")
+                    is SnapshotWriteResult.Created -> showMessage(context.localized(R.string.p23_msg_imported_name, name))
+                    is SnapshotWriteResult.Duplicate -> showMessage(context.localized(R.string.p23_msg_duplicate_not_imported))
+                    is SnapshotWriteResult.Failed -> showError(context.localized(R.string.p23_msg_import_failed, result.reason))
                 }
-            }.onFailure { showError("导入失败：${it.message}") }
+            }.onFailure { showError(context.localized(R.string.p23_msg_import_failed, it.message)) }
             refreshStats()
         }
     }
@@ -199,7 +203,12 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun importLegacy(files: List<LibraryRepository.LegacyDumpFile>, onDone: (LibraryRepository.ImportOutcome) -> Unit) {
         viewModelScope.launch {
             val outcome = runCatching { repo.importLegacyDumps(files) }
-                .getOrElse { LibraryRepository.ImportOutcome(0, 0, files.size, listOf(it.message ?: "导入异常")) }
+                .getOrElse {
+                    LibraryRepository.ImportOutcome(
+                        0, 0, files.size,
+                        listOf(it.message ?: getApplication<Application>().localized(R.string.p23_msg_import_exception))
+                    )
+                }
             refreshStats()
             onDone(outcome)
         }
@@ -216,7 +225,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun deleteOrphans(files: List<File>, onDone: (Int) -> Unit) {
         viewModelScope.launch {
             val removed = withContext(Dispatchers.IO) { repo.deleteOrphanFiles(files) }
-            showMessage("已清理 $removed 个孤立文件")
+            showMessage(getApplication<Application>().localized(R.string.p23_msg_orphans_cleaned, removed))
             onDone(removed)
         }
     }
@@ -282,8 +291,8 @@ class CardDetailViewModel(application: Application) : AndroidViewModel(applicati
         val id = cardId ?: return
         viewModelScope.launch {
             runCatching { repo.updateMetadata(id, name, notes, folderId) }
-                .onSuccess { _state.value = _state.value.copy(message = "已保存") }
-                .onFailure { _state.value = _state.value.copy(error = "保存失败：${it.message}") }
+                .onSuccess { _state.value = _state.value.copy(message = app.localized(R.string.p23_msg_saved)) }
+                .onFailure { _state.value = _state.value.copy(error = app.localized(R.string.p23_msg_save_failed, it.message)) }
         }
     }
 
@@ -305,7 +314,7 @@ class CardDetailViewModel(application: Application) : AndroidViewModel(applicati
                         repo.setTags(cardId!!, repo.tagsOf(cardId!!).map { it.id }.toSet() + tag.id)
                     }
                 }
-                .onFailure { _state.value = _state.value.copy(error = "标签创建失败：${it.message}") }
+                .onFailure { _state.value = _state.value.copy(error = app.localized(R.string.p23_msg_tag_failed, it.message)) }
         }
     }
 
@@ -320,8 +329,8 @@ class CardDetailViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             val ok = runCatching { repo.deleteSnapshot(snapshotId) }.getOrDefault(false)
             _state.value = _state.value.copy(
-                message = if (ok) "已删除快照" else null,
-                error = if (ok) null else "删除快照失败"
+                message = if (ok) app.localized(R.string.p23_msg_snapshot_deleted) else null,
+                error = if (ok) null else app.localized(R.string.p23_msg_snapshot_delete_failed)
             )
         }
     }
@@ -331,13 +340,13 @@ class CardDetailViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             val snapshot = repo.getSnapshot(snapshotId)
             if (snapshot == null) {
-                _state.value = _state.value.copy(error = "快照不存在")
+                _state.value = _state.value.copy(error = app.localized(R.string.p23_msg_snapshot_not_found))
                 return@launch
             }
-            when (val result = repo.addSnapshotFromSnapshot(id, snapshot, SnapshotSource.RESTORE, "恢复自 ${snapshot.createdAt}")) {
-                is SnapshotWriteResult.Created -> _state.value = _state.value.copy(message = "已恢复为新版本")
-                is SnapshotWriteResult.Duplicate -> _state.value = _state.value.copy(message = "该版本内容已是当前版本")
-                is SnapshotWriteResult.Failed -> _state.value = _state.value.copy(error = "恢复失败：${result.reason}")
+            when (val result = repo.addSnapshotFromSnapshot(id, snapshot, SnapshotSource.RESTORE, app.localized(R.string.p23_msg_restored_from, snapshot.createdAt))) {
+                is SnapshotWriteResult.Created -> _state.value = _state.value.copy(message = app.localized(R.string.p23_msg_restored_new_version))
+                is SnapshotWriteResult.Duplicate -> _state.value = _state.value.copy(message = app.localized(R.string.p23_msg_already_current))
+                is SnapshotWriteResult.Failed -> _state.value = _state.value.copy(error = app.localized(R.string.p23_msg_restore_failed, result.reason))
             }
         }
     }
@@ -358,13 +367,13 @@ class CardDetailViewModel(application: Application) : AndroidViewModel(applicati
                 runCatching { app.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
             }
             if (bytes == null) {
-                _state.value = _state.value.copy(error = "无法读取所选文件")
+                _state.value = _state.value.copy(error = app.localized(R.string.p23_msg_read_failed))
                 return@launch
             }
             when (val result = repo.addSnapshotFromBytes(id, bytes, SnapshotSource.IMPORT_FILE, note, displayName)) {
-                is SnapshotWriteResult.Created -> _state.value = _state.value.copy(message = "已添加历史版本")
-                is SnapshotWriteResult.Duplicate -> _state.value = _state.value.copy(message = "相同内容已存在")
-                is SnapshotWriteResult.Failed -> _state.value = _state.value.copy(error = "添加失败：${result.reason}")
+                is SnapshotWriteResult.Created -> _state.value = _state.value.copy(message = app.localized(R.string.p23_msg_version_added))
+                is SnapshotWriteResult.Duplicate -> _state.value = _state.value.copy(message = app.localized(R.string.p23_msg_content_exists))
+                is SnapshotWriteResult.Failed -> _state.value = _state.value.copy(error = app.localized(R.string.p23_msg_add_failed, result.reason))
             }
         }
     }
@@ -492,13 +501,13 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                     busy = false,
                     progress = 1f,
                     phase = "",
-                    message = "备份已生成：${created.cards} 条资料 / ${created.snapshots} 个快照（${created.sizeBytes / 1024} KB）",
+                    message = app.localized(R.string.p23_msg_backup_created, created.cards, created.snapshots, created.sizeBytes / 1024),
                     lastBackupPath = created.file.absolutePath,
                     lastBackupCardIds = created.includedCardIds,
                     lastExportSucceeded = false
                 )
             }.onFailure {
-                _state.value = _state.value.copy(busy = false, error = "备份失败：${it.message}")
+                _state.value = _state.value.copy(busy = false, error = app.localized(R.string.p23_msg_backup_failed, it.message))
             }
             password.fill('\u0000')
         }
@@ -549,10 +558,10 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
 
     fun applyRestore(strategy: RestoreStrategy) {
         val active = session ?: run {
-            _state.value = _state.value.copy(error = "没有待恢复的备份")
+            _state.value = _state.value.copy(error = app.localized(R.string.p23_msg_no_pending_backup))
             return
         }
-        _state.value = _state.value.copy(busy = true, phase = "恢复中", progress = 0f)
+        _state.value = _state.value.copy(busy = true, phase = app.localized(R.string.p23_msg_restoring), progress = 0f)
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
                 engine.apply(active, strategy) { progress ->
@@ -570,11 +579,11 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                     phase = "",
                     sessionActive = false,
                     preview = null,
-                    message = "恢复完成：新增 ${restored.importedCards} 条资料 / ${restored.importedSnapshots} 个快照" +
-                        if (restored.skippedCards > 0) "，跳过 ${restored.skippedCards} 条" else ""
+                    message = app.localized(R.string.p23_msg_restore_done, restored.importedCards, restored.importedSnapshots) +
+                        if (restored.skippedCards > 0) app.localized(R.string.p23_msg_restore_skipped, restored.skippedCards) else ""
                 )
             }.onFailure {
-                _state.value = _state.value.copy(busy = false, error = "恢复失败：${it.message}")
+                _state.value = _state.value.copy(busy = false, error = app.localized(R.string.p23_msg_restore_failed, it.message))
             }
         }
     }

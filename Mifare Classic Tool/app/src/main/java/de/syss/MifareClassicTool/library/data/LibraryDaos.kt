@@ -1,11 +1,31 @@
 package de.syss.MifareClassicTool.library.data
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+
+/**
+ * 资料库列表页所需的聚合投影。
+ *
+ * `COUNT` / `SUM` 由 SQLite 完成，避免把全部历史快照实体加载到 Kotlin 后再分组。
+ * 当前快照只连接一次并带 `cur_` 前缀映射为 [SnapshotEntity]。
+ */
+data class ActiveCardListProjection(
+    @androidx.room.ColumnInfo(name = "card_id") val cardId: String,
+    @androidx.room.ColumnInfo(name = "snapshot_count") val snapshotCount: Int,
+    @androidx.room.ColumnInfo(name = "total_bytes") val totalBytes: Long,
+    @Embedded(prefix = "cur_") val currentSnapshot: SnapshotEntity?
+)
+
+data class TrashCardAggregate(
+    @androidx.room.ColumnInfo(name = "card_id") val cardId: String,
+    @androidx.room.ColumnInfo(name = "snapshot_count") val snapshotCount: Int,
+    @androidx.room.ColumnInfo(name = "total_bytes") val totalBytes: Long
+)
 
 @Dao
 interface FolderDao {
@@ -97,6 +117,13 @@ interface CardDao {
         updatedAt: Long
     )
 
+    /**
+     * 仅改名并刷新更新时间。返回受影响行数（0 表示不存在、已进回收站或名称未变）。
+     * 不读取/重写 notes、folder 等无关字段，避免并发批量操作之间产生丢失更新。
+     */
+    @Query("UPDATE cards SET name = :name, updated_at = :updatedAt WHERE id = :id AND deleted_at IS NULL AND name != :name")
+    suspend fun renameActive(id: String, name: String, updatedAt: Long): Int
+
     @Query("UPDATE cards SET is_favorite = :favorite, updated_at = :updatedAt WHERE id = :id")
     suspend fun setFavorite(id: String, favorite: Boolean, updatedAt: Long)
 
@@ -121,6 +148,50 @@ interface CardDao {
 
 @Dao
 interface SnapshotDao {
+    @Query(
+        """
+        SELECT c.id AS card_id,
+               COUNT(s.id) AS snapshot_count,
+               COALESCE(SUM(s.size_bytes), 0) AS total_bytes,
+               cur.id AS cur_id,
+               cur.card_id AS cur_card_id,
+               cur.created_at AS cur_created_at,
+               cur.source AS cur_source,
+               cur.note AS cur_note,
+               cur.format AS cur_format,
+               cur.size_bytes AS cur_size_bytes,
+               cur.sha256 AS cur_sha256,
+               cur.relative_path AS cur_relative_path,
+               cur.diagnostic_summary AS cur_diagnostic_summary,
+               cur.uid_digest AS cur_uid_digest,
+               cur.sector_count AS cur_sector_count,
+               cur.original_file_name AS cur_original_file_name
+        FROM cards c
+        LEFT JOIN snapshots s ON s.card_id = c.id
+        LEFT JOIN snapshots cur ON cur.id = c.current_snapshot_id AND cur.card_id = c.id
+        WHERE c.deleted_at IS NULL
+        GROUP BY c.id, cur.id
+        """
+    )
+    fun observeActiveSummaries(): Flow<List<ActiveCardListProjection>>
+
+    @Query(
+        """
+        SELECT s.card_id AS card_id,
+               COUNT(s.id) AS snapshot_count,
+               COALESCE(SUM(s.size_bytes), 0) AS total_bytes
+        FROM snapshots s
+        INNER JOIN cards c ON c.id = s.card_id
+        WHERE c.deleted_at IS NOT NULL
+        GROUP BY s.card_id
+        """
+    )
+    fun observeTrashAggregates(): Flow<List<TrashCardAggregate>>
+
+    /** 只取路径列用于完整性扫描，避免把诊断摘要等大字段载入内存。 */
+    @Query("SELECT relative_path FROM snapshots")
+    suspend fun getAllRelativePaths(): List<String>
+
     @Query("SELECT * FROM snapshots WHERE card_id = :cardId ORDER BY created_at DESC")
     fun observeByCard(cardId: String): Flow<List<SnapshotEntity>>
 

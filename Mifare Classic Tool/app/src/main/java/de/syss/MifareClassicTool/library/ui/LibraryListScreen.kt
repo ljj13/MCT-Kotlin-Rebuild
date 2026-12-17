@@ -71,9 +71,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-internal val libraryTimeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
-
-internal fun Long.asReadableTime(): String = libraryTimeFormat.format(Date(this))
+/** 每次按当前应用 Locale 创建，避免应用内切换语言后仍使用旧 Locale 的缓存 formatter。 */
+internal fun Long.asReadableTime(): String =
+    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(this))
 
 internal fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->

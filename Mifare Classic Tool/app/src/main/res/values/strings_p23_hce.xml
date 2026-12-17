@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="p23_hce_log_mark_volume_event">Marker (volume key)</string>
+    <string name="p23_hce_log_mark_volume_note">User pressed a volume key to indicate the phone is against the reader</string>
+    <string name="p23_hce_toast_saved_as">Saved as the selected file</string>
+    <string name="p23_hce_toast_save_as_failed">Save As failed</string>
+    <string name="p23_hce_back">Back</string>
+    <string name="p23_hce_status_apdu">RF frames received: %1$d</string>
+    <string name="p23_hce_status_recording">Recording · %1$ds</string>
+    <string name="p23_hce_status_idle">Not started</string>
+    <string name="p23_hce_hint_apdu">Frames reached the app. Stop and save now, then share the log.</string>
+    <string name="p23_hce_hint_recording">Hold the phone against the reader; RF frame count: %1$d</string>
+    <string name="p23_hce_hint_idle">Tap “Start Recording”, then hold the phone against the reader</string>
+    <string name="p23_hce_aid_routed">Routed: %1$d</string>
+    <string name="p23_hce_service_registered">Service registered</string>
+    <string name="p23_hce_unavailable">Unavailable</string>
+    <string name="p23_hce_duration_label">Duration</string>
+    <string name="p23_hce_duration_manual">Manual</string>
+    <string name="p23_hce_duration_minutes">%1$d min</string>
+    <string name="p23_hce_toast_stopped_saved">Saved %1$d entries: %2$s</string>
+    <string name="p23_hce_toast_stopped">Stopped</string>
+    <string name="p23_hce_stop_reason_auto">Auto-stopped (%1$d minutes)</string>
+    <string name="p23_hce_toast_started_auto">Recording started; stops automatically in %1$d minutes</string>
+    <string name="p23_hce_toast_started_manual">Recording started (manual stop)</string>
+    <string name="p23_hce_stop_reason_user">Stopped by user</string>
+    <string name="p23_hce_log_mark_event">Marker (near reader)</string>
+    <string name="p23_hce_log_mark_note">RF frames in window at marker: %1$d</string>
+    <string name="p23_hce_mark">Marker</string>
+    <string name="p23_hce_toast_cleared">Screen cleared only; saved files are unaffected</string>
+    <string name="p23_hce_status_ready">Ready</string>
+    <string name="p23_hce_toast_os_too_old">Android version too old to register the foreground preferred service</string>
+    <string name="p23_hce_toast_no_nfc">No NFC adapter on this device</string>
+    <string name="p23_hce_toast_register_failed">Failed to register foreground preferred service: %1$s</string>
+    <string name="p23_hce_share_subject">MCT HCE diagnostic log</string>
+    <string name="p23_hce_share_chooser">Share log</string>
+</resources>

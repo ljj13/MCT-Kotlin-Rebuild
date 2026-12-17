@@ -290,8 +290,10 @@ object BackupArchive {
                     zip.closeEntry()
                 }
             }
-            fileOut.fd.sync()
         }
+        // ZipOutputStream.close() closes the wrapped stream, so sync a fresh descriptor.
+        // Calling fileOut.fd.sync() after that close throws SyncFailedException on Android.
+        FileOutputStream(target, true).use { it.fd.sync() }
         return target.length()
     }
 
