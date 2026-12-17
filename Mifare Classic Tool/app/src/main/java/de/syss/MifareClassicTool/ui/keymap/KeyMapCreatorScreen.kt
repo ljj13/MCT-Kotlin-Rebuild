@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
@@ -83,6 +86,10 @@ fun KeyMapCreatorScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .padding(16.dp)
+                // API 23 / 横屏等高度紧凑设备上，固定 Column 的 weight 会把
+                // 密钥列表压成几乎 0 高（点击区域不可用）。整页可滚动，并给
+                // 列表保留合理的可视高度，长列表仍在自身 LazyColumn 内滚动。
+                .verticalScroll(rememberScrollState())
                 .testTag("key_map_creator_screen"),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -110,7 +117,7 @@ fun KeyMapCreatorScreen(
 
             MctSectionCard(
                 title = stringResource(R.string.text_choose_key_files),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
@@ -131,7 +138,7 @@ fun KeyMapCreatorScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
+                        .heightIn(min = 72.dp, max = 240.dp)
                         .testTag("list_key_files")
                 ) {
                     items(state.keyFiles, key = { it.name }) { file ->
