@@ -1,0 +1,276 @@
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=
+
+de.syss.MifareClassicTool.DiffToolComposeTest:
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testDiffToolWithDumpsAndToggle
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.DiffToolComposeTest
+
+INSTRUMENTATION_STATUS: current=1
+
+INSTRUMENTATION_STATUS_CODE: 1
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=.
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testDiffToolWithDumpsAndToggle
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.DiffToolComposeTest
+
+INSTRUMENTATION_STATUS: current=1
+
+INSTRUMENTATION_STATUS_CODE: 0
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testDiffToolEmptyState
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.DiffToolComposeTest
+
+INSTRUMENTATION_STATUS: current=2
+
+INSTRUMENTATION_STATUS_CODE: 1
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=.
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testDiffToolEmptyState
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.DiffToolComposeTest
+
+INSTRUMENTATION_STATUS: current=2
+
+INSTRUMENTATION_STATUS_CODE: 0
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=
+
+de.syss.MifareClassicTool.MainMenuComposeTest:
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testToolsDialogOpensAndCloses
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.MainMenuComposeTest
+
+INSTRUMENTATION_STATUS: current=3
+
+INSTRUMENTATION_STATUS_CODE: 1
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=.
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testToolsDialogOpensAndCloses
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.MainMenuComposeTest
+
+INSTRUMENTATION_STATUS: current=3
+
+INSTRUMENTATION_STATUS_CODE: 0
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testAboutDialogOpensAndClosesAndReopens
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.MainMenuComposeTest
+
+INSTRUMENTATION_STATUS: current=4
+
+INSTRUMENTATION_STATUS_CODE: 1
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=.
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testAboutDialogOpensAndClosesAndReopens
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.MainMenuComposeTest
+
+INSTRUMENTATION_STATUS: current=4
+
+INSTRUMENTATION_STATUS_CODE: 0
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testAllMainMenuEntriesDisplayed
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.MainMenuComposeTest
+
+INSTRUMENTATION_STATUS: current=5
+
+INSTRUMENTATION_STATUS_CODE: 1
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=.
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testAllMainMenuEntriesDisplayed
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.MainMenuComposeTest
+
+INSTRUMENTATION_STATUS: current=5
+
+INSTRUMENTATION_STATUS_CODE: 0
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=
+
+de.syss.MifareClassicTool.WriteTagComposeTest:
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testShellAndSixModeSelectorsPresent
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.WriteTagComposeTest
+
+INSTRUMENTATION_STATUS: current=6
+
+INSTRUMENTATION_STATUS_CODE: 1
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=.
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testShellAndSixModeSelectorsPresent
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.WriteTagComposeTest
+
+INSTRUMENTATION_STATUS: current=6
+
+INSTRUMENTATION_STATUS_CODE: 0
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testDefaultModeIsWriteBlock
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.WriteTagComposeTest
+
+INSTRUMENTATION_STATUS: current=7
+
+INSTRUMENTATION_STATUS_CODE: 1
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=.
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testDefaultModeIsWriteBlock
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.WriteTagComposeTest
+
+INSTRUMENTATION_STATUS: current=7
+
+INSTRUMENTATION_STATUS_CODE: 0
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testModeSwitchRevealsOnlyTargetContent
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.WriteTagComposeTest
+
+INSTRUMENTATION_STATUS: current=8
+
+INSTRUMENTATION_STATUS_CODE: 1
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=.
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testModeSwitchRevealsOnlyTargetContent
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.WriteTagComposeTest
+
+INSTRUMENTATION_STATUS: current=8
+
+INSTRUMENTATION_STATUS_CODE: 0
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=
+
+de.syss.MifareClassicTool.KeyMapCreatorComposeTest:
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testKeySelectionAndRangeControlsDoNotStartScan
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.KeyMapCreatorComposeTest
+
+INSTRUMENTATION_STATUS: current=9
+
+INSTRUMENTATION_STATUS_CODE: 1
+
+INSTRUMENTATION_STATUS: numtests=9
+
+INSTRUMENTATION_STATUS: stream=.
+
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+
+INSTRUMENTATION_STATUS: test=testKeySelectionAndRangeControlsDoNotStartScan
+
+INSTRUMENTATION_STATUS: class=de.syss.MifareClassicTool.KeyMapCreatorComposeTest
+
+INSTRUMENTATION_STATUS: current=9
+
+INSTRUMENTATION_STATUS_CODE: 0
+
+INSTRUMENTATION_RESULT: stream=
+
+
+
+Time: 9.929
+
+
+
+OK (9 tests)
+
+
+
+
+
+INSTRUMENTATION_CODE: -1
+
