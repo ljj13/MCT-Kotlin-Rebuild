@@ -171,8 +171,16 @@ data class CardListItem(
     val tags: List<String> = emptyList(),
     val folderName: String? = null,
     val snapshotCount: Int = 0,
-    val currentSnapshot: SnapshotEntity? = null
-)
+    val currentSnapshot: SnapshotEntity? = null,
+    /** 该资料全部快照占用的逻辑容量（字节），用于容量排序与统计。 */
+    val totalBytes: Long = 0,
+    /** 当前版本的格式；没有可识别版本时为 null。 */
+    val fileType: SnapshotFormat? = null,
+    /** 数据库有记录但磁盘文件缺失的快照数量。 */
+    val missingCount: Int = 0
+) {
+    val latestTimestamp: Long get() = currentSnapshot?.createdAt ?: card.updatedAt
+}
 
 /** 分组筛选：全部 / 仅未分组 / 指定分组。 */
 sealed interface FolderFilter {
@@ -186,7 +194,34 @@ enum class CardSort(val label: String) {
     CREATED_DESC("创建时间"),
     ACCESSED_DESC("最近访问"),
     NAME_ASC("名称 A→Z"),
-    NAME_DESC("名称 Z→A")
+    NAME_DESC("名称 Z→A"),
+    SIZE_DESC("容量从大到小"),
+    SIZE_ASC("容量从小到大"),
+    TYPE_ASC("文件类型 A→Z"),
+    UPDATED_ASC("最早修改")
+}
+
+/** 高级筛选：按全部快照逻辑容量分档，避免把不同单位的口径混在一起。 */
+enum class SizeFilter(val label: String, val minBytes: Long, val maxBytes: Long?) {
+    ANY("任意容量", 0L, null),
+    TINY("小于 4 KB", 0L, 4_096L - 1),
+    SMALL("4 KB – 64 KB", 4_096L, 65_536L - 1),
+    MEDIUM("64 KB – 1 MB", 65_536L, 1_048_576L - 1),
+    LARGE("1 MB 及以上", 1_048_576L, null);
+
+    fun matches(bytes: Long): Boolean = bytes >= minBytes && (maxBytes == null || bytes <= maxBytes)
+}
+
+/** 高级筛选：按资料最近修改时间分档。 */
+enum class DateFilter(val label: String, val windowMs: Long?) {
+    ANY("任意时间", null),
+    LAST_DAY("最近 24 小时", 24L * 60 * 60 * 1000),
+    LAST_WEEK("最近 7 天", 7L * 24 * 60 * 60 * 1000),
+    LAST_MONTH("最近 30 天", 30L * 24 * 60 * 60 * 1000),
+    LAST_QUARTER("最近 90 天", 90L * 24 * 60 * 60 * 1000);
+
+    fun matches(timestamp: Long, now: Long): Boolean =
+        windowMs == null || (timestamp <= now && timestamp >= now - windowMs)
 }
 
 /** 组合筛选条件。 */
@@ -197,13 +232,26 @@ data class LibraryFilter(
     val cardType: CardType? = null,
     val favoritesOnly: Boolean = false,
     val includeTrash: Boolean = false,
-    val sort: CardSort = CardSort.UPDATED_DESC
+    val sort: CardSort = CardSort.UPDATED_DESC,
+    /** true 时标签必须全部命中（AND），false 保持旧版“任一命中”。 */
+    val tagMatchAll: Boolean = false,
+    val fileType: SnapshotFormat? = null,
+    val sizeFilter: SizeFilter = SizeFilter.ANY,
+    val dateFilter: DateFilter = DateFilter.ANY
 ) {
     val isActive: Boolean
         get() = query.isNotBlank() || tagIds.isNotEmpty() || folder != FolderFilter.All ||
-            cardType != null || favoritesOnly
+            cardType != null || favoritesOnly || fileType != null ||
+            sizeFilter != SizeFilter.ANY || dateFilter != DateFilter.ANY
 
     fun cleared(): LibraryFilter = LibraryFilter(sort = sort)
+
+    /** 高级条件数量（不含搜索词与排序），用于工具栏角标。 */
+    val activeConditionCount: Int
+        get() = listOf(
+            tagIds.isNotEmpty(), folder != FolderFilter.All, cardType != null, favoritesOnly,
+            fileType != null, sizeFilter != SizeFilter.ANY, dateFilter != DateFilter.ANY
+        ).count { it }
 }
 
 /**
@@ -212,7 +260,11 @@ data class LibraryFilter(
  */
 object LibraryQuery {
 
-    fun apply(items: List<CardListItem>, filter: LibraryFilter): List<CardListItem> {
+    fun apply(
+        items: List<CardListItem>,
+        filter: LibraryFilter,
+        now: Long = System.currentTimeMillis()
+    ): List<CardListItem> {
         val q = filter.query.trim().lowercase(Locale.ROOT)
         val filtered = items.filter { item ->
             val card = item.card
@@ -225,13 +277,23 @@ object LibraryQuery {
                 FolderFilter.Unfiled -> if (card.folderId != null) return@filter false
                 is FolderFilter.Only -> if (card.folderId != f.folderId) return@filter false
             }
-            if (filter.tagIds.isNotEmpty() && item.tags.none { tag -> filter.tagIds.any { it.equals(tag, true) } }) {
-                return@filter false
+            if (filter.tagIds.isNotEmpty()) {
+                val lowered = item.tags.map { it.lowercase(Locale.ROOT) }
+                val wanted = filter.tagIds.map { it.lowercase(Locale.ROOT) }
+                val matched = if (filter.tagMatchAll) wanted.all { it in lowered }
+                else wanted.any { it in lowered }
+                if (!matched) return@filter false
             }
+            if (filter.fileType != null && item.fileType != filter.fileType) return@filter false
+            if (!filter.sizeFilter.matches(item.totalBytes)) return@filter false
+            if (!filter.dateFilter.matches(card.updatedAt, now)) return@filter false
             if (q.isNotEmpty()) {
+                // 只搜索用户可见的元数据；绝不读取或索引密钥/UID/块内容。
                 val hit = card.name.lowercase(Locale.ROOT).contains(q) ||
                     card.notes.lowercase(Locale.ROOT).contains(q) ||
-                    item.tags.any { it.lowercase(Locale.ROOT).contains(q) }
+                    item.folderName.orEmpty().lowercase(Locale.ROOT).contains(q) ||
+                    item.tags.any { it.lowercase(Locale.ROOT).contains(q) } ||
+                    (item.fileType != null && item.fileType.name.lowercase(Locale.ROOT).contains(q))
                 if (!hit) return@filter false
             }
             true
@@ -242,6 +304,10 @@ object LibraryQuery {
             CardSort.ACCESSED_DESC -> filtered.sortedByDescending { it.card.lastAccessedAt ?: 0L }
             CardSort.NAME_ASC -> filtered.sortedBy { it.card.name.lowercase(Locale.ROOT) }
             CardSort.NAME_DESC -> filtered.sortedByDescending { it.card.name.lowercase(Locale.ROOT) }
+            CardSort.SIZE_DESC -> filtered.sortedWith(compareByDescending<CardListItem> { it.totalBytes }.thenBy { it.card.name.lowercase(Locale.ROOT) })
+            CardSort.SIZE_ASC -> filtered.sortedWith(compareBy<CardListItem> { it.totalBytes }.thenBy { it.card.name.lowercase(Locale.ROOT) })
+            CardSort.TYPE_ASC -> filtered.sortedWith(compareBy<CardListItem> { it.fileType?.name ?: "\uFFFF" }.thenBy { it.card.name.lowercase(Locale.ROOT) })
+            CardSort.UPDATED_ASC -> filtered.sortedBy { it.card.updatedAt }
         }
     }
 }
