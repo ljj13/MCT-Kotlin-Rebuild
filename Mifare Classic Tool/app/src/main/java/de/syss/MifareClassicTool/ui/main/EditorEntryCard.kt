@@ -57,8 +57,8 @@ fun ProfessionalEditorEntry(modifier: Modifier = Modifier) {
 
     Row(modifier = modifier.fillMaxWidth()) {
         CoreActionCard(
-            title = stringResource(R.string.editor_open),
-            subtitle = stringResource(R.string.home_action_editor_desc),
+            title = stringResource(R.string.p24_home_editor_title),
+            subtitle = stringResource(R.string.p24_home_editor_desc),
             icon = painterResource(R.drawable.ic_dump_edit),
             enabled = true,
             modifier = Modifier.weight(1f),
@@ -74,4 +74,3 @@ private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching 
         if (cursor.moveToFirst()) cursor.getString(0) else null
     }
 }.getOrNull()
-

@@ -3,8 +3,11 @@ package de.syss.MifareClassicTool.editor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -63,9 +66,17 @@ class Diff2AndInspectorTest {
             assertTrue(count(onlyChangesLabel) > 0)
             assertTrue(count(context.getString(R.string.p23_diff_prev)) > 0)
             assertTrue(count(context.getString(R.string.p23_diff_next)) > 0)
+            // The compact API23 display (360x640dp) must scroll the unified
+            // Diff2 list rather than squeeze the block card under fixed chrome.
+            val list = composeRule.onNodeWithTag("diff2_list")
+            list.performScrollToNode(hasText("5A 5A", substring = true))
+            waitText("5A 5A")
             assertTrue(count("5A 5A") > 0)
+            list.performScrollToIndex(0)
             // 关闭「仅显示差异」以显示相同行（含 trailer），验证默认遮蔽
+            waitText(onlyChangesLabel)
             composeRule.onNodeWithText(onlyChangesLabel).performClick()
+            list.performScrollToNode(hasText("**", substring = true))
             composeRule.waitUntil(5_000) { count("**") > 0 }
             // trailer 中的密钥字节在默认视图中以 ** 遮蔽，任何节点都不得出现原始 Key A/B
             val leakedTexts = composeRule.onAllNodes(hasText("A0A0A0A0A0A0", substring = true))
@@ -93,9 +104,14 @@ class Diff2AndInspectorTest {
             val noDifferences = context.getString(R.string.p23_diff_no_proven_differences)
             val sectorZero = context.getString(R.string.p23_diff_sector_n, 0)
             waitText(title)
+            val list = composeRule.onNodeWithTag("diff2_list")
+            list.performScrollToNode(hasText(noDifferences))
             waitText(noDifferences)
             assertEquals(0, count(sectorZero))
+            list.performScrollToIndex(0)
+            waitText(context.getString(R.string.p23_diff_only_changes))
             composeRule.onNodeWithText(context.getString(R.string.p23_diff_only_changes)).performClick()
+            list.performScrollToNode(hasText(sectorZero))
             composeRule.waitUntil(5_000) { count(sectorZero) > 0 }
             assertEquals(0, count(noDifferences))
         } finally {

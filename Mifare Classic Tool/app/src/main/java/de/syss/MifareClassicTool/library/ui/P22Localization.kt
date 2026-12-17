@@ -7,6 +7,7 @@ import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.library.domain.CardSort
 import de.syss.MifareClassicTool.library.domain.CardType
 import de.syss.MifareClassicTool.library.domain.DateFilter
+import de.syss.MifareClassicTool.library.domain.SnapshotSource
 import de.syss.MifareClassicTool.library.domain.SizeFilter
 
 /** Resolves user-facing P22 text from resources in the active locale. */
@@ -23,6 +24,17 @@ internal fun cardCapacitySummary(cardTypeName: String?, sectorCount: Int?): Stri
         type == CardType.UNKNOWN -> tr(R.string.p22_capacity_sectors_unconfirmed, sectors)
         else -> tr(R.string.p22_capacity_summary, type.label, sectors, type.blocks ?: 0)
     }
+}
+
+@Composable
+internal fun snapshotSourceLabel(rawName: String?): String = when (SnapshotSource.entries.firstOrNull { it.name == rawName }) {
+    SnapshotSource.LIBRARY_CREATE -> tr(R.string.p24_snapshot_source_library_create)
+    SnapshotSource.IMPORT_FILE -> tr(R.string.p24_snapshot_source_import_file)
+    SnapshotSource.MIGRATION -> tr(R.string.p24_snapshot_source_migration)
+    SnapshotSource.MANUAL_SNAPSHOT -> tr(R.string.p24_snapshot_source_manual_snapshot)
+    SnapshotSource.SAVE_VERSION -> tr(R.string.p24_snapshot_source_save_version)
+    SnapshotSource.RESTORE -> tr(R.string.p24_snapshot_source_restore)
+    null -> rawName.orEmpty()
 }
 
 @Composable

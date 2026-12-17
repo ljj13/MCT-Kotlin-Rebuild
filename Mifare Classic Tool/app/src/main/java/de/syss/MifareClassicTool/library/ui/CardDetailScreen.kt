@@ -1,6 +1,7 @@
 package de.syss.MifareClassicTool.library.ui
 
 import de.syss.MifareClassicTool.editor.ui.EditorActivity
+import de.syss.MifareClassicTool.editor.diff.Diff2Activity
 import de.syss.MifareClassicTool.R
 import android.content.Context
 import android.content.Intent
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,6 +31,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -55,6 +58,9 @@ import de.syss.MifareClassicTool.Activities.BasicActivity
 import de.syss.MifareClassicTool.library.data.SnapshotEntity
 import de.syss.MifareClassicTool.library.domain.CardType
 import de.syss.MifareClassicTool.library.domain.SnapshotSource
+import de.syss.MifareClassicTool.ui.components.MctActionButton
+import de.syss.MifareClassicTool.ui.components.MctSectionCard
+import de.syss.MifareClassicTool.ui.components.MctTopAppBar
 import de.syss.MifareClassicTool.ui.m1diagnostics.EXTRA_M1_DIAG_DUMP
 import de.syss.MifareClassicTool.ui.m1diagnostics.M1DiagnosticsActivity
 
@@ -100,7 +106,7 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
     var showTrashConfirm by remember { mutableStateOf(false) }
 
     val addVersionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.addSnapshotFromUri(uri, queryDisplayName(context, uri), context.getString(R.string.p23_manual_add_note))
+        if (uri != null) vm.addSnapshotFromUri(uri, queryDisplayName(context, uri), context.resources.getString(R.string.p23_manual_add_note))
     }
 
     LaunchedEffect(state.message) {
@@ -115,9 +121,9 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
-                title = { Text(card?.name ?: tr(R.string.p23_detail_title), maxLines = 1) },
-                navigationIcon = { TextButton(onClick = onBack) { Text(tr(R.string.p23_back)) } },
+            MctTopAppBar(
+                title = card?.name ?: tr(R.string.p23_detail_title),
+                onBackClick = onBack,
                 actions = {
                     TextButton(onClick = { vm.toggleFavorite() }) {
                         Text(if (card?.isFavorite == true) tr(R.string.p23_favorited) else tr(R.string.p23_favorite))
@@ -141,10 +147,56 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
             contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)
         ) {
             item {
+                val currentSnapshot = state.snapshots.firstOrNull { it.id == card?.currentSnapshotId }
+                MctSectionCard(title = tr(R.string.p24_card_actions_title)) {
+                    Text(
+                        tr(R.string.p24_card_analyze_latest_desc),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    MctActionButton(
+                        text = tr(R.string.p24_card_analyze_latest),
+                        onClick = {
+                            if (currentSnapshot == null) {
+                                vm.showError(context.resources.getString(R.string.p24_card_no_snapshot))
+                            } else {
+                                context.startActivity(
+                                    AnalysisCenterIntents.snapshot(context, currentSnapshot.id)
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            context.startActivity(
+                                Diff2Activity.intentForSnapshots(
+                                    context,
+                                    aSnapshotId = currentSnapshot?.id,
+                                    bSnapshotId = null
+                                )
+                            )
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                    ) {
+                        Text(tr(R.string.p24_card_compare_versions))
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        tr(R.string.p24_card_compare_versions_desc),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
                 Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Text(
-                            CardType.fromName(card?.cardType).capacitySummary(card?.sectorCount),
+                            cardCapacitySummary(card?.cardType, card?.sectorCount),
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -184,19 +236,11 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
                     TextButton(onClick = {
                         val current = state.snapshots.firstOrNull { it.id == card?.currentSnapshotId }
                         if (current == null) {
-                            vm.showError(context.getString(R.string.p23_err_no_current))
-                        } else {
-                            compareBase = current
-                        }
-                    }) { Text(tr(R.string.p23_compare_versions)) }
-                    TextButton(onClick = {
-                        val current = state.snapshots.firstOrNull { it.id == card?.currentSnapshotId }
-                        if (current == null) {
-                            vm.showError(context.getString(R.string.p23_err_no_current))
+                            vm.showError(context.resources.getString(R.string.p23_err_no_current))
                         } else {
                             vm.readSnapshotForDiagnostics(current) { lines ->
                                 if (lines == null) {
-                                    vm.showError(context.getString(R.string.p23_err_snapshot_missing_diag))
+                                    vm.showError(context.resources.getString(R.string.p23_err_snapshot_missing_diag))
                                 } else {
                                     context.startActivity(
                                         Intent(context, M1DiagnosticsActivity::class.java)
@@ -208,9 +252,9 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
                     }) { Text(tr(R.string.p23_m1_diag)) }
                     TextButton(onClick = {
                         val current = state.snapshots.firstOrNull { it.id == card?.currentSnapshotId }
-                        if (current == null) vm.showError(context.getString(R.string.p23_err_no_current))
+                        if (current == null) vm.showError(context.resources.getString(R.string.p23_err_no_current))
                         else vm.snapshotText(current) { lines ->
-                            if (lines == null) vm.showError(context.getString(R.string.p23_err_snapshot_missing)) else showText = lines
+                            if (lines == null) vm.showError(context.resources.getString(R.string.p23_err_snapshot_missing)) else showText = lines
                         }
                     }) { Text(tr(R.string.p23_view_file)) }
                     TextButton(onClick = { showTrashConfirm = true }) { Text(tr(R.string.p23_move_to_trash)) }
@@ -238,7 +282,7 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
                         }
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            "${SnapshotSource.entries.firstOrNull { it.name == snapshot.source }?.label ?: snapshot.source} · " +
+                            "${snapshotSourceLabel(snapshot.source)} · " +
                                 "${snapshot.sizeBytes / 1024} KB · ${snapshot.sha256.take(8)}",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -264,13 +308,25 @@ private fun CardDetailRoute(vm: CardDetailViewModel, onBack: () -> Unit) {
                                         readOnly = !isCurrent
                                     )
                                 )
-                            }) { Text(if (isCurrent) tr(R.string.p23_open_editor) else tr(R.string.p23_read_only_view)) }
+                            }) {
+                                Text(
+                                    if (isCurrent) tr(R.string.p24_card_edit_snapshot)
+                                    else tr(R.string.p23_read_only_view)
+                                )
+                            }
+                            TextButton(onClick = {
+                                context.startActivity(
+                                    AnalysisCenterIntents.snapshot(context, snapshot.id)
+                                )
+                            }) { Text(tr(R.string.p24_card_analyze_snapshot)) }
                             TextButton(onClick = {
                                 compareBase?.let { base ->
                                     if (base.id == snapshot.id) {
-                                        vm.showError(context.getString(R.string.p23_err_pick_other_version))
+                                        vm.showError(context.resources.getString(R.string.p23_err_pick_other_version))
                                     } else {
-                                        SnapshotCompareActivity.start(context, base.id, snapshot.id)
+                                        context.startActivity(
+                                            Diff2Activity.intentForSnapshots(context, base.id, snapshot.id)
+                                        )
                                     }
                                 } ?: run {
                                     compareBase = snapshot

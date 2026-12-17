@@ -14,7 +14,6 @@
     <string name="p23_manage_tags">管理標籤</string>
     <string name="p23_group">分組</string>
     <string name="p23_add_version">新增版本</string>
-    <string name="p23_compare_versions">比對版本</string>
     <string name="p23_m1_diag">M1 診斷</string>
     <string name="p23_view_file">檢視檔案</string>
     <string name="p23_move_to_trash">移至回收站</string>
@@ -23,7 +22,6 @@
     <string name="p23_file_missing">檔案缺失</string>
     <string name="p23_set_current">設為目前</string>
     <string name="p23_restore_new_version">還原為新版本</string>
-    <string name="p23_open_editor">在編輯器中開啟</string>
     <string name="p23_read_only_view">唯讀檢視</string>
     <string name="p23_select_compare_base">選為比對基準</string>
     <string name="p23_compare_with_base">與基準比對</string>

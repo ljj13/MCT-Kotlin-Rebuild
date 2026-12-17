@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="p24_ed_source_conflict_message">源文件已在磁盘上被外部修改，已阻止写回；请另存为新文件或保存到资料库。</string>
+    <string name="p24_ed_history_snapshot_readonly">这是资料库的历史快照，仅可只读查看；请保存新版本后继续编辑。</string>
+    <string name="p24_ed_read_only_opened">已以只读方式打开。</string>
+    <string name="p24_ed_error_active_draft_delete_blocked">当前草稿仍有未保存修改，请先保存或放弃修改后再删除。</string>
+    <string name="p24_ed_draft_not_found">未找到该草稿，可能已被删除。</string>
+    <string name="p24_ed_error_locked_read_only">历史快照已锁定，不能解除只读；请保存新版本后继续编辑。</string>
+    <string name="p24_ed_error_validation_blocked">转储结构存在阻断性问题，无法保存：%1$s</string>
+    <string name="p24_ed_saved_new_version">已保存为新的资料库版本（%1$s），编辑器已关联到新快照。</string>
+    <string name="p24_ed_duplicate_existing">内容与现有版本 %1$s 完全相同，未新建版本；草稿已清理。</string>
+    <string name="p24_ed_error_save_failed">保存失败：%1$s</string>
+    <string name="p24_ed_error_unknown">未知错误</string>
+    <string name="p24_ed_error_source_conflict">源文件已被外部修改或已丢失；为避免覆盖外部更改，已阻止保存。</string>
+    <string name="p24_ed_menu_compare">对比更改</string>
+    <string name="p24_ed_menu_m1">M1 诊断</string>
+    <string name="p24_ed_menu_card_details">资料库详情</string>
+    <string name="p24_ed_exit_save_and_close">保存后退出</string>
+    <string name="p24_ed_draft_open">打开</string>
+</resources>

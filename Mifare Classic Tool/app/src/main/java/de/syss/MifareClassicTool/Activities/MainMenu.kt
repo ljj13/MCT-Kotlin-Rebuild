@@ -51,8 +51,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.IntentCompat
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.text.HtmlCompat
+import androidx.lifecycle.lifecycleScope
 import de.syss.MifareClassicTool.Common
 import de.syss.MifareClassicTool.R
+import de.syss.MifareClassicTool.editor.diff.Diff2Activity
+import de.syss.MifareClassicTool.editor.draft.EditorDraftStore
+import de.syss.MifareClassicTool.editor.ui.EditorActivity
+import de.syss.MifareClassicTool.library.data.LibraryDatabaseProvider
+import de.syss.MifareClassicTool.library.domain.CardType
+import de.syss.MifareClassicTool.library.ui.AnalysisCenterIntents
+import de.syss.MifareClassicTool.library.ui.CardDetailActivity
+import de.syss.MifareClassicTool.ui.main.HomeContinueItem
+import de.syss.MifareClassicTool.ui.main.HomeContinueKind
 import de.syss.MifareClassicTool.ui.main.MainMenuScreen
 import de.syss.MifareClassicTool.ui.main.MctDialogButton
 import de.syss.MifareClassicTool.ui.main.MctDialogButtonStyle
@@ -67,6 +77,12 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Main App entry point showing the modernized Material 3 main menu.
@@ -102,6 +118,7 @@ class MainMenu : AppCompatActivity() {
     private val mShowNfcEnableDialogState = mutableStateOf(false)
     private val mStartupDialog = mutableStateOf<StartupDialog?>(null)
     private val mDonateDontShowAgain = mutableStateOf(false)
+    private val mContinueItems = mutableStateOf<List<HomeContinueItem>>(emptyList())
 
     /**
      * Nodes (states) MCT passes through during its startup.
@@ -180,6 +197,19 @@ class MainMenu : AppCompatActivity() {
                     onTrashClick = {
                         startActivity(Intent(this, de.syss.MifareClassicTool.library.ui.TrashActivity::class.java))
                     },
+                    onAnalysisCenterClick = {
+                        startActivity(AnalysisCenterIntents.open(this))
+                    },
+                    onOpenDiff2Click = {
+                        startActivity(Intent(this, Diff2Activity::class.java))
+                    },
+                    onOpenDraftClick = { draftId ->
+                        startActivity(EditorActivity.intentForDraft(this, draftId))
+                    },
+                    onOpenCardClick = { cardId ->
+                        CardDetailActivity.start(this, cardId)
+                    },
+                    continueItems = mContinueItems.value,
                 )
 
                 if (mShowNfcEnableDialogState.value) {
@@ -578,6 +608,7 @@ class MainMenu : AppCompatActivity() {
         super.onResume()
         useAsEditorOnly(Common.useAsEditorOnly())
         mNfcState.value = getNfcHardwareState()
+        refreshContinueItems()
         runStartUpNode(StartUpNode.FirstUseDialog)
         try {
             androidx.core.content.ContextCompat.registerReceiver(
@@ -590,6 +621,71 @@ class MainMenu : AppCompatActivity() {
             Log.w(LOG_TAG, "Failed to register NFC state receiver", e)
         }
     }
+
+    /**
+     * P24.4：聚合最近草稿与最近资料卡片，数据只在 IO 线程读取；失败时静默隐藏入口，
+     * 不影响首页的 NFC 与其余工作流。
+     */
+    private fun refreshContinueItems() {
+        val appContext = applicationContext
+        lifecycleScope.launch {
+            val items = withContext(Dispatchers.IO) {
+                runCatching { loadContinueItems(appContext) }.getOrDefault(emptyList())
+            }
+            mContinueItems.value = items
+        }
+    }
+
+    private suspend fun loadContinueItems(context: Context): List<HomeContinueItem> {
+        val timeFormat = SimpleDateFormat("MMM d, HH:mm", Locale.getDefault())
+        val drafts = EditorDraftStore(context).list().map { draft ->
+            val title = draft.title.ifBlank { context.getString(R.string.p24_home_continue_draft) }
+            val subtitle = context.getString(
+                R.string.p24_home_continue_draft_meta,
+                draft.blockCount.toString(),
+                timeFormat.format(Date(draft.updatedAt))
+            )
+            TimedContinueItem(
+                timestamp = draft.updatedAt,
+                item = HomeContinueItem(HomeContinueKind.DRAFT, draft.id, title, subtitle)
+            )
+        }
+        val cards = runCatching {
+            LibraryDatabaseProvider.get(context).cardDao().getAllActive()
+        }.getOrDefault(emptyList()).filter { it.deletedAt == null }.map { card ->
+            val type = CardType.fromName(card.cardType)
+            val typeLabel = if (type == CardType.UNKNOWN) {
+                context.getString(R.string.p24_card_kind_unknown)
+            } else {
+                type.label
+            }
+            val subtitle = if (card.sectorCount != null) {
+                context.getString(
+                    R.string.p24_home_continue_card_meta,
+                    typeLabel,
+                    card.sectorCount.toString()
+                )
+            } else {
+                context.getString(
+                    R.string.p24_home_continue_card_meta_unknown,
+                    typeLabel
+                )
+            }
+            TimedContinueItem(
+                timestamp = maxOf(card.lastAccessedAt ?: 0L, card.updatedAt),
+                item = HomeContinueItem(HomeContinueKind.CARD, card.id, card.name, subtitle)
+            )
+        }
+        return (drafts + cards)
+            .sortedByDescending { it.timestamp }
+            .take(2)
+            .map { it.item }
+    }
+
+    private data class TimedContinueItem(
+        val timestamp: Long,
+        val item: HomeContinueItem
+    )
 
     override fun onPause() {
         super.onPause()

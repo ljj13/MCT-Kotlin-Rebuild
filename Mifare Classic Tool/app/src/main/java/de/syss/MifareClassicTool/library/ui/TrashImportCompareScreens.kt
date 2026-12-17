@@ -435,7 +435,7 @@ private fun CompareScreen(state: CompareUiState, onBack: () -> Unit) {
                                 )
                                 sector.blocks.filter { it.status != DiffStatus.SAME }.take(4).forEach { block ->
                                     Text(
-                                        "块 ${block.blockIndex}: ${block.status}  ${block.oldHex ?: "--"} → ${block.newHex ?: "--"}",
+                                        "Block ${block.blockIndex}: ${block.status}  ${block.oldHex ?: "--"} → ${block.newHex ?: "--"}",
                                         fontSize = 9.sp,
                                         fontFamily = FontFamily.Monospace,
                                         maxLines = 1,

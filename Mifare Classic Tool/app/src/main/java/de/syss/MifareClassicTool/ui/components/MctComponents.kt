@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -58,6 +59,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +84,7 @@ fun MctTopAppBar(
     onBackClick: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
+    val backDescription = stringResource(R.string.p22_back)
     TopAppBar(
         title = {
             Text(
@@ -95,10 +101,13 @@ fun MctTopAppBar(
             if (onBackClick != null) {
                 IconButton(
                     onClick = onBackClick,
-                    modifier = Modifier.testTag("top_bar_back")
+                    modifier = Modifier
+                        .testTag("top_bar_back")
+                        .semantics { contentDescription = backDescription }
                 ) {
                     Text(
                         text = "←",
+                        modifier = Modifier.clearAndSetSemantics { },
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
@@ -189,11 +198,17 @@ fun MctSettingItem(
     } else {
         Modifier
     }
+    val disabledModifier = if (!enabled) {
+        Modifier.semantics { disabled() }
+    } else {
+        Modifier
+    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .then(clickableModifier)
+            .then(disabledModifier)
             .padding(horizontal = 14.dp, vertical = 9.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically
@@ -308,7 +323,7 @@ fun MctSwitchItem(
                     modifier = Modifier
                         .size(20.dp)
                         .clip(CircleShape)
-                        .clickable(onClick = onInfoClick),
+                        .clickable(role = Role.Button, onClick = onInfoClick),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -348,7 +363,7 @@ fun MctSelectionItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically
@@ -747,7 +762,8 @@ fun MctEmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(32.dp),
+            .padding(32.dp)
+            .semantics(mergeDescendants = true) { },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {

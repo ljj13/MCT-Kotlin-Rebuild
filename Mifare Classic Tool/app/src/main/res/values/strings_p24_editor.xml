@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="p24_ed_source_conflict_message">The source file changed on disk. Saving back to it is blocked; save a new file or a library version instead.</string>
+    <string name="p24_ed_history_snapshot_readonly">This is a historical library snapshot and is read-only. Save a new version to continue editing.</string>
+    <string name="p24_ed_read_only_opened">Opened in read-only mode.</string>
+    <string name="p24_ed_error_active_draft_delete_blocked">This draft still has unsaved edits. Save or discard the edits before deleting it.</string>
+    <string name="p24_ed_draft_not_found">Draft not found. It may have been deleted.</string>
+    <string name="p24_ed_error_locked_read_only">A locked historical snapshot cannot be unlocked. Save a new version to continue editing.</string>
+    <string name="p24_ed_error_validation_blocked">The dump structure has blocking issues and cannot be saved: %1$s</string>
+    <string name="p24_ed_saved_new_version">Saved as a new library version (%1$s). The editor is now linked to the new snapshot.</string>
+    <string name="p24_ed_duplicate_existing">Identical content already exists as version %1$s; no new version was created. The draft has been cleared.</string>
+    <string name="p24_ed_error_save_failed">Save failed: %1$s</string>
+    <string name="p24_ed_error_unknown">Unknown error</string>
+    <string name="p24_ed_error_source_conflict">The source file changed externally or is missing. Saving was blocked to avoid overwriting external changes.</string>
+    <string name="p24_ed_menu_compare">Compare changes</string>
+    <string name="p24_ed_menu_m1">M1 diagnostics</string>
+    <string name="p24_ed_menu_card_details">Library details</string>
+    <string name="p24_ed_exit_save_and_close">Save and close</string>
+    <string name="p24_ed_draft_open">Open</string>
+</resources>

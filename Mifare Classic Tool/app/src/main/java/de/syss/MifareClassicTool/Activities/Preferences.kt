@@ -73,7 +73,9 @@ class Preferences : BasicActivity() {
         supportActionBar?.hide()
 
         mPackageManager = applicationContext.packageManager
-        mComponentName = ComponentName(packageName, "$packageName.MainMenuAlias")
+        // Activity-alias 名称相对 manifest namespace 解析；debug 变体的 applicationId
+        // 带 .debug 后缀，不能拼接 packageName，否则保存设置会抛 IllegalArgumentException。
+        mComponentName = ComponentName(packageName, "de.syss.MifareClassicTool.MainMenuAlias")
 
         loadInitialPreferences()
 

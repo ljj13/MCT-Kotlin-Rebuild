@@ -1,6 +1,5 @@
 package de.syss.MifareClassicTool.ui.main
 
-import android.nfc.NfcAdapter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,10 +21,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,8 +33,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,7 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -63,7 +59,7 @@ import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.ui.components.MctSectionHeader
 import de.syss.MifareClassicTool.ui.components.MctSettingGroup
 import de.syss.MifareClassicTool.ui.components.MctSettingItem
-import de.syss.MifareClassicTool.ui.components.MctHeroStatusCard
+import de.syss.MifareClassicTool.ui.components.MctTopAppBar
 
 enum class NfcHardwareState {
     Ready,
@@ -71,6 +67,16 @@ enum class NfcHardwareState {
     EditorOnly,
     Unsupported
 }
+
+/** 首页「继续工作」条目的来源；最近草稿与最近资料卡片共用同一个聚合排序。 */
+enum class HomeContinueKind { DRAFT, CARD }
+
+data class HomeContinueItem(
+    val kind: HomeContinueKind,
+    val id: String,
+    val title: String,
+    val subtitle: String
+)
 
 private data class ToolItem(
     val titleRes: Int,
@@ -80,7 +86,6 @@ private data class ToolItem(
     val onClick: () -> Unit
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainMenuScreen(
     versionName: String,
@@ -110,24 +115,25 @@ fun MainMenuScreen(
     onLibraryClick: () -> Unit = {},
     onBackupClick: () -> Unit = {},
     onMigrateClick: () -> Unit = {},
-    onTrashClick: () -> Unit = {}
+    onTrashClick: () -> Unit = {},
+    onAnalysisCenterClick: () -> Unit = {},
+    onOpenDiff2Click: () -> Unit = onDiffToolClick,
+    onOpenDraftClick: (String) -> Unit = {},
+    onOpenCardClick: (String) -> Unit = {},
+    continueItems: List<HomeContinueItem> = emptyList()
 ) {
     var showToolsDialog by remember { mutableStateOf(false) }
-
     val aboutLabel = stringResource(R.string.dialog_about_mct_title)
+    val nfcReady = nfcState == NfcHardwareState.Ready
+    val statusText = stringResource(
+        if (nfcReady) R.string.p24_home_status_online else R.string.p24_home_status_offline
+    )
+    val headingText = stringResource(R.string.p24_home_heading)
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.title_activity_main),
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                },
+            MctTopAppBar(
+                title = "MCT Kotlin",
                 actions = {
                     IconButton(
                         onClick = onPreferencesClick,
@@ -136,17 +142,15 @@ fun MainMenuScreen(
                         Icon(
                             painter = painterResource(R.drawable.ic_settings),
                             contentDescription = stringResource(R.string.title_activity_preferences),
-                            tint = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(24.dp)
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(23.dp)
                         )
                     }
                     IconButton(
                         onClick = onAboutClick,
                         modifier = Modifier
                             .testTag("btn_about")
-                            .semantics {
-                                contentDescription = aboutLabel
-                            }
+                            .semantics { contentDescription = aboutLabel }
                     ) {
                         Text(
                             text = "ⓘ",
@@ -155,11 +159,7 @@ fun MainMenuScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
-                )
+                }
             )
         }
     ) { innerPadding ->
@@ -167,44 +167,109 @@ fun MainMenuScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 14.dp, vertical = 4.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.Top
+                .padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState())
         ) {
-            // 1. Hero NFC Status Card（GhostLock 风格：大圆角 + 左文右图 + 状态色）
-            val context = LocalContext.current
-            val adapterPresent = remember(nfcState) {
-                NfcAdapter.getDefaultAdapter(context) != null
-            }
-            val hero = rememberHomeStatusPresentation(nfcState, adapterPresent)
-            MctHeroStatusCard(
-                title = hero.title,
-                subtitle = hero.subtitle,
-                tone = hero.tone,
-                icon = painterResource(hero.iconRes),
-                actionText = if (hero.showSettingsAction) {
-                    stringResource(R.string.nfc_status_enable_button)
-                } else {
-                    null
-                },
-                onActionClick = if (hero.showSettingsAction) onEnableNfcClick else null,
+            // 精简品牌头：状态一眼可见，同时把有限的首屏空间让给四条主工作流。
+            Column(
                 modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 4.dp)
                     .testTag("nfc_status_card")
-                    .semantics {
-                        contentDescription = "${hero.title}, ${hero.subtitle}"
+                    .semantics { contentDescription = "$statusText, $headingText" }
+            ) {
+                Text(
+                    text = stringResource(R.string.p24_home_eyebrow),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = headingText,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            Modifier
+                                .size(8.dp)
+                                .background(
+                                    if (nfcReady) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outline,
+                                    CircleShape
+                                )
+                        )
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
+                    if (nfcState == NfcHardwareState.Disabled && !isEditorOnly) {
+                        TextButton(
+                            onClick = onEnableNfcClick,
+                            modifier = Modifier.testTag("btn_enable_nfc")
+                        ) {
+                            Text(stringResource(R.string.nfc_status_enable_button))
+                        }
+                    }
+                }
+            }
+
+            // P24：可恢复草稿或最近资料存在时，才显示「继续工作」，避免空状态占位。
+            if (continueItems.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                ContinueWorkSection(
+                    items = continueItems.take(2),
+                    onOpenDraftClick = onOpenDraftClick,
+                    onOpenCardClick = onOpenCardClick
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+            MctSectionHeader(title = stringResource(R.string.p24_home_workbench))
+            Text(
+                text = stringResource(R.string.p24_home_workbench_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
             )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // 1.5 卡片资料库（v1.1.0）：本地资料管理 + 加密备份
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                ProfessionalEditorEntry(modifier = Modifier.weight(1f))
+                CoreActionCard(
+                    title = stringResource(R.string.p24_home_analysis_title),
+                    subtitle = stringResource(R.string.p24_home_analysis_desc),
+                    icon = painterResource(R.drawable.ic_uid_log),
+                    enabled = true,
+                    modifier = Modifier.weight(1f),
+                    testTag = "btn_analysis_center",
+                    onClick = onAnalysisCenterClick,
+                    accentColor = MaterialTheme.colorScheme.primary
+                )
+            }
+            Spacer(Modifier.height(10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 CoreActionCard(
-                    title = stringResource(R.string.library_title),
-                    subtitle = stringResource(R.string.home_action_library_desc),
+                    title = stringResource(R.string.p24_home_library_title),
+                    subtitle = stringResource(R.string.p24_home_library_desc),
                     icon = painterResource(R.drawable.ic_library),
                     enabled = true,
                     modifier = Modifier.weight(1f),
@@ -213,8 +278,8 @@ fun MainMenuScreen(
                     accentColor = MaterialTheme.colorScheme.secondary
                 )
                 CoreActionCard(
-                    title = stringResource(R.string.backup_title),
-                    subtitle = stringResource(R.string.home_action_backup_desc),
+                    title = stringResource(R.string.p24_home_backup_title),
+                    subtitle = stringResource(R.string.p24_home_backup_desc),
                     icon = painterResource(R.drawable.ic_import_export),
                     enabled = true,
                     modifier = Modifier.weight(1f),
@@ -224,15 +289,9 @@ fun MainMenuScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // 1.6 专业编辑器（v1.2.0）：本地 Dump 深度编辑与分析
-            ProfessionalEditorEntry()
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // 2. Core NFC Operations (Vertical-Centered Cards, No Squeezed Horizontal Wrapping)
-            MctSectionHeader(title = stringResource(R.string.text_rf_tech))
+            Spacer(Modifier.height(14.dp))
+            MctSectionHeader(title = stringResource(R.string.p24_home_nfc_actions))
+            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -241,18 +300,17 @@ fun MainMenuScreen(
                     title = stringResource(R.string.action_read_tag),
                     subtitle = stringResource(R.string.home_action_read_tag_desc),
                     icon = painterResource(R.drawable.ic_nfc_scan),
-                    enabled = !isEditorOnly && (nfcState == NfcHardwareState.Ready),
+                    enabled = !isEditorOnly && nfcReady,
                     modifier = Modifier.weight(1f),
                     testTag = "btn_read_tag",
                     onClick = onReadTagClick,
                     accentColor = MaterialTheme.colorScheme.primary
                 )
-
                 CoreActionCard(
                     title = stringResource(R.string.action_write_tag),
                     subtitle = stringResource(R.string.home_action_write_tag_desc),
                     icon = painterResource(R.drawable.ic_nfc_write),
-                    enabled = !isEditorOnly && (nfcState == NfcHardwareState.Ready),
+                    enabled = !isEditorOnly && nfcReady,
                     modifier = Modifier.weight(1f),
                     testTag = "btn_write_tag",
                     onClick = onWriteTagClick,
@@ -260,37 +318,46 @@ fun MainMenuScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // 3. File Management (Single-Column Grouped List, Zero Ellipsis Truncation)
+            Spacer(Modifier.height(14.dp))
+            // 文件、Diff 2.0 与旧版编辑器聚合；其余低频工具保留在工具弹窗，旧入口不丢失。
             MctSettingGroup(
-                title = stringResource(R.string.home_group_manage),
+                title = stringResource(R.string.p24_home_files_and_compare),
                 modifier = Modifier.testTag("group_file_management")
             ) {
                 MctSettingItem(
-                    title = stringResource(R.string.action_edit_tag_dump),
-                    icon = painterResource(R.drawable.ic_dump_edit),
-                    onClick = onOpenTagDumpEditorClick,
-                    testTag = "btn_edit_dump"
+                    title = stringResource(R.string.p24_home_diff_title),
+                    description = stringResource(R.string.p24_home_diff_desc),
+                    icon = painterResource(R.drawable.ic_data_conversion),
+                    onClick = onOpenDiff2Click,
+                    testTag = "btn_diff2"
                 )
-
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 14.dp),
                     color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
                 )
-
+                MctSettingItem(
+                    title = stringResource(R.string.p24_home_classic_dump_title),
+                    description = stringResource(R.string.p24_home_classic_dump_desc),
+                    icon = painterResource(R.drawable.ic_dump_edit),
+                    onClick = onOpenTagDumpEditorClick,
+                    testTag = "btn_edit_dump"
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
+                )
                 MctSettingItem(
                     title = stringResource(R.string.action_edit_key_dump),
+                    description = stringResource(R.string.p24_home_keys_desc),
                     icon = painterResource(R.drawable.ic_key_edit),
                     onClick = onOpenKeyEditorClick,
                     testTag = "btn_edit_keys"
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // 4. Tools & Help (Compact 2-Column Row)
-            MctSectionHeader(title = stringResource(R.string.home_group_tools))
+            Spacer(Modifier.height(14.dp))
+            MctSectionHeader(title = stringResource(R.string.p24_home_tools_help))
+            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -303,7 +370,6 @@ fun MainMenuScreen(
                     testTag = "btn_tools",
                     onClick = { showToolsDialog = true }
                 )
-
                 SecondaryActionCard(
                     title = stringResource(R.string.action_help),
                     icon = painterResource(R.drawable.ic_help_info),
@@ -314,11 +380,9 @@ fun MainMenuScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // 5. App Footer Info
+            Spacer(Modifier.height(14.dp))
             Text(
-                text = "${stringResource(R.string.app_version)}: $versionName",
+                text = stringResource(R.string.p24_home_version, versionName),
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 modifier = Modifier
@@ -326,16 +390,14 @@ fun MainMenuScreen(
                     .testTag("app_version_footer"),
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(Modifier.height(14.dp))
         }
     }
 
-    // Modern Material 3 About Dialog
     if (showAboutDialog) {
         MctAboutDialog(onDismissRequest = onAboutDismiss)
     }
 
-    // Tools Dialog (Listing all 9 sub-tools with unified vector icons and identical indentation)
     if (showToolsDialog) {
         val toolsList = listOf(
             ToolItem(R.string.action_show_tag_info, R.drawable.ic_tag_info, !isEditorOnly, "tool_tag_info", onTagInfoClick),
@@ -386,11 +448,10 @@ fun MainMenuScreen(
                                     item.onClick()
                                 }
                                 .testTag(item.testTag)
-                                .semantics {
-                                    contentDescription = itemTitle
-                                },
+                                .semantics { contentDescription = itemTitle },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (item.isEnabled) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f),
+                            color = if (item.isEnabled) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
                         ) {
                             Row(
@@ -421,14 +482,15 @@ fun MainMenuScreen(
                                         )
                                     }
                                 }
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(Modifier.width(12.dp))
                                 Text(
                                     text = stringResource(item.titleRes),
                                     style = MaterialTheme.typography.bodyMedium.copy(
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Medium
                                     ),
-                                    color = if (item.isEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                    color = if (item.isEnabled) MaterialTheme.colorScheme.onSurface
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                                 )
                             }
                         }
@@ -451,11 +513,51 @@ fun MainMenuScreen(
     }
 }
 
-private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+@Composable
+private fun ContinueWorkSection(
+    items: List<HomeContinueItem>,
+    onOpenDraftClick: (String) -> Unit,
+    onOpenCardClick: (String) -> Unit
+) {
+    MctSectionHeader(
+        title = stringResource(R.string.p24_home_continue),
+        modifier = Modifier.testTag("home_continue_section")
+    )
+    Text(
+        text = stringResource(R.string.p24_home_continue_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+    )
+    Spacer(Modifier.height(8.dp))
+    MctSettingGroup {
+        items.forEachIndexed { index, item ->
+            if (index > 0) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 14.dp),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
+                )
+            }
+            val isDraft = item.kind == HomeContinueKind.DRAFT
+            MctSettingItem(
+                title = item.title,
+                description = item.subtitle,
+                icon = painterResource(if (isDraft) R.drawable.ic_dump_edit else R.drawable.ic_library),
+                valueText = stringResource(
+                    if (isDraft) R.string.p24_home_continue_draft else R.string.p24_home_continue_card
+                ),
+                onClick = {
+                    if (isDraft) onOpenDraftClick(item.id) else onOpenCardClick(item.id)
+                },
+                testTag = "home_continue_${if (isDraft) "draft" else "card"}_${item.id}"
+            )
+        }
+    }
+}
 
 /**
- * Centered vertical 2-column card for primary Read/Write NFC operations.
- * Solves horizontal text squeezing on 2-column layouts while keeping clean visual prominence.
+ * Centered vertical 2-column card for primary workbench/NFC operations.
+ * 保持 104dp 最小高度和两行副标题，避免小屏上的横向挤压或省略关键信息。
  */
 @Composable
 internal fun CoreActionCard(
@@ -478,9 +580,7 @@ internal fun CoreActionCard(
                 onClick = onClick
             )
             .testTag(testTag)
-            .semantics {
-                contentDescription = "$title, $subtitle"
-            },
+            .semantics { contentDescription = "$title, $subtitle" },
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(
@@ -517,7 +617,7 @@ internal fun CoreActionCard(
                     )
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium.copy(
@@ -528,7 +628,7 @@ internal fun CoreActionCard(
                 textAlign = TextAlign.Center,
                 maxLines = 1
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall.copy(
@@ -544,9 +644,6 @@ internal fun CoreActionCard(
     }
 }
 
-/**
- * Compact horizontal card for secondary tools (Toolbox & Help).
- */
 @Composable
 private fun SecondaryActionCard(
     title: String,
@@ -566,9 +663,7 @@ private fun SecondaryActionCard(
                 onClick = onClick
             )
             .testTag(testTag)
-            .semantics {
-                contentDescription = title
-            },
+            .semantics { contentDescription = title },
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
@@ -596,7 +691,7 @@ private fun SecondaryActionCard(
                     )
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(Modifier.width(10.dp))
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall.copy(

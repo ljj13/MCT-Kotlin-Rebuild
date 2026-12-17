@@ -65,10 +65,18 @@ sealed class EditResult {
  */
 class EditorSession(
     initial: EditorDocument,
-    var readOnly: Boolean = false,
+    readOnly: Boolean = false,
     var allowTrailerEdit: Boolean = false,
-    val history: EditorHistory = EditorHistory()
+    val history: EditorHistory = EditorHistory(),
+    /** 历史快照 / 显式锁定：开启时 [readOnly] 永远不能被解除，直到保存为新版本并重建会话。 */
+    val librarySnapshotLocked: Boolean = false
 ) {
+    var readOnly: Boolean = readOnly || librarySnapshotLocked
+        set(value) {
+            // 即使有人直接赋值，也不能绕过快照只读锁。
+            field = if (librarySnapshotLocked) true else value
+        }
+
     var document: EditorDocument = initial
         private set
 
@@ -76,7 +84,13 @@ class EditorSession(
     var baseline: EditorDocument = initial
         private set
 
-    val isDirty: Boolean get() = !document.contentEquals(baseline)
+    /**
+     * 从磁盘草稿恢复时，基线只能取草稿正文本身；但相对原文件/资料库版本它仍是未保存更改。
+     * 该标记让恢复出的草稿保持“脏”状态，直到真正保存/导出，避免直接退出时草稿被清掉。
+     */
+    private var restoredDraftDirty: Boolean = false
+
+    val isDirty: Boolean get() = restoredDraftDirty || !document.contentEquals(baseline)
 
     val canUndo: Boolean get() = history.canUndo
     val canRedo: Boolean get() = history.canRedo
@@ -85,6 +99,25 @@ class EditorSession(
         baseline = newBaseline
         document = newBaseline
         history.clear()
+        restoredDraftDirty = false
+    }
+
+    /** 标记本会话由尚未保存的草稿恢复；[markSaved] 后清除。 */
+    fun markRestoredDraftDirty() {
+        restoredDraftDirty = true
+    }
+
+    /**
+     * 受控切换只读状态。返回 false 表示被 [librarySnapshotLocked] 拒绝；
+     * UI 应展示错误而不是修改底层的只读布尔。
+     */
+    fun setReadOnly(value: Boolean): Boolean {
+        if (librarySnapshotLocked && !value) {
+            readOnly = true
+            return false
+        }
+        readOnly = value
+        return true
     }
 
     /** 判断单字节是否可编辑，并给出原因。 */

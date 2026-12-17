@@ -18,6 +18,7 @@ import de.syss.MifareClassicTool.library.data.LibraryDatabaseProvider
 import de.syss.MifareClassicTool.library.data.LibraryRepository
 import de.syss.MifareClassicTool.library.domain.SnapshotSource
 import de.syss.MifareClassicTool.library.domain.SnapshotWriteResult
+import de.syss.MifareClassicTool.ui.localizedAppContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -87,7 +88,8 @@ data class LibraryBatchUiState(
  */
 class LibraryBatchViewModel(application: Application) : AndroidViewModel(application) {
 
-    private fun s(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+    private fun s(id: Int, vararg args: Any): String =
+        getApplication<Application>().localizedAppContext().getString(id, *args)
 
     private val repo = LibraryRepository(application, LibraryDatabaseProvider.get(application))
     private val _state = MutableStateFlow(LibraryBatchUiState())
