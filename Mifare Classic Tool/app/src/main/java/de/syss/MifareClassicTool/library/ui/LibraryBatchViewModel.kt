@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.library.analysis.BatchRenamePlanner
 import de.syss.MifareClassicTool.library.analysis.BulkImportAdmission
 import de.syss.MifareClassicTool.library.analysis.DuplicateGroup
@@ -86,6 +87,8 @@ data class LibraryBatchUiState(
  */
 class LibraryBatchViewModel(application: Application) : AndroidViewModel(application) {
 
+    private fun s(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+
     private val repo = LibraryRepository(application, LibraryDatabaseProvider.get(application))
     private val _state = MutableStateFlow(LibraryBatchUiState())
     val state: StateFlow<LibraryBatchUiState> = _state.asStateFlow()
@@ -146,7 +149,7 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
         block: suspend (progress: (Int, Int) -> Unit) -> OperationUi
     ) {
         if (activeJob?.isActive == true) {
-            showError("已有任务正在执行，请先等待或取消")
+            showError(s(R.string.p22_err_task_running))
             return
         }
         cancelRequested = false
@@ -168,11 +171,13 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                 if (activeJob !== myJob) return@launch
                 _state.update { s ->
                     s.copy(
-                        importState = if (s.importState?.loading == true) null else s.importState,
+                        importState = s.importState?.let { review ->
+                            if (review.loading || review.saving) review.copy(loading = false, saving = false) else review
+                        },
                         operation = s.operation?.let { op ->
                             if (!op.running) op else op.copy(
                                 running = false, cancelled = true,
-                                summary = "已取消。已完成并提交的项目已保留；未处理项目未写入。"
+                                summary = s(R.string.p22_cancel_summary)
                             )
                         }
                     )
@@ -187,10 +192,10 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                         operation = s.operation?.let { op ->
                             if (!op.running) op else op.copy(
                                 running = false,
-                                summary = "任务异常终止：${t.message ?: "未知错误"}。已提交的项目保留，可重试未完成项。"
+                                summary = s(R.string.p22_err_task_aborted, t.message ?: s(R.string.p22_err_unknown))
                             )
                         },
-                        error = s.error ?: "任务失败：${t.message ?: "未知错误"}"
+                        error = s.error ?: s(R.string.p22_err_task_failed, t.message ?: s(R.string.p22_err_unknown))
                     )
                 }
             } finally {
@@ -204,10 +209,10 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
     private fun bulkUi(title: String, total: Int, outcome: LibraryRepository.BulkOutcome): OperationUi {
         val failed = outcome.failed
         val summary = buildString {
-            append("成功 ${outcome.succeeded} 项")
-            if (outcome.skipped > 0) append("，跳过 ${outcome.skipped} 项")
-            if (failed.isNotEmpty()) append("，失败 ${failed.size} 项")
-            if (outcome.cancelled) append("，已取消（剩余项目未处理）")
+            append(s(R.string.p22_bulk_summary_success, outcome.succeeded))
+            if (outcome.skipped > 0) append(s(R.string.p22_bulk_summary_skipped, outcome.skipped))
+            if (failed.isNotEmpty()) append(s(R.string.p22_bulk_summary_failed, failed.size))
+            if (outcome.cancelled) append(s(R.string.p22_bulk_summary_cancelled))
         }
         return OperationUi(
             title = title, running = false, total = total,
@@ -230,7 +235,7 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch {
             // 使用界面列表的稳定顺序，保证预览与执行逐项对应。
             val cards = orderedIds.distinct().mapNotNull { id -> repo.getCard(id) }.filter { it.deletedAt == null }
-            if (cards.isEmpty()) { showError("请先选择要重命名的资料"); return@launch }
+            if (cards.isEmpty()) { showError(s(R.string.p22_select_cards_to_rename)); return@launch }
             val chosen = cards.map { it.id }.toSet()
             val reserved = repo.allCards().filter { it.deletedAt == null && it.id !in chosen }.map { it.name }
             val plan = BatchRenamePlanner.plan(
@@ -238,13 +243,14 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                 pattern = pattern, startIndex = startIndex, padding = padding, reservedNames = reserved
             )
             if (plan.errors.isNotEmpty()) {
-                showError("重命名计划有 ${plan.errors.size} 个问题：${plan.errors.first()}")
+                showError(s(R.string.p22_err_rename_plan, plan.errors.size, plan.errors.first()))
                 return@launch
             }
-            if (plan.updates.isEmpty()) { showError("没有需要重命名的资料"); return@launch }
-            startOperation("批量重命名", plan.updates.size) { progress ->
+            if (plan.updates.isEmpty()) { showError(s(R.string.p22_err_no_rename)); return@launch }
+            val title = s(R.string.p22_title_batch_rename)
+            startOperation(title, plan.updates.size) { progress ->
                 val outcome = repo.renameCards(plan.updates, { cancelRequested || !coroutineContext.isActive }, progress)
-                bulkUi("批量重命名", plan.updates.size, outcome)
+                bulkUi(title, plan.updates.size, outcome)
             }
         }
     }
@@ -252,10 +258,11 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
     fun applyTagsSelected(tagNames: Set<String>, mode: TagBatchMode) {
         viewModelScope.launch {
             val ids = activeSelectedIds()
-            if (ids.isEmpty()) { showError("请先选择资料"); return@launch }
-            startOperation("批量标签（${mode.name}）", ids.size) { progress ->
+            if (ids.isEmpty()) { showError(s(R.string.p22_err_select_cards)); return@launch }
+            val title = s(R.string.p22_title_batch_tags)
+            startOperation(s(R.string.p22_title_batch_tags_mode, mode.name), ids.size) { progress ->
                 val outcome = repo.applyTagBatch(ids, tagNames, mode, { cancelRequested || !coroutineContext.isActive }, progress)
-                bulkUi("批量标签", ids.size, outcome)
+                bulkUi(title, ids.size, outcome)
             }
         }
     }
@@ -263,14 +270,15 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
     fun applyNotesSelected(text: String, mode: NotesBatchMode) {
         viewModelScope.launch {
             val ids = activeSelectedIds()
-            if (ids.isEmpty()) { showError("请先选择资料"); return@launch }
+            if (ids.isEmpty()) { showError(s(R.string.p22_err_select_cards)); return@launch }
             if (mode == NotesBatchMode.REPLACE && text.isBlank()) {
-                showError("替换备注时请输入内容；如需清空请使用“清空备注”")
+                showError(s(R.string.p22_err_replace_notes_blank))
                 return@launch
             }
-            startOperation("批量备注（${mode.name}）", ids.size) { progress ->
+            val title = s(R.string.p22_title_batch_notes)
+            startOperation(s(R.string.p22_title_batch_notes_mode, mode.name), ids.size) { progress ->
                 val outcome = repo.applyNotesBatch(ids, text, mode, { cancelRequested || !coroutineContext.isActive }, progress)
-                bulkUi("批量备注", ids.size, outcome)
+                bulkUi(title, ids.size, outcome)
             }
         }
     }
@@ -281,14 +289,15 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
     fun moveSelectedToTrash() {
         viewModelScope.launch {
             val ids = activeSelectedIds()
-            if (ids.isEmpty()) { showError("没有可移入回收站的资料"); return@launch }
-            startOperation("移入回收站", ids.size, afterSuccess = {}) { progress ->
+            if (ids.isEmpty()) { showError(s(R.string.p22_err_no_trash_cards)); return@launch }
+            val title = s(R.string.p22_title_move_trash)
+            startOperation(title, ids.size, afterSuccess = {}) { progress ->
                 val outcome = repo.moveToTrashBatch(ids, { cancelRequested || !coroutineContext.isActive }, progress)
                 if (outcome.succeededIds.isNotEmpty()) {
                     val committed = outcome.succeededIds.toSet()
                     _state.update { s -> s.copy(selectedIds = s.selectedIds - committed) }
                 }
-                bulkUi("移入回收站", ids.size, outcome)
+                bulkUi(title, ids.size, outcome)
             }
         }
     }
@@ -296,7 +305,7 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
     // ------------------------- 基于 SHA-256 的重复检测 -------------------------
 
     fun scanDuplicates() {
-        if (activeJob?.isActive == true) { showError("已有任务正在执行"); return }
+        if (activeJob?.isActive == true) { showError(s(R.string.p22_task_exists)); return }
         cancelRequested = false
         _state.update { it.copy(duplicateState = DuplicateUiState(scanning = true), error = null) }
         lateinit var job: Job
@@ -306,13 +315,17 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                 val groups = repo.findDuplicateGroups(includeTrash = false)
                 val names = repo.allCards().filter { it.deletedAt == null }.associate { it.id to it.name }
                 if (activeJob !== myJob) return@launch
+                if (cancelRequested || !coroutineContext.isActive) {
+                    _state.update { it.copy(duplicateState = null, message = s(R.string.p22_dup_scan_cancelled)) }
+                    return@launch
+                }
                 _state.update { it.copy(duplicateState = DuplicateUiState(scanning = false, groups = groups, cardNames = names)) }
             } catch (c: CancellationException) {
                 if (activeJob !== myJob) return@launch
                 _state.update { it.copy(duplicateState = null) }
             } catch (t: Throwable) {
                 if (activeJob !== myJob) return@launch
-                _state.update { it.copy(duplicateState = DuplicateUiState(scanning = false, error = t.message ?: "重复检测失败")) }
+                _state.update { it.copy(duplicateState = DuplicateUiState(scanning = false, error = t.message ?: s(R.string.p22_err_dup_scan_failed))) }
             } finally {
                 if (activeJob === myJob) activeJob = null
             }
@@ -336,11 +349,12 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
         viewModelScope.launch {
             val d = _state.value.duplicateState ?: return@launch
             val chosen = d.selectedSnapshotIds
-            if (chosen.isEmpty()) { showError("未勾选任何副本；疑似重复文件不会被自动删除"); return@launch }
+            if (chosen.isEmpty()) { showError(s(R.string.p22_err_no_duplicate_checked)); return@launch }
             val groups = d.groups
             val cardIds = groups.flatMap { it.occurrences }.filter { it.snapshotId in chosen }.map { it.cardId }.distinct()
-            if (cardIds.isEmpty()) { showError("所选副本已不存在"); return@launch }
-            startOperation("将所选重复副本移入回收站", cardIds.size) { progress ->
+            if (cardIds.isEmpty()) { showError(s(R.string.p22_err_copies_gone)); return@launch }
+            val title = s(R.string.p22_title_dups_to_trash)
+            startOperation(title, cardIds.size) { progress ->
                 val outcome = repo.moveToTrashBatch(cardIds, { cancelRequested || !coroutineContext.isActive }, progress)
                 _state.update { s ->
                     val cur = s.duplicateState ?: return@update s
@@ -356,7 +370,7 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                         }
                     ).let { s.copy(duplicateState = it) }
                 }
-                bulkUi("重复副本移入回收站", cardIds.size, outcome)
+                bulkUi(s(R.string.p22_title_dups_trash_result), cardIds.size, outcome)
             }
         }
     }
@@ -366,7 +380,7 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
     fun reviewImportUris(uris: List<Uri>) {
         if (uris.isEmpty()) return
         if (activeJob?.isActive == true || _state.value.importState?.loading == true) {
-            showError("请等待当前任务结束或先取消")
+            showError(s(R.string.p22_err_wait_or_cancel))
             return
         }
         cancelRequested = false
@@ -382,14 +396,14 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                 val hashToNames = LinkedHashMap<String, MutableList<String>>()
                 repo.allSnapshots().filter { it.cardId in activeIds && it.sha256.isNotBlank() }.forEach { snap ->
                     hashToNames.getOrPut(snap.sha256.lowercase(Locale.ROOT)) { ArrayList() }
-                        .add(cardNames[snap.cardId] ?: "未命名资料")
+                        .add(cardNames[snap.cardId] ?: s(R.string.p22_unnamed_data))
                 }
                 val entries = ArrayList<ImportReviewEntry>(uris.size)
                 var done = 0
                 for (uri in uris) {
                     coroutineContext.ensureActive()
                     if (cancelRequested) break
-                    val displayName = withContext(Dispatchers.IO) { queryDisplayName(context, uri) } ?: "未命名文件"
+                    val displayName = withContext(Dispatchers.IO) { queryDisplayName(context, uri) } ?: s(R.string.p22_unnamed_file)
                     val declared = withContext(Dispatchers.IO) { queryDeclaredSize(context, uri) }
                     val review = if (declared != null && declared > BulkImportAdmission.MAX_FILE_BYTES) {
                         withContext(Dispatchers.Default) {
@@ -436,7 +450,7 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
             } catch (t: Throwable) {
                 if (activeJob !== myJob) return@launch
                 _state.update { s ->
-                    s.copy(importState = s.importState?.copy(loading = false), error = "读取导入文件失败：${t.message ?: "未知错误"}")
+                    s.copy(importState = s.importState?.copy(loading = false), error = s(R.string.p22_err_import_read, t.message ?: s(R.string.p22_err_unknown)))
                 }
             } finally {
                 if (activeJob === myJob) activeJob = null
@@ -453,12 +467,13 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
     fun confirmImport(selectedIndices: Set<Int>) {
         val importState = _state.value.importState ?: return
         if (importState.loading || importState.saving) return
-        if (activeJob?.isActive == true) { showError("已有任务正在执行"); return }
+        if (activeJob?.isActive == true) { showError(s(R.string.p22_task_exists)); return }
         val chosen = importState.entries.filterIndexed { i, e -> i in selectedIndices && e.review.canSave }
-        if (chosen.isEmpty()) { showError("未勾选任何通过校验的文件；请至少选择一项"); return }
+        if (chosen.isEmpty()) { showError(s(R.string.p22_err_no_valid_checked)); return }
         _state.update { s -> s.copy(importState = s.importState?.copy(saving = true)) }
         val context = getApplication<Application>()
-        startOperation("批量导入保存", chosen.size) { progress ->
+        val title = s(R.string.p22_title_import_save)
+        startOperation(title, chosen.size) { progress ->
             val failures = ArrayList<String>()
             var succeeded = 0
             var done = 0
@@ -471,8 +486,8 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                         val read = readLimited(context, entry.uri, BulkImportAdmission.MAX_FILE_BYTES)
                         when {
                             read.error != null -> throw IllegalStateException(read.error)
-                            read.tooLarge -> throw IllegalStateException("文件超过导入上限")
-                            else -> read.bytes ?: throw IllegalStateException("读取结果为空")
+                            read.tooLarge -> throw IllegalStateException(s(R.string.p22_err_file_too_large))
+                            else -> read.bytes ?: throw IllegalStateException(s(R.string.p22_err_empty_read))
                         }
                     }
                     // 复核当前数据库：防止其他界面刚刚导入同一内容。
@@ -481,7 +496,7 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                     val hashToNames = LinkedHashMap<String, MutableList<String>>()
                     repo.allSnapshots().filter { it.cardId in cardNames && it.sha256.isNotBlank() }.forEach { snap ->
                         hashToNames.getOrPut(snap.sha256.lowercase(Locale.ROOT)) { ArrayList() }
-                            .add(cardNames[snap.cardId] ?: "未命名资料")
+                            .add(cardNames[snap.cardId] ?: s(R.string.p22_unnamed_data))
                     }
                     val again = withContext(Dispatchers.Default) {
                         BulkImportAdmission.review(name, bytes.size.toLong(), bytes, hashToNames)
@@ -490,15 +505,15 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                         failures += "$name：${again.message}"
                     } else {
                         val cardName = name.substringBeforeLast('.').ifBlank { name }.take(80)
-                        val created = repo.createCard(name = cardName, notes = "批量导入：$name", folderId = null)
+                        val created = repo.createCard(name = cardName, notes = s(R.string.p22_import_note_created, name), folderId = null)
                         var committed = false
                         try {
                             when (val write = repo.addSnapshotFromBytes(
                                 cardId = created.id, bytes = bytes, source = SnapshotSource.IMPORT_FILE,
-                                note = "批量导入 $name", originalName = name
+                                note = s(R.string.p22_import_note_snapshot, name), originalName = name
                             )) {
                                 is SnapshotWriteResult.Created -> { committed = true; succeeded++ }
-                                is SnapshotWriteResult.Duplicate -> failures += "$name：相同内容已存在，未重复保存"
+                                is SnapshotWriteResult.Duplicate -> failures += "$name：${s(R.string.p22_err_same_content)}"
                                 is SnapshotWriteResult.Failed -> failures += "$name：${write.reason}"
                             }
                         } finally {
@@ -511,16 +526,16 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                 } catch (c: CancellationException) {
                     throw c
                 } catch (t: Throwable) {
-                    failures += "$name：${t.message ?: "保存失败"}"
+                    failures += "$name：${t.message ?: s(R.string.p22_err_save_failed)}"
                 }
                 done++
                 progress(done, chosen.size)
             }
             val cancelled = cancelRequested || done < chosen.size
             val summary = buildString {
-                append("成功保存 $succeeded 项")
-                if (failures.isNotEmpty()) append("，失败 ${failures.size} 项")
-                if (cancelled) append("，已取消（未处理项目未保存）")
+                append(s(R.string.p22_import_save_summary_success, succeeded))
+                if (failures.isNotEmpty()) append(s(R.string.p22_bulk_summary_failed, failures.size))
+                if (cancelled) append(s(R.string.p22_import_save_summary_cancelled))
             }
             // 取消或存在失败时保留原审阅列表与计数，供用户检查后重试；仅全部成功才关闭审阅。
             if (cancelled || failures.isNotEmpty()) {
@@ -529,7 +544,7 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                 _state.update { it.copy(importState = null) }
             }
             OperationUi(
-                title = "批量导入保存", running = false, total = chosen.size, done = done,
+                title = title, running = false, total = chosen.size, done = done,
                 succeeded = succeeded, failures = failures, cancelled = cancelled, summary = summary
             )
         }
@@ -541,15 +556,16 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
     fun exportSelectedTo(uri: Uri) {
         viewModelScope.launch {
             val ids = activeSelectedIds()
-            if (ids.isEmpty()) { showError("请先选择要导出的资料"); return@launch }
+            if (ids.isEmpty()) { showError(s(R.string.p22_select_cards_to_export)); return@launch }
             val snaps = ids.flatMap { repo.snapshotsOf(it) }
-            if (snaps.isEmpty()) { showError("所选资料没有可导出的快照"); return@launch }
-            startOperation("批量导出 ZIP", snaps.size) { progress ->
+            if (snaps.isEmpty()) { showError(s(R.string.p22_err_no_snapshots_export)); return@launch }
+            val title = s(R.string.p22_title_batch_export)
+            startOperation(title, snaps.size) { progress ->
                 val context = getApplication<Application>()
                 val outcome = withContext(Dispatchers.IO) {
                     val resolver = context.contentResolver
                     try {
-                        val out = resolver.openOutputStream(uri, "w") ?: throw IllegalStateException("无法打开目标文件")
+                        val out = resolver.openOutputStream(uri, "w") ?: throw IllegalStateException(s(R.string.p22_err_open_output))
                         out.use { stream ->
                             repo.exportSnapshotsZip(snaps, stream, { cancelRequested || !coroutineContext.isActive }, progress)
                         }
@@ -563,15 +579,16 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
                     // 取消后尽力删除半成品；若提供方不允许删除，明确提示用户手工移除空文件。
                     val deleted = runCatching { context.contentResolver.delete(uri, null, null) > 0 }.getOrDefault(false)
                     OperationUi(
-                        title = "批量导出 ZIP", running = false, total = snaps.size, done = outcome.exported + outcome.failed.size,
+                        title = title, running = false, total = snaps.size, done = outcome.exported + outcome.failed.size,
                         succeeded = outcome.exported, failures = outcome.failed, cancelled = true,
-                        summary = "已取消导出。" + if (deleted) "不完整的 ZIP 已删除。" else "系统未删除目标文件，请手动移除不完整文件。"
+                        summary = s(if (deleted) R.string.p22_export_cancelled_deleted else R.string.p22_export_cancelled_manual)
                     )
                 } else {
                     OperationUi(
-                        title = "批量导出 ZIP", running = false, total = snaps.size, done = outcome.exported + outcome.failed.size,
+                        title = title, running = false, total = snaps.size, done = outcome.exported + outcome.failed.size,
                         succeeded = outcome.exported, failures = outcome.failed, cancelled = false,
-                        summary = "已导出 ${outcome.exported} 个快照（${outcome.bytesWritten} 字节）" + if (outcome.failed.isNotEmpty()) "，${outcome.failed.size} 项失败" else ""
+                        summary = s(R.string.p22_export_summary_done, outcome.exported, outcome.bytesWritten) +
+                            if (outcome.failed.isNotEmpty()) s(R.string.p22_export_summary_failed, outcome.failed.size) else ""
                     )
                 }
             }
@@ -584,7 +601,7 @@ class LibraryBatchViewModel(application: Application) : AndroidViewModel(applica
 
     private fun readLimited(context: Application, uri: Uri, maxBytes: Int): LimitedRead {
         return try {
-            val input = context.contentResolver.openInputStream(uri) ?: return LimitedRead(error = "无法打开输入流")
+            val input = context.contentResolver.openInputStream(uri) ?: return LimitedRead(error = s(R.string.p22_err_open_input))
             input.use { stream ->
                 val out = ByteArrayOutputStream()
                 val buffer = ByteArray(64 * 1024)

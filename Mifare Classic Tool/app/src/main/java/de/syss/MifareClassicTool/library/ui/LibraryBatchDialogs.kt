@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.library.analysis.BatchRenamePlanner
 import de.syss.MifareClassicTool.library.analysis.ImportAdmission
 import de.syss.MifareClassicTool.library.analysis.NotesBatchMode
@@ -91,49 +92,49 @@ internal fun BatchRenameDialog(
     val invalidNumbers = start == null || start !in 1..999999 || padding == null || padding !in 1..8
     AlertDialog(
         onDismissRequest = { if (!invalidNumbers) onDismiss() else onDismiss() },
-        title = { Text("批量重命名（${selectedNames.size} 项）") },
+        title = { Text(tr(R.string.p22_rename_title, selectedNames.size)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("占位符：{name} 原名、{ext} 原扩展名、{n} 序号。文件扩展名由系统保护，不会被替换。", fontSize = 12.sp)
+                Text(tr(R.string.p22_rename_placeholders), fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = pattern, onValueChange = { pattern = it }, singleLine = true,
-                    label = { Text("命名模板") }, modifier = Modifier.fillMaxWidth()
+                    label = { Text(tr(R.string.p22_rename_pattern)) }, modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = startText, onValueChange = { startText = it.filter(Char::isDigit).take(6) },
-                        singleLine = true, label = { Text("起始序号") }, modifier = Modifier.weight(1f)
+                        singleLine = true, label = { Text(tr(R.string.p22_rename_start)) }, modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = paddingText, onValueChange = { paddingText = it.filter(Char::isDigit).take(1) },
-                        singleLine = true, label = { Text("位数（1–8）") }, modifier = Modifier.weight(1f)
+                        singleLine = true, label = { Text(tr(R.string.p22_rename_padding)) }, modifier = Modifier.weight(1f)
                     )
                 }
                 Spacer(Modifier.height(8.dp))
                 when {
-                    invalidNumbers -> Text("请输入有效的起始序号和位数。", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                    plan?.errors?.isNotEmpty() == true -> Text("模板问题：${plan.errors.first()}", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                    plan == null || plan.updates.isEmpty() -> Text("没有可重命名的项目。", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    invalidNumbers -> Text(tr(R.string.p22_rename_invalid_numbers), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    plan?.errors?.isNotEmpty() == true -> Text(tr(R.string.p22_rename_template_error, plan.errors.first()), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    plan == null || plan.updates.isEmpty() -> Text(tr(R.string.p22_rename_none), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     else -> {
-                        Text("预览（${plan.updates.size} 项）", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text(tr(R.string.p22_rename_preview, plan.updates.size), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                         plan.updates.take(5).forEach { (_, next) ->
                             Text("→ $next", fontSize = 12.sp, maxLines = 1)
                         }
-                        if (plan.updates.size > 5) Text("… 以及另外 ${plan.updates.size - 5} 项", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (plan.updates.size > 5) Text(tr(R.string.p22_rename_more, plan.updates.size - 5), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Text("重命名逐项提交；取消后已成功的项目保留。", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr(R.string.p22_rename_commit_note), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
             TextButton(
                 enabled = !invalidNumbers && plan?.errors?.isEmpty() == true && plan?.updates?.isNotEmpty() == true,
                 onClick = { if (start != null && padding != null) onConfirm(pattern, start, padding) }
-            ) { Text("确认重命名") }
+            ) { Text(tr(R.string.p22_rename_confirm)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.p22_cancel)) } }
     )
 }
 
@@ -151,30 +152,30 @@ internal fun BatchTagsDialog(
     val tooLong = names.any { it.length > 40 }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("批量管理标签") },
+        title = { Text(tr(R.string.p22_tags_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                SectionLabel("操作方式")
+                SectionLabel(tr(R.string.p22_tags_mode))
                 ChipRow {
                     TagBatchMode.entries.forEach { m ->
                         val label = when (m) {
-                            TagBatchMode.ADD -> "添加"
-                            TagBatchMode.REMOVE -> "移除"
-                            TagBatchMode.REPLACE -> "替换为所选"
+                            TagBatchMode.ADD -> tr(R.string.p22_tags_add)
+                            TagBatchMode.REMOVE -> tr(R.string.p22_tags_remove)
+                            TagBatchMode.REPLACE -> tr(R.string.p22_tags_replace)
                         }
                         FilterChip(selected = mode == m, onClick = { mode = m }, label = { Text(label) })
                     }
                 }
                 Text(
                     when (mode) {
-                        TagBatchMode.ADD -> "为选中资料添加所选标签，保留其原有标签。"
-                        TagBatchMode.REMOVE -> "从选中资料移除所选标签，不影响其他标签。"
-                        TagBatchMode.REPLACE -> "选中资料的标签集合将整体替换为下方所选；不选任何标签表示清空。"
+                        TagBatchMode.ADD -> tr(R.string.p22_tags_add_desc)
+                        TagBatchMode.REMOVE -> tr(R.string.p22_tags_remove_desc)
+                        TagBatchMode.REPLACE -> tr(R.string.p22_tags_replace_desc)
                     }, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (existingTags.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    SectionLabel("已有标签")
+                    SectionLabel(tr(R.string.p22_tags_existing))
                     ChipRow {
                         existingTags.forEach { name ->
                             FilterChip(
@@ -188,11 +189,11 @@ internal fun BatchTagsDialog(
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = newTagsText, onValueChange = { newTagsText = it.take(400) },
-                    label = { Text("新标签（逗号或换行分隔）") }, modifier = Modifier.fillMaxWidth()
+                    label = { Text(tr(R.string.p22_tags_new)) }, modifier = Modifier.fillMaxWidth()
                 )
-                if (tooLong) Text("标签名称不能超过 40 个字符。", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                if (tooLong) Text(tr(R.string.p22_tags_too_long), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 if (mode == TagBatchMode.REPLACE && names.isEmpty()) {
-                    Text("将清空所有选中资料的标签。", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    Text(tr(R.string.p22_tags_clear_warning), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 }
             }
         },
@@ -200,9 +201,9 @@ internal fun BatchTagsDialog(
             TextButton(
                 enabled = !tooLong && (names.isNotEmpty() || mode == TagBatchMode.REPLACE),
                 onClick = { onConfirm(names, mode) }
-            ) { Text(if (mode == TagBatchMode.REPLACE && names.isEmpty()) "确认清空标签" else "应用") }
+            ) { Text(if (mode == TagBatchMode.REPLACE && names.isEmpty()) tr(R.string.p22_tags_confirm_clear) else tr(R.string.p22_apply)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.p22_cancel)) } }
     )
 }
 
@@ -215,34 +216,34 @@ internal fun BatchNotesDialog(
     var text by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("批量管理备注") },
+        title = { Text(tr(R.string.p22_notes_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 ChipRow {
-                    FilterChip(selected = mode == NotesBatchMode.APPEND, onClick = { mode = NotesBatchMode.APPEND }, label = { Text("追加") })
-                    FilterChip(selected = mode == NotesBatchMode.REPLACE, onClick = { mode = NotesBatchMode.REPLACE }, label = { Text("整体替换") })
-                    FilterChip(selected = mode == NotesBatchMode.CLEAR, onClick = { mode = NotesBatchMode.CLEAR }, label = { Text("清空备注") })
+                    FilterChip(selected = mode == NotesBatchMode.APPEND, onClick = { mode = NotesBatchMode.APPEND }, label = { Text(tr(R.string.p22_notes_append)) })
+                    FilterChip(selected = mode == NotesBatchMode.REPLACE, onClick = { mode = NotesBatchMode.REPLACE }, label = { Text(tr(R.string.p22_notes_replace)) })
+                    FilterChip(selected = mode == NotesBatchMode.CLEAR, onClick = { mode = NotesBatchMode.CLEAR }, label = { Text(tr(R.string.p22_notes_clear)) })
                 }
                 Spacer(Modifier.height(6.dp))
                 if (mode != NotesBatchMode.CLEAR) {
                     OutlinedTextField(
                         value = text, onValueChange = { text = it.take(2000) },
-                        label = { Text(if (mode == NotesBatchMode.APPEND) "要追加的备注" else "新的备注内容") },
+                        label = { Text(if (mode == NotesBatchMode.APPEND) tr(R.string.p22_notes_append_label) else tr(R.string.p22_notes_replace_label)) },
                         minLines = 3, modifier = Modifier.fillMaxWidth()
                     )
                 } else {
-                    Text("将清空所有选中资料的备注，此操作不可自动撤销。", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    Text(tr(R.string.p22_notes_clear_warning), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                 }
-                Text("备注为纯文本，仅保存在本地。", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr(R.string.p22_notes_local_only), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
             TextButton(
                 enabled = mode == NotesBatchMode.CLEAR || (mode == NotesBatchMode.APPEND && text.isNotBlank()) || (mode == NotesBatchMode.REPLACE && text.isNotBlank()),
                 onClick = { onConfirm(text, mode) }
-            ) { Text(if (mode == NotesBatchMode.CLEAR) "确认清空" else "应用") }
+            ) { Text(if (mode == NotesBatchMode.CLEAR) tr(R.string.p22_confirm_clear) else tr(R.string.p22_apply)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.p22_cancel)) } }
     )
 }
 
@@ -261,7 +262,7 @@ internal fun ConfirmTrashDialog(
         confirmButton = {
             TextButton(onClick = onConfirm) { Text(confirmLabel, color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr(R.string.p22_cancel)) } }
     )
 }
 
@@ -278,24 +279,24 @@ internal fun OperationDialog(operation: OperationUi, onCancel: () -> Unit, onDis
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text("正在处理：${operation.done} / ${operation.total}")
-                    Text("可随时取消；已提交的逐项事务会保留。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr(R.string.p22_processing, operation.done, operation.total))
+                    Text(tr(R.string.p22_cancel_preserve), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Text(operation.summary, fontWeight = FontWeight.SemiBold)
                     if (operation.failures.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
-                        Text("失败/跳过原因（${operation.failures.size}）", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(tr(R.string.p22_failure_reasons, operation.failures.size), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         operation.failures.take(100).forEach { Text("• $it", fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
-                        if (operation.failures.size > 100) Text("… 另有 ${operation.failures.size - 100} 条", fontSize = 11.sp)
+                        if (operation.failures.size > 100) Text(tr(R.string.p22_more_failures, operation.failures.size - 100), fontSize = 11.sp)
                     }
                 }
             }
         },
         confirmButton = {
-            if (operation.running) TextButton(onClick = onCancel) { Text("取消任务", color = MaterialTheme.colorScheme.error) }
-            else TextButton(onClick = onDismiss) { Text("关闭") }
+            if (operation.running) TextButton(onClick = onCancel) { Text(tr(R.string.p22_cancel_task), color = MaterialTheme.colorScheme.error) }
+            else TextButton(onClick = onDismiss) { Text(tr(R.string.p22_close)) }
         },
-        dismissButton = { if (operation.running) TextButton(onClick = onCancel) { Text("请求取消", color = MaterialTheme.colorScheme.error) } }
+        dismissButton = { if (operation.running) TextButton(onClick = onCancel) { Text(tr(R.string.p22_request_cancel), color = MaterialTheme.colorScheme.error) } }
     )
 }
 
@@ -314,9 +315,9 @@ internal fun ImportReviewDialog(
         title = {
             Text(
                 when {
-                    state.loading -> "正在校验导入文件"
-                    state.saving -> "正在保存所选导入文件"
-                    else -> "导入审阅（${state.entries.size} 个文件）"
+                    state.loading -> tr(R.string.p22_import_validating)
+                    state.saving -> tr(R.string.p22_import_saving_title)
+                    else -> tr(R.string.p22_import_review_title, state.entries.size)
                 }
             )
         },
@@ -325,15 +326,15 @@ internal fun ImportReviewDialog(
                 if (state.loading || state.saving) {
                     CircularProgressIndicator()
                     Spacer(Modifier.height(8.dp))
-                    Text(if (state.loading) "已读取并校验 ${state.done} / ${state.total}" else "按已勾选项目逐项保存；取消后已保存项保留")
+                    Text(if (state.loading) tr(R.string.p22_import_reading, state.done, state.total) else tr(R.string.p22_import_saving_progress))
                     Text(
-                        if (state.loading) "仅读取本地文件进行格式、容量和 SHA-256 校验，尚未写入任何资料。"
-                        else "正在复核文件摘要并保存；未完成项目不会写入，审阅列表保持不变。",
+                        if (state.loading) tr(R.string.p22_import_reading_note)
+                        else tr(R.string.p22_import_saving_note),
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
-                    Text("只有“可保存”的项目可勾选。疑似重复、格式无效或无法读取的文件不会被保存，也不会被删除。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("相同批次内的重复内容仅第一份可保存；请确认后才会写入。", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr(R.string.p22_import_ready_note), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(tr(R.string.p22_import_duplicates_note), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     state.entries.forEachIndexed { index, entry ->
                         val r = entry.review
@@ -346,14 +347,14 @@ internal fun ImportReviewDialog(
                             Column(Modifier.weight(1f)) {
                                 Text(r.displayName, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 val verdict = when (r.admission) {
-                                    ImportAdmission.READY -> "可保存"
-                                    ImportAdmission.DUPLICATE -> "疑似重复 · 跳过"
-                                    ImportAdmission.INVALID -> "格式校验未通过"
-                                    ImportAdmission.UNREADABLE -> "无法读取"
-                                    ImportAdmission.TOO_LARGE -> "超过容量上限"
+                                    ImportAdmission.READY -> tr(R.string.p22_import_ready)
+                                    ImportAdmission.DUPLICATE -> tr(R.string.p22_import_duplicate_skip)
+                                    ImportAdmission.INVALID -> tr(R.string.p22_import_invalid)
+                                    ImportAdmission.UNREADABLE -> tr(R.string.p22_import_unreadable)
+                                    ImportAdmission.TOO_LARGE -> tr(R.string.p22_import_too_large)
                                 }
                                 Text(
-                                    "$verdict · ${formatByteCount(r.sizeBytes)} · ${r.formatLabel}",
+                                    tr(R.string.p22_import_verdict_line, verdict, formatByteCount(r.sizeBytes), r.formatLabel),
                                     fontSize = 11.sp,
                                     color = if (r.canSave) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                                 )
@@ -368,16 +369,16 @@ internal fun ImportReviewDialog(
         },
         confirmButton = {
             if (state.loading) {
-                TextButton(onClick = onCancel) { Text("取消读取", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onCancel) { Text(tr(R.string.p22_import_cancel_read), color = MaterialTheme.colorScheme.error) }
             } else if (state.saving) {
-                TextButton(onClick = onCancel) { Text("取消保存", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onCancel) { Text(tr(R.string.p22_import_cancel_save), color = MaterialTheme.colorScheme.error) }
             } else {
                 TextButton(enabled = selected.isNotEmpty(), onClick = { onConfirm(selected) }) {
-                    Text("确认保存所选（${selected.size}）")
+                    Text(tr(R.string.p22_import_confirm_selected, selected.size))
                 }
             }
         },
-        dismissButton = { if (!state.loading && !state.saving) TextButton(onClick = onDismiss) { Text("暂不导入") } }
+        dismissButton = { if (!state.loading && !state.saving) TextButton(onClick = onDismiss) { Text(tr(R.string.p22_import_not_now)) } }
     )
 }
 
@@ -392,26 +393,26 @@ internal fun DuplicateDialog(
 ) {
     AlertDialog(
         onDismissRequest = { if (!state.scanning) onDismiss() },
-        title = { Text(if (state.scanning) "正在检测重复内容" else "SHA-256 重复检测结果") },
+        title = { Text(if (state.scanning) tr(R.string.p22_dup_scanning_title) else tr(R.string.p22_dup_result_title)) },
         text = {
             Column(Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState())) {
                 when {
                     state.scanning -> {
                         CircularProgressIndicator()
                         Spacer(Modifier.height(8.dp))
-                        Text("正在比较本地快照的 SHA-256 摘要（不读取网络）。")
+                        Text(tr(R.string.p22_dup_scanning_note))
                     }
-                    state.error != null -> Text("检测失败：${state.error}", color = MaterialTheme.colorScheme.error)
+                    state.error != null -> Text(tr(R.string.p22_dup_failed, state.error), color = MaterialTheme.colorScheme.error)
                     state.groups.isEmpty() -> {
-                        Text("未发现重复内容。", fontWeight = FontWeight.SemiBold)
-                        Text("仅比较已保存快照的内容摘要；不同内容或尚未持久化的数据不会被推测为重复。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr(R.string.p22_dup_none), fontWeight = FontWeight.SemiBold)
+                        Text(tr(R.string.p22_dup_none_note), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     else -> {
-                        Text("发现 ${state.groups.size} 组相同内容，共 ${state.groups.sumOf { it.occurrences.size }} 个快照。请自行判断保留哪个副本。", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("检测结果不预选任何文件，不会自动删除。仅当你勾选并再次确认后，所选副本所在资料才会移入回收站。", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+                        Text(tr(R.string.p22_dup_found, state.groups.size, state.groups.sumOf { it.occurrences.size }), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(tr(R.string.p22_dup_warning), fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
                         Spacer(Modifier.height(8.dp))
                         state.groups.forEachIndexed { groupIndex, group ->
-                            Text("组 ${groupIndex + 1} · ${group.occurrences.size} 个副本", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text(tr(R.string.p22_dup_group_title, groupIndex + 1, group.occurrences.size), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             Text("SHA-256 ${group.sha256.take(20)}…", fontSize = 10.sp, fontFamily = FontFamily.Monospace)
                             group.occurrences.forEach { occurrence ->
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -420,8 +421,8 @@ internal fun DuplicateDialog(
                                         onCheckedChange = { onToggle(occurrence.snapshotId) }
                                     )
                                     Column(Modifier.weight(1f)) {
-                                        Text(state.cardNames[occurrence.cardId] ?: "资料 ${occurrence.cardId.take(8)}", fontSize = 13.sp)
-                                        Text("快照 ${occurrence.snapshotId.take(8)} · 所属资料 ${occurrence.cardId.take(8)}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(state.cardNames[occurrence.cardId] ?: tr(R.string.p22_dup_card, occurrence.cardId.take(8)), fontSize = 13.sp)
+                                        Text(tr(R.string.p22_dup_meta, occurrence.snapshotId.take(8), occurrence.cardId.take(8)), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -433,21 +434,21 @@ internal fun DuplicateDialog(
         },
         confirmButton = {
             when {
-                state.scanning -> TextButton(onClick = onCancelScan) { Text("取消检测", color = MaterialTheme.colorScheme.error) }
+                state.scanning -> TextButton(onClick = onCancelScan) { Text(tr(R.string.p22_dup_cancel_scan), color = MaterialTheme.colorScheme.error) }
                 state.groups.isNotEmpty() -> {
                     TextButton(enabled = state.selectedSnapshotIds.isNotEmpty(), onClick = onMoveSelected) {
-                        Text("移入回收站（已选 ${state.selectedSnapshotIds.size}）", color = MaterialTheme.colorScheme.error)
+                        Text(tr(R.string.p22_dup_move_selected, state.selectedSnapshotIds.size), color = MaterialTheme.colorScheme.error)
                     }
                 }
-                else -> TextButton(onClick = onDismiss) { Text("关闭") }
+                else -> TextButton(onClick = onDismiss) { Text(tr(R.string.p22_close)) }
             }
         },
         dismissButton = {
             when {
                 state.scanning -> Unit
                 state.groups.isNotEmpty() -> {
-                    if (state.selectedSnapshotIds.isNotEmpty()) TextButton(onClick = onClearSelection) { Text("取消勾选") }
-                    TextButton(onClick = onDismiss) { Text("关闭") }
+                    if (state.selectedSnapshotIds.isNotEmpty()) TextButton(onClick = onClearSelection) { Text(tr(R.string.p22_dup_clear_selection)) }
+                    TextButton(onClick = onDismiss) { Text(tr(R.string.p22_close)) }
                 }
             }
         }
@@ -474,16 +475,16 @@ internal fun AdvancedFilterDialog(
     var sort by remember { mutableStateOf(current.sort) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("高级搜索与组合筛选") },
+        title = { Text(tr(R.string.p22_adv_title)) },
         text = {
             Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
-                    label = { Text("名称 / 备注 / 标签关键词") }, modifier = Modifier.fillMaxWidth()
+                    label = { Text(tr(R.string.p22_adv_query)) }, modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(6.dp))
-                SectionLabel("标签（可多选）")
-                if (tags.isEmpty()) Text("暂无标签", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SectionLabel(tr(R.string.p22_adv_tags))
+                if (tags.isEmpty()) Text(tr(R.string.p22_adv_no_tags), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 ChipRow {
                     tags.forEach { tag ->
                         FilterChip(
@@ -496,13 +497,13 @@ internal fun AdvancedFilterDialog(
                 if (tagNames.size > 1) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = tagMatchAll, onCheckedChange = { tagMatchAll = it })
-                        Text("同时包含全部所选标签（AND）", fontSize = 12.sp)
+                        Text(tr(R.string.p22_adv_match_all), fontSize = 12.sp)
                     }
                 }
-                SectionLabel("分组")
+                SectionLabel(tr(R.string.p22_adv_group))
                 ChipRow {
-                    FilterChip(selected = folder == FolderFilter.All, onClick = { folder = FolderFilter.All }, label = { Text("全部") })
-                    FilterChip(selected = folder == FolderFilter.Unfiled, onClick = { folder = FolderFilter.Unfiled }, label = { Text("未分组") })
+                    FilterChip(selected = folder == FolderFilter.All, onClick = { folder = FolderFilter.All }, label = { Text(tr(R.string.p22_adv_all)) })
+                    FilterChip(selected = folder == FolderFilter.Unfiled, onClick = { folder = FolderFilter.Unfiled }, label = { Text(tr(R.string.p22_adv_unfiled)) })
                     folders.forEach { f ->
                         FilterChip(
                             selected = folder == FolderFilter.Only(f.id),
@@ -511,44 +512,44 @@ internal fun AdvancedFilterDialog(
                         )
                     }
                 }
-                SectionLabel("卡型 / 文件类型")
+                SectionLabel(tr(R.string.p22_adv_card_file_type))
                 ChipRow {
-                    FilterChip(selected = cardType == null, onClick = { cardType = null }, label = { Text("全部卡型") })
+                    FilterChip(selected = cardType == null, onClick = { cardType = null }, label = { Text(tr(R.string.p22_adv_all_card_types)) })
                     CardType.entries.filter { it != CardType.UNKNOWN }.forEach { t ->
                         FilterChip(selected = cardType == t, onClick = { cardType = t }, label = { Text(t.label) })
                     }
                 }
                 ChipRow {
-                    FilterChip(selected = fileType == null, onClick = { fileType = null }, label = { Text("全部格式") })
+                    FilterChip(selected = fileType == null, onClick = { fileType = null }, label = { Text(tr(R.string.p22_adv_all_formats)) })
                     SnapshotFormat.entries.forEach { f ->
                         val label = when (f) {
-                            SnapshotFormat.DUMP_TEXT -> "MCT Dump 文本"
-                            SnapshotFormat.DUMP_BINARY -> "MFD 二进制"
-                            SnapshotFormat.UNKNOWN -> "未知"
+                            SnapshotFormat.DUMP_TEXT -> tr(R.string.p22_format_dump_text)
+                            SnapshotFormat.DUMP_BINARY -> tr(R.string.p22_format_dump_binary)
+                            SnapshotFormat.UNKNOWN -> tr(R.string.p22_unknown)
                         }
                         FilterChip(selected = fileType == f, onClick = { fileType = f }, label = { Text(label) })
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = favoritesOnly, onCheckedChange = { favoritesOnly = it })
-                    Text("仅显示收藏", fontSize = 12.sp)
+                    Text(tr(R.string.p22_adv_favorites_only), fontSize = 12.sp)
                 }
-                SectionLabel("容量（全部快照合计）")
+                SectionLabel(tr(R.string.p22_adv_capacity))
                 ChipRow {
                     SizeFilter.entries.forEach { s ->
-                        FilterChip(selected = sizeFilter == s, onClick = { sizeFilter = s }, label = { Text(s.label) })
+                        FilterChip(selected = sizeFilter == s, onClick = { sizeFilter = s }, label = { Text(sizeFilterLabel(s)) })
                     }
                 }
-                SectionLabel("修改时间")
+                SectionLabel(tr(R.string.p22_adv_modified))
                 ChipRow {
                     DateFilter.entries.forEach { d ->
-                        FilterChip(selected = dateFilter == d, onClick = { dateFilter = d }, label = { Text(d.label) })
+                        FilterChip(selected = dateFilter == d, onClick = { dateFilter = d }, label = { Text(dateFilterLabel(d)) })
                     }
                 }
-                SectionLabel("排序")
+                SectionLabel(tr(R.string.p22_adv_sort))
                 ChipRow {
                     CardSort.entries.forEach { s ->
-                        FilterChip(selected = sort == s, onClick = { sort = s }, label = { Text(s.label) })
+                        FilterChip(selected = sort == s, onClick = { sort = s }, label = { Text(cardSortLabel(s)) })
                     }
                 }
             }
@@ -560,10 +561,10 @@ internal fun AdvancedFilterDialog(
                     favoritesOnly = favoritesOnly, tagMatchAll = tagMatchAll, fileType = fileType,
                     sizeFilter = sizeFilter, dateFilter = dateFilter, sort = sort
                 ))
-            }) { Text("应用筛选") }
+            }) { Text(tr(R.string.p22_adv_apply)) }
         },
         dismissButton = {
-            TextButton(onClick = { onApply(current.cleared().copy(sort = sort)) }) { Text("重置条件") }
+            TextButton(onClick = { onApply(current.cleared().copy(sort = sort)) }) { Text(tr(R.string.p22_adv_reset)) }
         }
     )
 }

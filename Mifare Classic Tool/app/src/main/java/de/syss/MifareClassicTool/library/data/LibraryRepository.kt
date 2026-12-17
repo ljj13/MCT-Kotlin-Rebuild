@@ -578,11 +578,11 @@ class LibraryRepository(
                         db.withTransaction {
                             crossRefs.deleteForCard(id)
                             next.forEach { crossRefs.insert(CardTagCrossRef(id, it)) }
+                            cards.updateMetadata(
+                                id = id, name = card.name, notes = card.notes, folderId = card.folderId,
+                                cardType = card.cardType, sectorCount = card.sectorCount, updatedAt = clock()
+                            )
                         }
-                        cards.updateMetadata(
-                            id = id, name = card.name, notes = card.notes, folderId = card.folderId,
-                            cardType = card.cardType, sectorCount = card.sectorCount, updatedAt = clock()
-                        )
                         succeeded++
                         succeededIds += id
                     } else {

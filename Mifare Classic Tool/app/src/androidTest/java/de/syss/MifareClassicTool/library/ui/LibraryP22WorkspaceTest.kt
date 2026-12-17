@@ -4,8 +4,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.syss.MifareClassicTool.R
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,6 +24,9 @@ class LibraryP22WorkspaceTest {
     @get:Rule
     val composeRule = createEmptyComposeRule()
 
+    private fun text(id: Int, vararg args: Any): String =
+        ApplicationProvider.getApplicationContext<android.content.Context>().getString(id, *args)
+
     private fun waitText(text: String, timeoutMs: Long = 10_000) {
         composeRule.waitUntil(timeoutMs) {
             composeRule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
@@ -31,41 +36,41 @@ class LibraryP22WorkspaceTest {
     @Test
     fun libraryToolbar_gridToggleAndSelectionMode() {
         ActivityScenario.launch(LibraryActivity::class.java).use {
-            waitText("卡片资料库")
-            composeRule.onNodeWithText("多选").assertExists()
-            composeRule.onNodeWithText("更多").assertExists()
-            composeRule.onNodeWithText("网格").performClick()
-            waitText("列表")
-            composeRule.onNodeWithText("网格").assertDoesNotExist()
+            waitText(text(R.string.p22_library_title))
+            composeRule.onNodeWithText(text(R.string.p22_multi_select)).assertExists()
+            composeRule.onNodeWithText(text(R.string.p22_more)).assertExists()
+            composeRule.onNodeWithText(text(R.string.p22_grid_view)).performClick()
+            waitText(text(R.string.p22_list_view))
+            composeRule.onNodeWithText(text(R.string.p22_grid_view)).assertDoesNotExist()
 
-            composeRule.onNodeWithText("多选").performClick()
-            waitText("已选择 0 项")
-            composeRule.onNodeWithText("全选").assertExists()
-            composeRule.onNodeWithText("反选").assertExists()
-            composeRule.onNodeWithText("完成").performClick()
-            waitText("卡片资料库")
-            composeRule.onNodeWithText("批量重命名").assertDoesNotExist()
+            composeRule.onNodeWithText(text(R.string.p22_multi_select)).performClick()
+            waitText(text(R.string.p22_selected_count, 0))
+            composeRule.onNodeWithText(text(R.string.p22_select_all)).assertExists()
+            composeRule.onNodeWithText(text(R.string.p22_invert_selection)).assertExists()
+            composeRule.onNodeWithText(text(R.string.p22_done)).performClick()
+            waitText(text(R.string.p22_library_title))
+            composeRule.onNodeWithText(text(R.string.p22_batch_rename)).assertDoesNotExist()
         }
     }
 
     @Test
     fun libraryMenu_opensAnalysisCenter_andAllTabsRender() {
         ActivityScenario.launch(LibraryActivity::class.java).use {
-            waitText("卡片资料库")
-            composeRule.onNodeWithText("更多").performClick()
-            waitText("分析与报告中心")
-            composeRule.onNodeWithText("分析与报告中心").performClick()
+            waitText(text(R.string.p22_library_title))
+            composeRule.onNodeWithText(text(R.string.p22_more)).performClick()
+            waitText(text(R.string.p22_analysis_center_menu))
+            composeRule.onNodeWithText(text(R.string.p22_analysis_center_menu)).performClick()
 
-            waitText("选择本地文件分析")
-            composeRule.onNodeWithText("专业分析与报告中心").assertExists()
-            composeRule.onNodeWithText("资料库检查").performClick()
-            waitText("本地文件批量健康检查")
-            composeRule.onNodeWithText("报告中心").performClick()
-            waitText("尚无报告可预览")
-            composeRule.onNodeWithText("任务列表").performClick()
-            waitText("暂无分析任务。")
-            composeRule.onNodeWithText("本地分析").performClick()
-            waitText("选择本地文件分析")
+            waitText(text(R.string.p22_choose_local_file))
+            composeRule.onNodeWithText(text(R.string.library_analysis_title)).assertExists()
+            composeRule.onNodeWithText(text(R.string.p22_tab_checks)).performClick()
+            waitText(text(R.string.p22_batch_health_title))
+            composeRule.onNodeWithText(text(R.string.p22_tab_reports)).performClick()
+            waitText(text(R.string.p22_report_none_title))
+            composeRule.onNodeWithText(text(R.string.p22_tab_tasks)).performClick()
+            waitText(text(R.string.p22_no_tasks))
+            composeRule.onNodeWithText(text(R.string.p22_tab_local)).performClick()
+            waitText(text(R.string.p22_choose_local_file))
         }
     }
 }

@@ -99,7 +99,7 @@ Grab the latest APK from [Releases](https://github.com/ljj13/MCT-Kotlin-Rebuild/
 
 | Version | versionCode | Notes |
 |---|---|---|
-| **v1.3.0** | 81 | File management & Analysis Center: batch workflows, duplicate/integrity checks, local analysis, sanitized reports (release candidate; not yet published) |
+| **v1.3.0** | 81 | File management & Analysis Center: batch workflows, duplicate/integrity checks, local analysis, sanitized reports (stable release) |
 | v1.2.0 | 80 | Professional Editor: document model, undo/redo, draft recovery, Data Inspector, Diff 2.0, library round-trip |
 | **v1.1.0** | 79 | Card Library: local card records, immutable history, encrypted backup |
 | v1.0.2 | 77 | Home status card productization |
@@ -111,6 +111,7 @@ Grab the latest APK from [Releases](https://github.com/ljj13/MCT-Kotlin-Rebuild/
   See [compatible](docs/COMPATIBLE_DEVICES.md) / [incompatible](docs/INCOMPATIBLE_DEVICES.md) lists.
 - Release APKs are signed with the project key; verify `SHA256SUMS.txt` and the certificate
   `1B:5D:A7:2B:...` before installing.
+- v1.3.0 is latest on the [v1.3.0 release page](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.3.0).
 
 An experimental **HCE frame diagnosis** screen exists in **Debug builds only** (used to prove why a
 phone cannot emulate MIFARE Classic). It is stripped from release builds — see [docs/experiment](docs/experiment).
