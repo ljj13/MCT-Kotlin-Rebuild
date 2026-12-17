@@ -896,4 +896,5 @@
     <string name="editor_open_failed">无法读取所选文件</string>
     <string name="editor_diff2_title">Professional Diff</string>
     <string name="editor_diff2_entry">Diff 2.0</string>
+    <string name="library_analysis_title">File Analysis &amp; Reports</string>
 </resources>

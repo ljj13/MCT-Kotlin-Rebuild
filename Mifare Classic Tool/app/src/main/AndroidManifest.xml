@@ -283,6 +283,11 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false"
             android:label="@string/backup_title" />
+        <activity
+            android:name=".library.ui.LibraryAnalysisActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:exported="false"
+            android:label="@string/library_analysis_title" />
 
     </application>
 

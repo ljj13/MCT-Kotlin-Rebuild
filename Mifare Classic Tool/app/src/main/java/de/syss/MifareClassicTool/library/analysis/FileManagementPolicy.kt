@@ -332,6 +332,13 @@ object BulkImportAdmission {
         maxBytes: Int = MAX_FILE_BYTES
     ): ImportCandidateReview {
         val safeName = FileNamePolicy.sanitize(displayName)
+        // 声明大小已经超过上限时无需读入内容，仍应准确归类为 TOO_LARGE 而不是读取失败。
+        if (readError == null && sizeBytes > maxBytes) {
+            return ImportCandidateReview(
+                safeName, sizeBytes, null, "未载入", ImportAdmission.TOO_LARGE,
+                "文件超过单文件导入上限（${maxBytes / (1024 * 1024)} MB）；未载入、未修改"
+            )
+        }
         if (readError != null || bytes == null) {
             return ImportCandidateReview(
                 safeName, sizeBytes, null, "未读取", ImportAdmission.UNREADABLE,

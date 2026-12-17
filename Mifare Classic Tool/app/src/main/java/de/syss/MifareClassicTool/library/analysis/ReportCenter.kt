@@ -346,7 +346,8 @@ object ReportCenter {
             if (!hasNonSame && !sector.oneSided && sector.trailerStatus == DiffStatus.SAME) return@mapNotNull null
             val status = when {
                 sector.oneSided -> "单侧"
-                sector.blocks.any { it.status == DiffStatus.CHANGED } -> "存在变化"
+                sector.blocks.any { it.status == DiffStatus.CHANGED } ||
+                    sector.acChanged || sector.keyChanged || sector.acVerdictChanged == true -> "存在变化"
                 sector.blocks.any { it.status == DiffStatus.UNKNOWN } || sector.trailerStatus == DiffStatus.UNKNOWN -> "证据未知"
                 else -> "无变化"
             }

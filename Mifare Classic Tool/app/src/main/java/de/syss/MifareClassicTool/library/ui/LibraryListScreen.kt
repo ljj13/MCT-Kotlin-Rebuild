@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -96,6 +97,8 @@ class LibraryActivity : BasicActivity() {
 private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val state by vm.state.collectAsStateWithLifecycle()
+    val ops: LibraryBatchViewModel = viewModel()
+    val opState by ops.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var showNewDialog by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
@@ -104,9 +107,19 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
     var showIntegrity by remember { mutableStateOf(false) }
     var integrity by remember { mutableStateOf<LibraryViewModel.IntegrityReport?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
+    var showAdvanced by remember { mutableStateOf(false) }
+    var showRename by remember { mutableStateOf(false) }
+    var showTags by remember { mutableStateOf(false) }
+    var showNotes by remember { mutableStateOf(false) }
+    var confirmBatchTrash by remember { mutableStateOf(false) }
+    var confirmDuplicateTrash by remember { mutableStateOf(false) }
+    var confirmSingleTrash by remember { mutableStateOf<CardListItem?>(null) }
 
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) vm.importFromUri(uri, queryDisplayName(context, uri))
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) ops.reviewImportUris(uris)
+    }
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) ops.exportSelectedTo(uri)
     }
 
     LaunchedEffect(state.message) {
@@ -121,54 +134,95 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
             vm.showError(null)
         }
     }
+    LaunchedEffect(opState.message) {
+        opState.message?.let {
+            snackbar.showSnackbar(it)
+            ops.showMessage(null)
+        }
+    }
+    LaunchedEffect(opState.error) {
+        opState.error?.let {
+            snackbar.showSnackbar(it)
+            ops.showError(null)
+        }
+    }
+    LaunchedEffect(opState.operation?.running, opState.operation?.summary) {
+        if (opState.operation?.running == false) vm.refreshStats()
+    }
+    val selectedCount = state.allItems.count { it.card.id in opState.selectedIds }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text("卡片资料库") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("返回") } },
+                title = {
+                    Text(
+                        if (opState.selectionMode) "已选择 $selectedCount 项" else "卡片资料库",
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                },
+                navigationIcon = {
+                    TextButton(onClick = {
+                        if (opState.selectionMode) ops.exitSelectionMode() else onBack()
+                    }) { Text(if (opState.selectionMode) "完成" else "返回") }
+                },
                 actions = {
-                    TextButton(onClick = { vm.toggleGrid() }) {
-                        Text(if (state.gridMode) "列表" else "网格")
-                    }
-                    Box {
-                        TextButton(onClick = { menuExpanded = true }) { Text("更多") }
-                        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                            DropdownMenuItem(text = { Text("从文件导入") }, onClick = {
-                                menuExpanded = false
-                                importLauncher.launch(arrayOf("*/*"))
-                            })
-                            DropdownMenuItem(text = { Text("迁入旧 Dump 文件") }, onClick = {
-                                menuExpanded = false
-                                LegacyImportActivity.start(context)
-                            })
-                            DropdownMenuItem(text = { Text("回收站") }, onClick = {
-                                menuExpanded = false
-                                TrashActivity.start(context)
-                            })
-                            DropdownMenuItem(text = { Text("备份与恢复") }, onClick = {
-                                menuExpanded = false
-                                BackupActivity.start(context)
-                            })
-                            DropdownMenuItem(text = { Text("完整性检查") }, onClick = {
-                                menuExpanded = false
-                                vm.checkIntegrity { report ->
-                                    integrity = report
-                                    showIntegrity = true
-                                }
-                            })
-                            DropdownMenuItem(text = { Text("新建卡片") }, onClick = {
-                                menuExpanded = false
-                                showNewDialog = true
-                            })
+                    if (opState.selectionMode) {
+                        TextButton(onClick = { ops.selectAllVisible(state.visibleItems.map { it.card.id }) }) { Text("全选") }
+                        TextButton(onClick = { ops.invertVisibleSelection(state.visibleItems.map { it.card.id }) }) { Text("反选") }
+                    } else {
+                        TextButton(onClick = { vm.toggleGrid() }) {
+                            Text(if (state.gridMode) "列表" else "网格")
+                        }
+                        TextButton(onClick = { ops.enterSelectionMode() }) { Text("多选") }
+                        Box {
+                            TextButton(onClick = { menuExpanded = true }) { Text("更多") }
+                            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                DropdownMenuItem(text = { Text("批量导入文件") }, onClick = {
+                                    menuExpanded = false
+                                    importLauncher.launch(arrayOf("*/*"))
+                                })
+                                DropdownMenuItem(text = { Text("查找重复文件") }, onClick = {
+                                    menuExpanded = false
+                                    ops.scanDuplicates()
+                                })
+                                DropdownMenuItem(text = { Text("分析与报告中心") }, onClick = {
+                                    menuExpanded = false
+                                    LibraryAnalysisActivity.start(context)
+                                })
+                                DropdownMenuItem(text = { Text("迁入旧 Dump 文件") }, onClick = {
+                                    menuExpanded = false
+                                    LegacyImportActivity.start(context)
+                                })
+                                DropdownMenuItem(text = { Text("回收站") }, onClick = {
+                                    menuExpanded = false
+                                    TrashActivity.start(context)
+                                })
+                                DropdownMenuItem(text = { Text("备份与恢复") }, onClick = {
+                                    menuExpanded = false
+                                    BackupActivity.start(context)
+                                })
+                                DropdownMenuItem(text = { Text("完整性检查") }, onClick = {
+                                    menuExpanded = false
+                                    vm.checkIntegrity { report ->
+                                        integrity = report
+                                        showIntegrity = true
+                                    }
+                                })
+                                DropdownMenuItem(text = { Text("新建卡片") }, onClick = {
+                                    menuExpanded = false
+                                    showNewDialog = true
+                                })
+                            }
                         }
                     }
                 }
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showNewDialog = true }) { Text("＋", fontSize = 24.sp) }
+            if (!opState.selectionMode) {
+                FloatingActionButton(onClick = { showNewDialog = true }) { Text("＋", fontSize = 24.sp) }
+            }
         }
     ) { padding ->
         Column(
@@ -193,8 +247,22 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
                 onType = { showTypeMenu = true },
                 onFolder = { showFolderMenu = true },
                 onClear = { vm.clearFilters() },
+                onAdvanced = { showAdvanced = true },
                 active = state.filter.isActive
             )
+            if (opState.selectionMode) {
+                BatchActionBar(
+                    selectedCount = selectedCount,
+                    onRename = { showRename = true },
+                    onTags = { showTags = true },
+                    onNotes = { showNotes = true },
+                    onExport = {
+                        exportLauncher.launch("mct-library-export-${java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.zip")
+                    },
+                    onTrash = { confirmBatchTrash = true },
+                    onClear = { ops.clearSelection() }
+                )
+            }
 
             state.stats?.let { stats ->
                 Text(
@@ -221,16 +289,25 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     gridItems(state.visibleItems, key = { it.card.id }) { item ->
-                        GridCard(item, onOpen = { CardDetailActivity.start(context, item.card.id) })
+                        GridCard(
+                            item = item,
+                            selectionMode = opState.selectionMode,
+                            selected = item.card.id in opState.selectedIds,
+                            onOpen = { CardDetailActivity.start(context, item.card.id) },
+                            onToggle = { ops.toggleSelection(item.card.id) }
+                        )
                     }
                 }
                 else -> LazyColumn(contentPadding = PaddingValues(12.dp)) {
                     items(state.visibleItems, key = { it.card.id }) { item ->
                         CardRow(
                             item = item,
+                            selectionMode = opState.selectionMode,
+                            selected = item.card.id in opState.selectedIds,
+                            onToggle = { ops.toggleSelection(item.card.id) },
                             onOpen = { CardDetailActivity.start(context, item.card.id) },
                             onFavorite = { vm.toggleFavorite(item.card.id, !item.card.isFavorite) },
-                            onTrash = { vm.moveToTrash(item.card.id) }
+                            onTrash = { confirmSingleTrash = item }
                         )
                     }
                 }
@@ -292,6 +369,115 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
             }
         )
     }
+    if (showAdvanced) {
+        AdvancedFilterDialog(
+            current = state.filter,
+            tags = state.tags,
+            folders = state.folders,
+            onDismiss = { showAdvanced = false },
+            onApply = {
+                vm.setFilter(it)
+                showAdvanced = false
+            }
+        )
+    }
+    if (showRename) {
+        BatchRenameDialog(
+            selectedNames = state.allItems.filter { it.card.id in opState.selectedIds }.map { it.card.name },
+            onDismiss = { showRename = false },
+            onConfirm = { pattern, start, padding ->
+                showRename = false
+                ops.renameSelected(pattern, start, padding)
+            }
+        )
+    }
+    if (showTags) {
+        BatchTagsDialog(
+            existingTags = state.tags.map { it.name },
+            onDismiss = { showTags = false },
+            onConfirm = { names, mode ->
+                showTags = false
+                ops.applyTagsSelected(names, mode)
+            }
+        )
+    }
+    if (showNotes) {
+        BatchNotesDialog(
+            onDismiss = { showNotes = false },
+            onConfirm = { text, mode ->
+                showNotes = false
+                ops.applyNotesSelected(text, mode)
+            }
+        )
+    }
+    if (confirmSingleTrash != null) {
+        val target = confirmSingleTrash!!
+        AlertDialog(
+            onDismissRequest = { confirmSingleTrash = null },
+            title = { Text("移入回收站？") },
+            text = { Text("将「${target.card.name}」移入回收站？此操作不会立即删除本地快照，可稍后从回收站恢复。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSingleTrash = null
+                    vm.moveToTrash(target.card.id)
+                }) { Text("确认移入") }
+            },
+            dismissButton = { TextButton(onClick = { confirmSingleTrash = null }) { Text("取消") } }
+        )
+    }
+    if (confirmBatchTrash) {
+        ConfirmTrashDialog(
+            title = "将所选资料移入回收站？",
+            message = "将把已选择的 $selectedCount 项资料移入回收站。其快照文件不会立即删除，可稍后从回收站恢复。",
+            confirmLabel = "确认移入（$selectedCount）",
+            onDismiss = { confirmBatchTrash = false },
+            onConfirm = {
+                confirmBatchTrash = false
+                ops.moveSelectedToTrash()
+            }
+        )
+    }
+    if (confirmDuplicateTrash) {
+        val dup = opState.duplicateState
+        val selectedSnapshots = dup?.selectedSnapshotIds.orEmpty()
+        val cardsAffected = dup?.groups.orEmpty().flatMap { it.occurrences }
+            .filter { it.snapshotId in selectedSnapshots }.map { it.cardId }.distinct().size
+        ConfirmTrashDialog(
+            title = "仅将已勾选的副本移入回收站？",
+            message = "你已明确勾选 ${selectedSnapshots.size} 个副本，涉及 $cardsAffected 条资料。未勾选的副本不会受到影响，系统不会替你挑选“保留项”。移入回收站后可恢复。",
+            confirmLabel = "确认移入（$cardsAffected 条资料）",
+            onDismiss = { confirmDuplicateTrash = false },
+            onConfirm = {
+                confirmDuplicateTrash = false
+                ops.moveSelectedDuplicatesToTrash()
+            }
+        )
+    }
+    opState.operation?.let { op ->
+        OperationDialog(
+            operation = op,
+            onCancel = { ops.cancelActive() },
+            onDismiss = { ops.dismissOperation() }
+        )
+    }
+    opState.importState?.let { review ->
+        ImportReviewDialog(
+            state = review,
+            onDismiss = { ops.dismissImportReview() },
+            onCancel = { ops.cancelActive() },
+            onConfirm = { selected -> ops.confirmImport(selected) }
+        )
+    }
+    opState.duplicateState?.let { duplicates ->
+        DuplicateDialog(
+            state = duplicates,
+            onToggle = { ops.toggleDuplicateSelection(it) },
+            onClearSelection = { ops.clearDuplicateSelection() },
+            onMoveSelected = { confirmDuplicateTrash = true },
+            onDismiss = { ops.dismissDuplicates() },
+            onCancelScan = { ops.cancelActive() }
+        )
+    }
 }
 
 @Composable
@@ -302,6 +488,7 @@ private fun FilterRow(
     onType: () -> Unit,
     onFolder: () -> Unit,
     onClear: () -> Unit,
+    onAdvanced: () -> Unit,
     active: Boolean
 ) {
     Row(
@@ -319,6 +506,7 @@ private fun FilterRow(
         AssistChip(onClick = onFolder, label = { Text("分组") })
         AssistChip(onClick = onType, label = { Text("卡型") })
         AssistChip(onClick = onSort, label = { Text(filter.sort.label) })
+        AssistChip(onClick = onAdvanced, label = { Text(if (filter.activeConditionCount > 0) "高级筛选 (${filter.activeConditionCount})" else "高级筛选") })
         if (active) {
             TextButton(onClick = onClear) { Text("清除筛选") }
         }
@@ -328,6 +516,9 @@ private fun FilterRow(
 @Composable
 private fun CardRow(
     item: CardListItem,
+    selectionMode: Boolean,
+    selected: Boolean,
+    onToggle: () -> Unit,
     onOpen: () -> Unit,
     onFavorite: () -> Unit,
     onTrash: () -> Unit
@@ -335,11 +526,15 @@ private fun CardRow(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = 4.dp)
+            .then(if (selectionMode) Modifier.clickable(onClick = onToggle) else Modifier),
         shape = RoundedCornerShape(18.dp)
     ) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selectionMode) {
+                    Checkbox(checked = selected, onCheckedChange = { onToggle() })
+                }
                 Column(Modifier.weight(1f)) {
                     Text(
                         item.card.name,
@@ -354,8 +549,10 @@ private fun CardRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                TextButton(onClick = onFavorite) {
-                    Text(if (item.card.isFavorite) "★" else "☆", fontSize = 18.sp)
+                if (!selectionMode) {
+                    TextButton(onClick = onFavorite) {
+                        Text(if (item.card.isFavorite) "★" else "☆", fontSize = 18.sp)
+                    }
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -373,8 +570,10 @@ private fun CardRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onOpen) { Text("打开") }
-                TextButton(onClick = onTrash) { Text("移入回收站") }
+                if (!selectionMode) {
+                    TextButton(onClick = onOpen) { Text("打开") }
+                    TextButton(onClick = onTrash) { Text("移入回收站") }
+                }
             }
         }
     }
@@ -392,22 +591,34 @@ internal fun LibraryChip(text: String) {
 }
 
 @Composable
-private fun GridCard(item: CardListItem, onOpen: () -> Unit) {
+private fun GridCard(
+    item: CardListItem,
+    selectionMode: Boolean,
+    selected: Boolean,
+    onOpen: () -> Unit,
+    onToggle: () -> Unit
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .height(132.dp)
-            .clickable(onClick = onOpen),
+            .clickable(onClick = if (selectionMode) onToggle else onOpen),
         shape = RoundedCornerShape(20.dp)
     ) {
         Column(Modifier.padding(12.dp)) {
-            Text(
-                item.card.name,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.Top) {
+                if (selectionMode) {
+                    Checkbox(checked = selected, onCheckedChange = { onToggle() })
+                }
+                Text(
+                    item.card.name,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             Spacer(Modifier.height(4.dp))
             Text(
                 CardType.fromName(item.card.cardType).capacitySummary(item.card.sectorCount),
@@ -419,9 +630,36 @@ private fun GridCard(item: CardListItem, onOpen: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${item.snapshotCount} 版本", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.weight(1f))
-                if (item.card.isFavorite) Text("★", fontSize = 14.sp)
+                if (item.card.isFavorite && !selectionMode) Text("★", fontSize = 14.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun BatchActionBar(
+    selectedCount: Int,
+    onRename: () -> Unit,
+    onTags: () -> Unit,
+    onNotes: () -> Unit,
+    onExport: () -> Unit,
+    onTrash: () -> Unit,
+    onClear: () -> Unit
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TextButton(onClick = onRename, enabled = selectedCount > 0) { Text("批量重命名") }
+        TextButton(onClick = onTags, enabled = selectedCount > 0) { Text("标签") }
+        TextButton(onClick = onNotes, enabled = selectedCount > 0) { Text("备注") }
+        TextButton(onClick = onExport, enabled = selectedCount > 0) { Text("导出 ZIP") }
+        TextButton(onClick = onTrash, enabled = selectedCount > 0) { Text("移入回收站", color = MaterialTheme.colorScheme.error) }
+        TextButton(onClick = onClear, enabled = selectedCount > 0) { Text("清空选择") }
     }
 }
 
