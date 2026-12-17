@@ -1,11 +1,11 @@
-# MCT Kotlin v1.3.0 (4.3.1) Release Checksums
-# Generated: 2026-12-17 16:26:19 +08:00
+# MCT Kotlin v1.4.0 (4.3.1) Compatibility & Performance Release Checksums
+# Generated: 2026-12-17 23:17:12 +08:00
 # ApplicationId: de.syss.MifareClassicTool
-# VersionCode: 81
-# VersionName: 1.3.0
+# VersionCode: 82
+# VersionName: 1.4.0
 # MinSdk: 21 (Android 5.0)
 # TargetSdk: 35 (Android 15)
 # CompileSdk: 35
 # Signer Certificate SHA-256: 1B5DA72B57859771A75175E64D825472075FC6016AE6C18F1BA5CEDEA4769104
 
-702E2E6C18E3B329399A2F3C5CE1B70EF1BEF2783C26C2940B436A81348CC1CB  MCT-Kotlin-v1.3.0.apk
+536690DF19F52E963131CCD338EE08168B8024153981AE8F6D1084F95D322AFB  MCT-Kotlin-v1.4.0.apk

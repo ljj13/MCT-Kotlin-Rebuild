@@ -1,6 +1,6 @@
 # MIFARE Classic Tool — Kotlin Rebuild
 
-[![Version](https://img.shields.io/badge/version-v1.4.0%20RC-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
+[![Version](https://img.shields.io/badge/version-v1.4.0-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE.txt)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.2.10-purple.svg)](https://kotlinlang.org)
 [![Compose Material 3](https://img.shields.io/badge/UI-Compose%20Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
@@ -58,23 +58,42 @@ An Android NFC app for reading, writing and analyzing MIFARE Classic RFID tags �
 - Duplicate detection is advisory only (SHA-256 metadata); suspected duplicates are never deleted
   automatically, and every delete or purge requires an explicit confirmation.
 
-**Compatibility & performance** (`v1.4.0` release candidate)
+**Compatibility & performance** (`v1.4.0`, latest stable)
 
-- SQL-aggregated library summaries and direct conditional snapshot renames reduce batch rename and
-  large-library overhead; path canonicalization and hexadecimal encoding avoid repeated allocations.
-- Draft persistence moved off the main-thread `onCleared` path; lifecycle-unbounded ViewModels no
-  longer retain Activity contexts through lazy repository getters. Drafts now use atomic replacement
-  with recovery tests for interrupted writes, corrupt entries and external source changes.
-- Android 12+ exported rules tightened, NFC hardware marked optional, launcher monochrome layer
-  added, backup extraction rules declared, and HCE diagnostics remain Debug-only.
-- Additional Simplified Chinese, Traditional Chinese and English resources cover editor, Diff 2.0,
-  HCE diagnostics, library detail/backup/trash/import/compare dialogs and sanitized report bodies.
-- Final candidate checks: 222 JVM tests, 86 Android instrumentation tests on API 36, and
-  representative launch/SAF/tool checks on API 21, 23, 29, 31, 35 and 36. Lint is 0 errors /
-  91 warnings; Release R8 remains deferred.
-- Unreleased candidate: version `1.4.0` (`82`), not yet merged to `master` or published as a
-  GitHub Release; production signing is handed off to the Windows signing environment. See
-  `TASK_REPORT.md` for measured results and remaining limitations.
+- **Faster batch work:** SQL-aggregated library summaries and direct conditional snapshot renames
+  reduce batch overhead; path canonicalization is reused and SHA-256 hexadecimal encoding avoids
+  repeated allocations. In the same Android 16 software-rendered emulator A/B comparison
+  (synthetic data, Debug instrumentation), the 1,000-item batch workflow median fell from 44.0 s
+  to 34.4 s — about **22% less** — with batch rename down about 20% and missing-file scanning
+  down about 41%. These are emulator observations, not a physical-device SLA or a promise of
+  uniform gains on every device.
+- **Durable encrypted backups:** after closing the ZIP, the archive is synced through a fresh file
+  descriptor instead of the already-closed stream. This fixes the device-side
+  `SyncFailedException` on backup creation; cancellation/error propagation is preserved and a
+  JVM regression test was added.
+- **Stronger editor draft protection:** persistence moved off the main-thread `onCleared` path
+  into a bounded application coroutine, and drafts use atomic temporary-file replacement that
+  keeps the previous valid draft if an interrupted write fails. Tests cover interrupted writes,
+  corrupt drafts, expiration cleanup and external source changes; force-stop recovery was
+  verified on the emulator.
+- **Compatibility & small screens:** Android 12+ exported rules tightened, NFC marked optional,
+  backup extraction rules declared, monochrome launcher layer added; API 23 Compose test viewport
+  assumptions and a real small-screen KeyMap layout bug were fixed. HCE diagnostics remain
+  Debug-only, and no NFC core logic was changed.
+- **Enhanced trilingual support:** Simplified Chinese, Traditional Chinese and English resources
+  were expanded for library detail/backup/trash/import/compare, Professional Editor, Diff 2.0,
+  HCE diagnostics and sanitized report bodies (288 new keys per locale plus report strings);
+  English defaults that accidentally contained Chinese were corrected.
+- **Final verification:** 27 JVM suites / 223 tests pass; API 36 instrumentation 86/86; API 23
+  full run 86/86 on the layout-fix commit and 9/9 targeted checks on final `a8fcfd5`;
+  representative API 21/23/29/31/35/36 checks pass. Lint is 0 errors / 91 warnings, down 67 from
+  158; Release R8 remains deferred (`minifyEnabled=false`).
+- **Upgrade compatibility:** Room schema v2 and `.mctbackup` format version 1 are unchanged.
+  Emulator verification confirmed identical library database/snapshot hashes across the official
+  v1.3.0 → signed v1.4.0 in-place upgrade, restoring a v1.3 encrypted backup with v1.4, v1.4
+  backup round-trip, and editor draft recovery after force-stop.
+- **Published stable release:** version `1.4.0` (`82`), tag `v1.4.0`, signed production APK
+  `MCT-Kotlin-v1.4.0.apk`. See `TASK_REPORT.md` for measured results, evidence and limitations.
 
 **Professional Editor** (`v1.2.0`)
 
@@ -117,8 +136,8 @@ Grab the latest APK from [Releases](https://github.com/ljj13/MCT-Kotlin-Rebuild/
 
 | Version | versionCode | Notes |
 |---|---|---|
-| **v1.4.0 RC** | 82 | Compatibility & performance candidate (not yet published) |
-| **v1.3.0** | 81 | File management & Analysis Center: batch workflows, duplicate/integrity checks, local analysis, sanitized reports (latest stable release) |
+| **v1.4.0** | 82 | **Latest stable** — Compatibility & Performance: faster batch rename/integrity scanning, encrypted-backup write fix, editor draft protection, older-Android/small-screen fixes, trilingual support |
+| **v1.3.0** | 81 | Previous stable — File management & Analysis Center: batch workflows, duplicate/integrity checks, local analysis, sanitized reports |
 | v1.2.0 | 80 | Professional Editor: document model, undo/redo, draft recovery, Data Inspector, Diff 2.0, library round-trip |
 | **v1.1.0** | 79 | Card Library: local card records, immutable history, encrypted backup |
 | v1.0.2 | 77 | Home status card productization |
@@ -130,7 +149,7 @@ Grab the latest APK from [Releases](https://github.com/ljj13/MCT-Kotlin-Rebuild/
   See [compatible](docs/COMPATIBLE_DEVICES.md) / [incompatible](docs/INCOMPATIBLE_DEVICES.md) lists.
 - Release APKs are signed with the project key; verify `SHA256SUMS.txt` and the certificate
   `1B:5D:A7:2B:...` before installing.
-- v1.3.0 is latest on the [v1.3.0 release page](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.3.0).
+- v1.4.0 is latest on the [v1.4.0 release page](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.4.0).
 
 An experimental **HCE frame diagnosis** screen exists in **Debug builds only** (used to prove why a
 phone cannot emulate MIFARE Classic). It is stripped from release builds — see [docs/experiment](docs/experiment).
@@ -205,8 +224,12 @@ Signing setup is documented in [docs/build/BUILD_SIGNING_GUIDE.md](docs/build/BU
   but have not been walked through on a physical device by hand yet.
 - Data Inspector masking is based on manufacturer-block UID and trailer key positions; it may mask more
   than necessary, never less.
-- Performance benchmarks use synthetic data on the JVM (1K/4K); no on-device profile or Compose frame
-  timing has been measured.
+- v1.4.0 performance figures come from A/B runs with synthetic data on a software-rendered Android 16
+  emulator (Debug instrumentation). They are trend evidence, not a physical-device or low-end-device
+  SLA; startup was essentially unchanged and is not claimed as a speedup.
+- Compose recomposition counts, Diff 2.0 large-file rendering, comprehensive frame-rate parity and
+  large-file export peak memory were not measured exhaustively. Lower-API coverage is a representative
+  matrix, not every path on every Android release, and no physical NFC/write-card matrix is claimed.
 
 ---
 

@@ -1,6 +1,6 @@
 # MIFARE Classic Tool — Kotlin 重建版
 
-[![Version](https://img.shields.io/badge/version-v1.4.0%20RC-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
+[![Version](https://img.shields.io/badge/version-v1.4.0-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE.txt)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.2.10-purple.svg)](https://kotlinlang.org)
 [![Compose Material 3](https://img.shields.io/badge/UI-Compose%20Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
@@ -58,20 +58,33 @@
   HTML / PDF / Markdown / JSON 导出；报告默认脱敏，不包含原始凭据、完整 UID 或密钥，且不上传。
 - SHA-256 重复检测仅作提示，绝不自动删除疑似重复文件。
 
-**兼容性与性能**（`v1.4.0` 发布候选）
+**兼容性与性能**（`v1.4.0`，最新正式稳定版）
 
-- 资料库摘要改用 SQL 聚合，活动快照批量重命名改为带条件的直接更新；路径规范化与十六进制编码
-  减少重复分配，规模基准中批量重命名中位耗时下降约 20%–34%。
-- 草稿持久化移出 `onCleared` 主线程路径；生命周期不受限的 ViewModel 不再通过 lazy Repository
-  持有 Activity Context。草稿改为原子替换，并增加写入中断保留旧版、损坏草稿和源文件外部修改恢复测试。
-- 收紧 Android 12+ exported 规则、NFC 硬件标记为可选、补充单色启动图标及备份排除规则；
-  HCE 诊断继续仅在 Debug 变体保留。
-- 补充专业编辑器、Diff 2.0、HCE 诊断、资料库详情/备份/回收站/迁入/比对对话框及脱敏报告正文的
-  简体中文、繁体中文与英文资源。
-- 最终候选检查：JVM 222 项、API 36 Android instrumentation 86 项；并在 API 21、23、29、31、35、36
-  完成代表性启动、SAF 或工具检查。Lint 为 0 errors / 91 warnings；Release R8 维持暂缓。
-- 当前为未发布候选：版本 `1.4.0`（`82`），尚未合并 `master` 或发布 GitHub Release。实测数据、
-  回归结果与遗留限制见 `TASK_REPORT.md`；正式签名交接至 Windows 签名环境。
+- **批量处理提速**：资料库摘要改用 SQL 聚合，活动快照批量重命名改为带条件的单条直接更新；
+  路径规范化结果复用，SHA-256 十六进制编码减少重复分配。同一 Android 16 软件渲染模拟器、
+  合成数据、Debug instrumentation 的 A/B 对照中，1000 条资料批量工作流中位总耗时由 44.0 s
+  降至 34.4 s（约减少 **22%**）；批量重命名中位耗时约减少 20%，缺失文件扫描约减少 41%。
+  以上是模拟器观察结果，不等同真机或低端设备 SLA，也不宣称所有设备统一获得同等收益。
+- **修复加密备份写入失败**：关闭 ZIP 后改用新的文件描述符同步归档，不再对已关闭旧流执行同步，
+  修复设备端创建加密备份时的 `SyncFailedException`；保留取消传播与错误封装，并新增 JVM 回归测试。
+- **改善编辑器草稿保护**：草稿写盘移出 `onCleared` 主线程路径，改由受控应用级协程执行；草稿以
+  临时文件原子替换，写入中断或失败时保留上一份有效草稿。测试覆盖中断写入、损坏草稿隔离、过期
+  清理与源文件外部修改；模拟器实测强制停止进程后可恢复草稿。
+- **旧系统兼容与小屏布局**：收紧 Android 12+ exported 规则，NFC 标记为可选，补充备份提取规则
+  与单色启动图标；修复 API 23 的旧 Compose 测试视口假设以及 KeyMap 小屏列表被压缩的真实布局
+  缺陷。HCE 诊断继续仅在 Debug 保留，未改动 NFC 核心。
+- **增强三语支持**：资料库详情/备份/回收站/迁入/比对、专业编辑器、Diff 2.0、HCE 诊断与脱敏
+  报告正文补充简体中文、繁体中文和英文资源（每种语言新增 288 个键，另含报告文案），并修正
+  默认英文资源中误置的中文。
+- **最终验收**：JVM 27 个套件 / 223 项测试全通过；API 36 instrumentation 86/86；API 23 在
+  布局修复提交上全量 86/86，最终提交 `a8fcfd5` 定向回归 9/9；API 21/23/29/31/35/36 代表性
+  运行检查通过。Lint 为 0 errors / 91 warnings，较 v1.3.0 的 158 项减少 67 项；Release R8
+  维持暂缓（`minifyEnabled=false`）。
+- **资料库与升级兼容**：Room schema 仍为 v2，`.mctbackup` 格式版本 1 不变。模拟器实测正式
+  v1.3.0 覆盖升级到正式签名 v1.4.0 前后资料库数据库与快照哈希一致；v1.3 加密备份可由 v1.4
+  恢复，v1.4 加密备份 round-trip 与强制停止后的编辑器草稿恢复均通过。
+- **已发布正式稳定版**：版本 `1.4.0`（`82`），Tag `v1.4.0`，正式签名 APK
+  `MCT-Kotlin-v1.4.0.apk`。实测数据、证据与限制详见 `TASK_REPORT.md`。
 
 **专业编辑器**（`v1.2.0`）
 
@@ -107,8 +120,8 @@
 
 | 版本 | versionCode | 说明 |
 |---|---|---|
-| **v1.4.0 RC** | 82 | 兼容性与性能候选（尚未发布） |
-| **v1.3.0** | 81 | 文件管理与专业分析：批量工作流、重复/完整性检查、本地分析、脱敏报告（最新正式版） |
+| **v1.4.0** | 82 | **最新正式稳定版** — 兼容性与性能：批量重命名与完整性扫描优化、加密备份写入修复、编辑器草稿保护、旧 Android 与小屏兼容、三语支持增强 |
+| **v1.3.0** | 81 | 上一正式版 — 文件管理与专业分析：批量工作流、重复/完整性检查、本地分析、脱敏报告 |
 | v1.2.0 | 80 | 专业编辑器：文档模型、撤销/重做、草稿恢复、Diff 2.0、数据解释、资料库联动 |
 | v1.1.0 | 79 | 卡片资料库：本地记录、不可变历史、加密备份 |
 | v1.0.2 | 77 | 首页状态卡产品化 |
@@ -119,7 +132,7 @@
 - NFC 硬件必须支持 MIFARE Classic，仅有 NFC 功能并不够。参见
   [兼容设备](docs/COMPATIBLE_DEVICES.md) / [不兼容设备](docs/INCOMPATIBLE_DEVICES.md)。
 - 正式包使用项目签名密钥，安装前请核对 `SHA256SUMS.txt` 与证书指纹 `1B:5D:A7:2B:...`。
-- v1.3.0 已发布为 Latest：[v1.3.0 发布页](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.3.0)。
+- v1.4.0 已发布为 Latest：[v1.4.0 发布页](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.4.0)。
 
 ---
 
@@ -187,7 +200,10 @@ cd "Mifare Classic Tool"
 - **未实现应用锁。** 原计划的生物识别/设备凭据锁至今未实现；资料库依赖系统沙箱与应用私有目录保护。
 - 备份导出/恢复与 SAF 路径已由单元测试与模拟器验收覆盖，尚未在真实机型上逐项手工走查。
 - Data Inspector 的敏感字节遮蔽基于厂商块 UID 与 trailer key 位置，可能偏保守（多遮蔽），不会漏遮蔽。
-- 性能基准为纯 JVM 合成数据（1K/4K），未做真机 profile 或 Compose 帧耗时测量。
+- v1.4.0 的性能数据来自软件渲染 Android 16 模拟器上的合成数据 A/B 测试（Debug instrumentation），
+  仅代表模拟器趋势，不等同真机或低端设备 SLA；启动基本持平，不宣称显著提速。
+- 未穷尽测量 Compose 重组计数、Diff 2.0 大文件渲染、全面帧率对比或大文件导出峰值内存；低版本
+  覆盖为代表性矩阵，不宣称每个 Android 版本的全部路径或实体 NFC/写卡矩阵均已验收。
 
 ---
 

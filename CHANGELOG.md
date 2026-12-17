@@ -4,28 +4,59 @@
 
 ---
 
-## [v1.4.0] - UNRELEASED (兼容性与性能, versionCode 82)
+## [v1.4.0] - 2026-12-17 (兼容性与性能, versionCode 82)
 
-> 发布候选（未合并 `master`、未推送、未创建正式 Tag / GitHub Release）。
+> 正式稳定版（`V1_4_0_RELEASED`）：**MCT Kotlin v1.4.0（4.3.1）— Compatibility & Performance**。
+> 本版不新增功能、不修改 NFC 核心、不启用 R8，重点修复数据可靠性问题并降低资料库批量处理开销，
+> 同时完善旧 Android / 小屏兼容与简体中文、繁体中文、英文支持。保持既有资料库、备份与历史升级兼容。
+> 正式发布页：<https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.4.0>。
 
-### 改进
+### 性能
 
-- 资料库列表查询改为 SQL 聚合投影，活动快照批量重命名改为单条条件更新；路径规范化结果缓存，
-  SHA-256 十六进制编码避免重复对象分配。
-- 编辑器退出清理由主线程写盘迁移到受控应用级协程，降低大草稿退出卡顿风险。
-- 草稿存储改为临时文件原子替换；新增中断写入保留旧版、损坏草稿隔离、过期清理与源文件外部修改测试。
-- Diff 2.0 / 分析 ViewModel 去除对 Activity Context 的长期持有；资料库分析与批量任务生命周期收敛。
-- AndroidManifest 补充 `dataExtractionRules`、`fullBackupContent=false`、NFC 可选、移除
-  Activity alias 非法 launchMode，并增加启动图标 monochrome 层。
-- 资料库详情、备份、回收站、迁入/比对对话框，以及专业编辑器、Diff 2.0、HCE 诊断页面补齐
-  英文 / 简体中文 / 繁体中文资源；报告正文按系统 Locale 输出三语。
-- 修正英文默认资源、PendingIntent 安全构造与未引用资源；最终 Lint 为 0 errors / 91 warnings。
+- **1000 条资料批量处理耗时减少约 22%**：同一 Android 16 软件渲染模拟器、合成资料库、Debug
+  instrumentation，v1.3.0 与 v1.4.0 各 3 轮交替 A/B；批量工作流（创建并写入文件 / SHA-256 / DB、
+  列表读取、批量重命名全部、缺失文件扫描）中位总耗时 **44,040 → 34,366 ms（-22.0%）**。
+  同组批量重命名中位耗时 6,241 → 4,962 ms（-20.5%），文件完整性缺失扫描 166 → 98 ms（-41.0%）。
+- n=100 / 500 的合计中位耗时分别减少 18.2% / 21.3%，重命名减少 34.3% / 29.8%；n=500 缺失扫描
+  减少 51.6%。列表读取绝对值小、噪声大（n=100 显示回退），不宣称稳定提速；n=100 缺失扫描仅
+  31 → 24 ms，样本波动大，不单独宣称收益。**以上均为模拟器 A/B 趋势，不是真机或低端设备 SLA，
+  不夸大真机收益；**API 35 启动差异在波动范围内，结论为基本持平，不宣称提速。
+- 批量重命名改为 `CardDao.renameActive` 单条条件更新，只改名称与时间，避免整卡读改写覆盖并发修改；
+  资料库列表改用 SQL 聚合投影，不再加载全部历史快照；路径规范化结果复用，SHA-256 十六进制编码
+  避免逐字节 `String.format` 分配。
 
-### 测试与基准
+### 修复与可靠性
 
-- 仅使用合成数据与模拟器，未触碰实体 NFC；最终 JVM 222 项、API 36 instrumentation 86 项通过，
-  API 21/23/29/31/35/36 完成代表性运行检查。
-- 规模基准、API 矩阵、签名交接与遗留限制见 `TASK_REPORT.md`；版本号 `1.4.0`（82），当前为无正式签名候选。
+- **修复加密备份写入失败**：`BackupArchive` 在 `ZipOutputStream.close()` 已关闭底层流后仍对旧
+  `fileOut.fd` 同步，设备端创建备份时抛出 `SyncFailedException`；现于关闭 ZIP 后通过
+  `FileOutputStream(target, true)` 的新文件描述符 `sync()`，并保留取消传播、失败封装及新增 JVM 回归。
+- **改善专业编辑器草稿保护**：草稿写盘移出 `EditorViewModel.onCleared()` 主线程路径，交给受控
+  应用级协程；草稿以临时文件原子替换，写入中断/失败保留上一份有效草稿，损坏草稿隔离，过期清理
+  仅作用于草稿目录，并检测源文件外部修改/缺失；强制停止进程后可从草稿恢复。
+- 去除生命周期不受限 ViewModel 对 Activity Context 的长期持有，PendingIntent 使用显式可变性安全
+  构造；Diff 2.0 与分析导出请求一次性消费，避免重组/旋转重复触发。
+
+### 兼容性与国际化
+
+- **旧 Android 与小屏布局**：修复 API 23 小屏下旧 Compose 测试视口假设，并修复 KeyMap 创建页真实
+  布局缺陷——整页可滚动、列表保留可视高度，勾选与长列表滚动恢复正常；未删除断言、未改 NFC/写卡
+  业务逻辑。收紧 Android 12+ 导出规则，NFC 标记为可选，声明 `dataExtractionRules`、
+  `fullBackupContent=false`，保留 `allowBackup=false`，补充单色启动图标；HCE 诊断仅保留于 Debug。
+- **增强简体中文、繁体中文及英文支持**：新增 **288 个键 × 3 语言 = 864 条**资源，覆盖资料库
+  详情/备份/回收站/迁入/比对、专业编辑器、Diff 2.0、HCE 诊断；脱敏报告标题、章节、字段、表头、
+  占位符与 HTML/Markdown 正文按 Locale 输出三语；修正默认英文资源误置中文。
+
+### 质量与发布
+
+- **Lint 警告由 158 项降低至 91 项**（0 errors，净减少 67；UnusedResources 清零，未 suppress）。
+- 最终 JVM **27 suites / 223 tests** 全通过；API 36 instrumentation **86/86**；API 23 在布局修复
+  提交上全量 **86/86**、最终提交 `a8fcfd5` 定向回归 **9/9**；API 21/23/29/31/35/36 完成代表性
+  运行检查（合成数据模拟器，不等同实体 NFC/写卡全量验收）。
+- **保持兼容**：Room schema v2、`.mctbackup` 格式版本 1 不变；正式 v1.3.0 覆盖升级至正式签名
+  v1.4.0 前后资料库数据库与快照哈希一致，v1.3 加密备份在 v1.4 恢复、v1.4 加密备份 round-trip、
+  编辑器草稿恢复均实测通过。R8 保持 `minifyEnabled=false` / `shrinkResources=false`（DEFERRED）。
+- 正式签名产物 `MCT-Kotlin-v1.4.0.apk`（版 1.4.0 / 82）复用最终源码 `a8fcfd5` 的已验收签名包，
+  生产证书与历史正式版一致，V1+V2 签名验证通过；发布与下载回验证据见 `TASK_REPORT.md`。
 
 ---
 

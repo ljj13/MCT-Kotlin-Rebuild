@@ -1,12 +1,12 @@
-# MCT Kotlin v1.4.0（4.3.1）— Compatibility & Performance 报告
+# MCT Kotlin v1.4.0（4.3.1）— Compatibility & Performance 正式发布报告
 
-> 最终状态：**V1_4_0_RELEASE_READY**
+> 发布状态：**V1_4_0_RELEASE_IN_PROGRESS**（预发布文档提交；发布与下载回验完成后仅更新本报告记录证据）
 >
-> 候选版本：`versionName=1.4.0`，`versionCode=82`
+> 正式版本：`versionName=1.4.0`，`versionCode=82`，Tag `v1.4.0`
 >
-> 源码分支：`feature/compatibility-performance`（派生于 v1.3.0 `0e17169`，最终源码提交 `a8fcfd5`）
+> 源码：`feature/compatibility-performance`（派生于 v1.3.0 `0e17169`，最终源码提交 `a8fcfd5`），已以 `--no-ff` 合并至 `master`
 >
-> 本报告是 P23 唯一维护的任务报告。未合并 `master`、未推送、未创建 Tag、未发布 GitHub Release。
+> 本报告是 P23 唯一维护的任务报告。发布文档已提交至 `master`；annotated Tag、推送、GitHub Release 与下载回验在文档提交后执行，最终证据仅在发布完成后更新到本报告。
 
 ## 1. 结论摘要
 
@@ -14,7 +14,7 @@
 
 **最终验收结果**：最终源码树 JVM **27 suites / 223 tests 全通过**；API 36 **86/86 instrumentation 全通过**；API 23 在基线对照后修复测试视口与 KeyMap 小屏布局问题，修复提交上全量 **86/86 通过**，最终提交 API 23 定向回归 **9/9 通过**；Lint **0 errors / 91 warnings**（v1.3.0 为 158，本轮峰值 171，最终净减少 67）；正式签名 APK 校验通过且证书与 v1.3.0 一致；v1.3.0→正式 v1.4.0 渠道覆盖升级、v1.3 加密备份→v1.4 恢复、v1.4 加密备份 round-trip、编辑器强制停止后的草稿恢复均已实测通过。R8 保持 DEFERRED。
 
-**交付状态**：已产出正式签名 `dist/release/MCT-Kotlin-v1.4.0.apk` 与 `dist/release/SHA256SUMS.txt`，状态为 **V1_4_0_RELEASE_READY**。本地签名校验使用既有生产证书且未读取/打印/复制凭据；未合并 master、未推送、未创建 Tag、未发布 Release，等待正式发布授权。低版本运行矩阵只代表已列出的 AVD/操作，不等同真机全部 NFC/写卡路径验收。
+**交付状态（预发布文档提交）**：已产出正式签名 `dist/release/MCT-Kotlin-v1.4.0.apk` 与 `dist/release/SHA256SUMS.txt`；完整开发成果（含验收证据和就绪报告）已通过保留历史的合并提交进入 `master`。已核对最终源码及构建配置自签名构建后未变化，因此直接复用已验收的签名产物，不重复签名。README、CHANGELOG、根 `SHA256SUMS.txt` 与本报告已同步为正式发布状态；annotated Tag、推送、GitHub Release 及下载回验在文档提交后执行。本地签名校验使用既有生产证书且未读取/打印/复制凭据；低版本运行矩阵只代表已列出的 AVD/操作，不等同真机全部 NFC/写卡路径验收。
 
 ## 2. P23 阶段完成情况
 
@@ -29,7 +29,8 @@
 | P23.6 依赖、Lint、R8 | 清理完成评估 | Lint 91 warnings，无 suppress/降级；删除确认未引用资源；依赖未盲目升版；R8 保持 DEFERRED |
 | P23.7 数据完整性 | 完成回归与设备端实演 | 含草稿强制停止恢复、加密备份创建/恢复、v1.3 备份→v1.4 恢复、正式签名渠道覆盖升级；另有写出失败/取消、损坏输入、升级事务测试 |
 | P23.8 全量回归 | 完成 | 最终 JVM 223、API 36 instrumentation 86、API 23 全量 86（修复提交）及最终定向 9、Lint、Manifest、性能/内存复测 |
-| P23.9 发布收口 | 完成至 RELEASE_READY | `1.4.0/82`、文档、正式签名 APK、证书与哈希核验、正式渠道升级验证；未合并/推送/Tag/Release |
+| P23.9 发布收口 | 完成至 RELEASE_READY | `1.4.0/82`、正式签名 APK、证书与哈希核验、正式渠道升级验证；随后在获得授权后进入正式发布执行 |
+| P23.10 正式发布 | 进行中 | 已保留历史合并至 `master`，同步正式发布文档；待 annotated Tag、推送、GitHub Release 与下载回验，完成后仅更新本报告 |
 
 ## 3. 主要修复与工程治理
 
@@ -147,18 +148,18 @@ API 23 的四项既有失败为 `DiffToolComposeTest.testDiffToolWithDumpsAndTog
 
 目录：`dist/release/`
 
-| 最终发布候选 | 大小 (bytes) | SHA-256 | 签名 |
+| 最终正式发布 APK | 大小 (bytes) | SHA-256 | 签名 |
 | --- | ---: | --- | --- |
 | `MCT-Kotlin-v1.4.0.apk` | 12,410,634 (11.84 MB) | `536690DF19F52E963131CCD338EE08168B8024153981AE8F6D1084F95D322AFB` | 正式生产密钥 V1+V2 |
 
 - `apksigner verify --verbose --print-certs`：`Verifies`，v1=true、v2=true；DN `CN=MCT Kotlin, OU=Open Source Development, O=MCT Kotlin, L=Shenzhen, ST=Guangdong, C=CN`；证书 SHA-256 `1b5da72b57859771a75175e64d825472075fc6016ae6c18f1ba5cedea4769104`，与历史 `dist/release/MCT-Kotlin-v1.3.0.apk` 完全一致。历史 v1.3.0 文件未改（12,327,898 bytes，`702E2E6C18E3B329399A2F3C5CE1B70EF1BEF2783C26C2940B436A81348CC1CB`）。
 - `aapt2 dump badging/permissions`：包名 `de.syss.MifareClassicTool`，versionName `1.4.0`，versionCode `82`，compileSdk/targetSdk 35、minSdk 21；native-code `arm64-v8a / armeabi-v7a / x86 / x86_64`；仅 `android.permission.NFC` 与 AndroidX `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`。
-- `dist/release/SHA256SUMS.txt` 中 `MCT-Kotlin-v1.4.0.apk` 哈希与重新计算完全匹配；根目录基线 `SHA256SUMS.txt` 和历史 Release 附件未修改。先在 `dist/prerelease/v1.4.0-rc1/` 留存的 Debug 与未签名 RC 仅为本轮历史候选记录，最终交付以本节正式签名包为准。
-- 正式签名 v1.4.0 已通过 API 36 覆盖升级验证（见第 6 节）。未合并 master、未推送、未创建 v1.4 Tag、未发布 GitHub Release；发布授权前保持本地 RELEASE_READY。
+- `dist/release/SHA256SUMS.txt` 中 `MCT-Kotlin-v1.4.0.apk` 哈希与重新计算完全匹配；该文件同时作为 GitHub Release 的校验资产上传。根目录 `SHA256SUMS.txt` 已从 v1.3.0 基线更新为 v1.4.0 正式校验值（82 / 1.4.0 / 正式包哈希 / 生产证书指纹），与 `dist/release` 清单的 APK 哈希一致。先前在 `dist/prerelease/v1.4.0-rc1/` 留存的 Debug 与未签名 RC 仅为历史候选记录，最终交付以本节正式签名包为准，历史 Release 附件未修改。
+- 正式签名 v1.4.0 已通过 API 36 覆盖升级验证（见第 6 节）。最终源码 `a8fcfd5` 之后仅有验收证据与文档提交 `c8162a9`，应用源码、资源、Gradle 构建配置、签名配置及版本号相对签名产物均未变化；因此复用既有正式签名 APK，无需重复构建或重新签名。
 
 ## 8. R8、遗留项与边界
 
 - R8 保持 `minifyEnabled=false`、`shrinkResources=false`，**DEFERRED**：`getIdentifier` 动态资源仍存在于 `AccessConditionScreen.kt:79`、`TagInfoTool.kt:227/231/236`，历史 `shrinkResources` 曾误删 `ac_sector_trailer_*`；本轮没有以牺牲兼容性换取体积冒险，未宣称 R8 验证通过。
 - 依赖未做无验证大版本升级或激进删除；保留历史兼容入口；重复依赖审计有记录但未以删依赖充当成果。
-- 未完成：全应用旧页面文案与 PDF 固定元信息/页脚本地化残余；无障碍焦点/触控全量系统验收；API 25–28/30/32–34 等未列出版本；完整 UI 帧率/Compose 重组/Diff/大文件导出内存矩阵；存储写满/掉电/进程强杀的全链路实机注入；实体 NFC/写卡不要求在模拟器验收。以上为已知边界，不阻断 V1_4_0_RELEASE_READY。
-- 最终源码提交：`a8fcfd5`（其前 `95cb30a`）；基线 `8c77747`，P23.1 提交 `f5b0f78`。源码/报告工作分支 `feature/compatibility-performance`；本地签名门禁分支 `release/v1.4.0` 仅指向 `a8fcfd5`，未推送、未合并。Git 工作区临时测试日志与夹具将在交付前清理，保留原有未跟踪文件；本报告为唯一阶段报告。
+- 未完成：全应用旧页面文案与 PDF 固定元信息/页脚本地化残余；无障碍焦点/触控全量系统验收；API 25–28/30/32–34 等未列出版本；完整 UI 帧率/Compose 重组/Diff/大文件导出内存矩阵；存储写满/掉电/进程强杀的全链路实机注入；实体 NFC/写卡不要求在模拟器验收。以上为已知边界，不阻断 v1.4.0 正式稳定发布。
+- 最终源码提交：`a8fcfd5`（其前 `95cb30a`）；基线 `8c77747`，P23.1 提交 `f5b0f78`。源码/报告工作分支 `feature/compatibility-performance` 指向 `c8162a9`，已通过保留历史的 `--no-ff` 合并进入 `master`（合并提交 `1012c3fa1a0736e77d7b731d9c9e2ec110b505d0`），并未改写既有提交。本地签名门禁分支 `release/v1.4.0` 仅指向 `a8fcfd5`，保留为签名溯源，不推送。Git 工作区临时测试日志与夹具在交付前已清理，保留原有未跟踪文件；本报告为唯一阶段报告。
