@@ -1,6 +1,6 @@
 # MIFARE Classic Tool — Kotlin Rebuild
 
-[![Version](https://img.shields.io/badge/version-v1.5.0--rc1-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
+[![Version](https://img.shields.io/badge/version-v1.5.0-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.5.0)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE.txt)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.2.10-purple.svg)](https://kotlinlang.org)
 [![Compose Material 3](https://img.shields.io/badge/UI-Compose%20Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
@@ -58,7 +58,7 @@ An Android NFC app for reading, writing and analyzing MIFARE Classic RFID tags �
 - Duplicate detection is advisory only (SHA-256 metadata); suspected duplicates are never deleted
   automatically, and every delete or purge requires an explicit confirmation.
 
-**Unified Experience** (`v1.5.0`, release candidate)
+**Unified Experience** (`v1.5.0`, latest stable)
 
 - **One analysis workspace:** a read-only Analysis Center combines M1 diagnostics, sector/block
   structure and evidence counts, file integrity, snapshot history, local batch analysis and the
@@ -80,9 +80,9 @@ An Android NFC app for reading, writing and analyzing MIFARE Classic RFID tags �
 - **Compatibility and guardrails:** Room schema v2, `.mctbackup` v1 and existing dump formats are
   unchanged; NFC read/write core, write-card state machine and access-control behavior are untouched;
   no app lock, database encryption, card emulation or credential-copy feature was added. R8 remains
-  disabled. Candidate validation uses synthetic data on emulators only.
+  disabled. Validation uses synthetic data on emulators only.
 
-**Compatibility & performance** (`v1.4.0`, latest stable)
+**Compatibility & performance** (`v1.4.0`, previous stable)
 
 - **Faster batch work:** SQL-aggregated library summaries and direct conditional snapshot renames
   reduce batch overhead; path canonicalization is reused and SHA-256 hexadecimal encoding avoids
@@ -116,7 +116,7 @@ An Android NFC app for reading, writing and analyzing MIFARE Classic RFID tags �
   Emulator verification confirmed identical library database/snapshot hashes across the official
   v1.3.0 → signed v1.4.0 in-place upgrade, restoring a v1.3 encrypted backup with v1.4, v1.4
   backup round-trip, and editor draft recovery after force-stop.
-- **Published stable release:** version `1.4.0` (`82`), tag `v1.4.0`, signed production APK
+- **Previous stable release:** version `1.4.0` (`82`), tag `v1.4.0`, signed production APK
   `MCT-Kotlin-v1.4.0.apk`. See `TASK_REPORT.md` for measured results, evidence and limitations.
 
 **Professional Editor** (`v1.2.0`)
@@ -160,8 +160,8 @@ Grab the latest APK from [Releases](https://github.com/ljj13/MCT-Kotlin-Rebuild/
 
 | Version | versionCode | Notes |
 |---|---|---|
-| **v1.5.0-rc1** | 83 | **Release candidate** — Unified Experience: integrated Analysis Center, Professional Editor and Diff 2.0 workflows, UI 3.0 navigation/components, trilingual completeness, upgrade compatibility |
-| **v1.4.0** | 82 | Latest published stable — Compatibility & Performance: faster batch rename/integrity scanning, encrypted-backup write fix, editor draft protection, older-Android/small-screen fixes, trilingual support |
+| **v1.5.0** | 83 | **Latest published stable** — Unified Experience: integrated Analysis Center, Professional Editor and Diff 2.0 workflows, UI 3.0 navigation/components, trilingual completeness, upgrade compatibility |
+| **v1.4.0** | 82 | Previous stable — Compatibility & Performance: faster batch rename/integrity scanning, encrypted-backup write fix, editor draft protection, older-Android/small-screen fixes, trilingual support |
 | **v1.3.0** | 81 | Previous stable — File management & Analysis Center: batch workflows, duplicate/integrity checks, local analysis, sanitized reports |
 | v1.2.0 | 80 | Professional Editor: document model, undo/redo, draft recovery, Data Inspector, Diff 2.0, library round-trip |
 | **v1.1.0** | 79 | Card Library: local card records, immutable history, encrypted backup |
@@ -174,8 +174,7 @@ Grab the latest APK from [Releases](https://github.com/ljj13/MCT-Kotlin-Rebuild/
   See [compatible](docs/COMPATIBLE_DEVICES.md) / [incompatible](docs/INCOMPATIBLE_DEVICES.md) lists.
 - Release APKs are signed with the project key; verify `SHA256SUMS.txt` and the certificate
   `1B:5D:A7:2B:...` before installing.
-- v1.4.0 remains the latest published release on the [v1.4.0 release page](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.4.0);
-  v1.5.0 is a signed release **candidate** prepared locally and is not yet published.
+- v1.5.0 is the latest published release on the [v1.5.0 release page](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.5.0).
 
 An experimental **HCE frame diagnosis** screen exists in **Debug builds only** (used to prove why a
 phone cannot emulate MIFARE Classic). It is stripped from release builds — see [docs/experiment](docs/experiment).

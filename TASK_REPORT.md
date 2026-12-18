@@ -1,15 +1,15 @@
-# MCT Kotlin v1.5.0（4.3.1）— Unified Experience 发布候选报告
+# MCT Kotlin v1.5.0（4.3.1）— Unified Experience 正式发布报告
 
 ## 1. 结论摘要
 
-**状态：`V1_5_0_RELEASE_READY`（本地签名 Release Candidate，未正式发布）**
+**状态：`V1_5_0_RELEASE_IN_PROGRESS`（源码已合并、正式产物与发布文档已核验；GitHub Release 发布与发布后回验进行中）**
 
-- 分支：`feature/unified-experience`；开发基线：`master / v1.4.0 / 9cbfafa`。
+- 分支：`master`；开发分支 `feature/unified-experience` 已安全合并；开发基线 `9cbfafa`（v1.4.0）。
 - 版本：`versionName 1.5.0`、`versionCode 83`、`applicationId de.syss.MifareClassicTool`。
 - P24.0–P24.9 已完成统一编辑器、Diff 2.0、分析中心、资料管理联动、UI 3.0、三语补齐、数据兼容与候选构建验证。
 - 最终自动化：JVM **31 suites / 252 tests 全通过**；API 36 **91/91**；API 23 **91/91**；Lint **0 errors / 94 warnings**。
-- 最终候选：签名 Release APK 与 Debug APK 位于 `dist/prerelease/v1.5.0-rc1/`，哈希、签名、Manifest 均已核对。
-- 未合并 `master`、未推送、未创建正式 Tag、未发布 GitHub Release；未修改历史正式 Tag/附件。
+- 正式产物：已核验候选与合并后源码树一致，候选 APK 字节不变复制为 `dist/release/MCT-Kotlin-v1.5.0.apk`；哈希、签名、Manifest 与历史正式密钥一致。
+- 已合并 `master`；正式 Tag、推送、GitHub Release 与附件上传按发布步骤执行；未修改历史正式 Tag/附件。
 - 未修改 NFC 读写核心、写卡状态机、凭据复制/卡模拟、访问控制；未新增应用锁、数据库静态加密或安全中心；R8 仍关闭。
 - 全部设备侧验收均使用合成数据与 Android 模拟器，不包含实体设备/真实标签结果。
 
@@ -101,7 +101,7 @@
 
 - `.\gradlew.bat :app:lintDebug --offline --console=plain --rerun-tasks`：**0 errors / 94 warnings**。
   - 分类：PluralsCandidate 65、UseKtx 18、DiscouragedApi 4、TypographyDashes 4、AppBundleLocaleChanges 1、AndroidGradlePluginVersion 1、IconDuplicates 1。
-  - 相对 v1.4.0 基线 91 warnings 增加 3 条，均为非阻断资源/国际化提示；未新增 error，未添加 suppress 掩盖。
+  - 相对 v1.4.0 基线 91 warnings 增加 3 条：`ui/LocalizedContext.kt:24` 的 `AppBundleLocaleChanges`（已用 locale-aware context 显式切换语言，APK 内置全部语言且不使用 Play 语言分包，非阻断）与 `res/values/strings_p24.xml:213-214` 两条 `PluralsCandidate`（单复数语法建议，非功能缺陷）；未新增 error，未添加 suppress 掩盖。
 - Debug/Release Manifest：包名 `de.syss.MifareClassicTool`、versionCode 83、versionName 1.5.0、minSdk 21、targetSdk/compileSdk 35；NFC 为可选特性；Debug 专属 HCE 诊断未进入 Release；R8 未启用。
 - 证据：`lint-final.txt`、`lint-results-debug.xml`、`debug-build-final.log`、`release-build-final.log`、`artifact-verification.txt`。
 
@@ -109,7 +109,7 @@
 
 ### 5.1 v1.4.0 → v1.5.0 覆盖升级
 
-- 官方 v1.4.0（82）在目标 locale 形成稳定 baseline 后，覆盖安装最终签名 v1.5.0-rc1（83）并首次冷启动。
+- 官方 v1.4.0（82）在目标 locale 形成稳定 baseline 后，覆盖安装最终签名 v1.5.0（83，与候选包字节一致）并首次冷启动。
 - 主数据库 `card-library.db` SHA-256 `bfaef8fac18709034d1b023086575733ab2f5ba0628478989b5e704180ca2513` 保持不变。
 - 快照 dump SHA-256 `0bb962af5d4b58c52799000eee455fc8628f5ae614b791603fc1428e253fbfbe` 保持不变。
 - 升级前后逻辑 SQLite dump 均为 3502 bytes、SHA-256 `698a26669d4c4731943ed8dcaff4a4cfeaca7e530a97838443885e7c3c697002`，user_version=2，cards=1/snapshots=1，逐字节逻辑一致。
@@ -129,6 +129,7 @@
   - n=100：create+file+SHA+DB 2368 ms，list 43 ms，rename 304 ms，missing scan 22 ms，总计 **2903 ms**；
   - n=500：10055 + 65 + 1042 + 88，总计 **11354 ms**；
   - n=1000：19527 + 112 + 2119 + 187，总计 **22076 ms**；列表前后 PSS 约 235 MB、Java heap 约 8.7→10 MB。
+- 分项之和分别为 2737 / 11250 / 21945 ms，与 `total_ms` 的差额分别为 166 / 104 / 131 ms。对照 `LibraryScaleInstrumentedTest.kt:56-98`，`total_ms` 从计时开始覆盖到结束，但分项未计入强制 GC、PSS/heap 采样、断言与时钟/调度间隙；差额不是测量篡改，不外推为新增功能耗时。
 - 证据：`docs/evidence/p24/perf-regression.txt`。本轮未做新的 v1.4/v1.5 交替 A/B，故不宣称额外百分比提速；既有 SQL 聚合与条件更新优化保留。
 - 以上为模拟器趋势，不是真机或低端设备 SLA。
 
@@ -143,27 +144,30 @@
   `Starting 0 tests`，未采集到任何实体设备测试结果；此后所有安装、仪器测试与截图操作均显式
   绑定模拟器 `emulator-5554`（API 36）或 `emulator-5556`（API 23）。
 
-## 7. 候选产物与签名校验
+## 7. 正式产物与签名校验
 
 | 产物 | 大小 | SHA-256 | 签名 |
 |---|---:|---|---|
-| `dist/prerelease/v1.5.0-rc1/MCT-Kotlin-v1.5.0-release-candidate.apk` | 12,617,878 bytes | `F91280775E666A782BF93C5A800CC07AEB585169D5FA72F2F599F1F9E62AEBE8` | APK v1 + v2 验证通过 |
+| `dist/release/MCT-Kotlin-v1.5.0.apk`（正式发布，候选字节复制） | 12,617,878 bytes | `F91280775E666A782BF93C5A800CC07AEB585169D5FA72F2F599F1F9E62AEBE8` | APK v1 + v2 验证通过 |
+| `dist/prerelease/v1.5.0-rc1/MCT-Kotlin-v1.5.0-release-candidate.apk`（核验源） | 12,617,878 bytes | `F91280775E666A782BF93C5A800CC07AEB585169D5FA72F2F599F1F9E62AEBE8` | APK v1 + v2 验证通过 |
 | `dist/prerelease/v1.5.0-rc1/MCT-Kotlin-v1.5.0-debug.apk` | 19,613,775 bytes | `489C8780C2BAA8E7DE199099ACCDAEA204EC63D0CDEA42614412FF97275E46F8` | v1 + v2 |
 
-- Release 证书：`CN=MCT Kotlin, OU=Open Source Development, O=MCT Kotlin, L=Shenzhen, ST=Guangdong, C=CN`；SHA-256 指纹 `1B:5D:A7:2B:57:85:97:71:A7:51:75:E6:4D:82:54:72:07:5F:C6:01:6A:E6:C1:8F:1B:A5:CE:DE:A4:76:91:04`。
+- Release 证书：`CN=MCT Kotlin, OU=Open Source Development, O=MCT Kotlin, L=Shenzhen, ST=Guangdong, C=CN`；SHA-256 指纹 `1B:5D:A7:2B:57:85:97:71:A7:51:75:E6:4D:82:54:72:07:5F:C6:01:6A:E6:C1:8F:1B:A5:CE:DE:A4:76:91:04`；与 v1.4.0 正式包签名证书一致。
 - 包名/版本：`de.syss.MifareClassicTool` / `83` / `1.5.0` / minSdk 21 / targetSdk 35 / compileSdk 35。
-- 候选目录 `dist/prerelease/v1.5.0-rc1/SHA256SUMS.txt` 已写入最终两包哈希；根 `SHA256SUMS.txt` 保留历史 v1.4.0 正式发布记录，未改写为“已发布 v1.5.0”。
+- 根 `SHA256SUMS.txt` 已更新为 v1.5.0 正式附件校验值，将作为 Release 附件与正式 APK 一并上传；历史 v1.4.0 Release 附件不改动。
 - 完整构建、签名、aapt、apksigner 与 Manifest 输出：`docs/evidence/p24/artifact-verification.txt`。
 
 ## 8. Git 状态、边界与遗留
 
-- 开发分支：`feature/unified-experience`；基线 `9cbfafa`（master/v1.4.0）。
-- 交付提交（均在本地分支，不合并/不推送/不打正式 Tag/不发布 Release）：
-  1. `feat(p24): unify editor, diff, analysis and navigation`：P24 源码、资源、测试、版本号；
-  2. `docs(p24): record v1.5.0 release candidate evidence`：README 三语、CHANGELOG、本报告与验收证据。
+- 开发分支：`feature/unified-experience`；基线 `9cbfafa7e6e442b5a9a97ef63698aa2add8f10a8`（master/v1.4.0）。
+- 已保留的开发提交：
+  1. `660c1b7470761f60143df61ce53a1d4322137790` (`feat(p24): unify editor, diff, analysis and navigation`)：P24 源码、资源、测试、版本号；
+  2. `ae2cc2f12fa2d7218b4b2d6eac631fce3d725714` (`docs(p24): record v1.5.0 release candidate evidence`)：README 三语、CHANGELOG、本报告与验收证据；
+  3. `70d07a5df5e69c24d02c265735537792867f7e7a` (`merge: release MCT Kotlin v1.5.0 unified experience`)：`--no-ff` 合并 `feature/unified-experience` 至 `master`。
+- 合并后 `HEAD:Mifare Classic Tool/app` 的 tree 为 `de9becc3258e27c9caf8929ad4ca71386ee30a95`，与候选构建所对应的 `660c1b7` 应用源码、资源和构建配置树一致。
 - 清理后仅保留源码、正式文档和 `docs/evidence/p24/` 证据；不含临时 `.p24-*` 目录/日志、误装调试 APK、崩溃回放日志或过程性截图。
 - 遗留/不纳入：
   - 实体 NFC/写卡与真实硬件兼容需后续在授权实体设备上验收；
   - 旧版 Dump Editor/DiffTool 保留兼容入口，个别历史功能未完全等价，未盲目删除；
-  - 正式发布、合并 `master`、push、GitHub Release/正式 Tag 需单独授权；
+  - 正式发布已按 P24.1 授权执行；发布后仅更新本报告，不移动已经发布的 Tag；
   - 不提前开展 v2.0.0；不新增应用锁/数据库静态加密/安全中心；不修改 NFC 核心或写卡状态机。

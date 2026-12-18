@@ -4,10 +4,10 @@
 
 ---
 
-## [v1.5.0-rc1] - 2026-12-18 (统一体验, versionCode 83)
+## [v1.5.0] - 2026-12-18 (统一体验, versionCode 83)
 
-> 本地签名发布候选（`V1_5_0_RELEASE_READY`）：**MCT Kotlin v1.5.0（4.3.1）— Unified Experience**。
-> 尚未合并 `master`、未推送、未创建正式 Tag 或 GitHub Release；最新已发布稳定版仍为 v1.4.0。
+> 正式稳定版（`V1_5_0_RELEASED`）：**MCT Kotlin v1.5.0（4.3.1）— Unified Experience**，
+> 已发布为 GitHub Latest 正式版（非草稿、非预发行）。
 > 本轮不叠加独立工具，重点整合专业编辑器、Diff 2.0、分析中心与资料管理流程，并统一 UI 3.0
 > 视觉、导航、状态组件和三语文案。Room schema v2、`.mctbackup` v1、既有 dump 格式及 NFC
 > 读写核心保持不变；R8 继续关闭。
@@ -34,33 +34,37 @@
   修复应用内切换语言后 ViewModel/Application Context 仍使用旧 Locale 的问题，统一使用
   locale-aware context；为分析、编辑器与 Diff 增加可保存 UI 状态，避免旋转/重建丢失关键上下文。
 
-### 兼容性、质量与候选验收
+### 兼容性、质量与正式验收
 
 - **最终 JVM**：31 suites / **252 tests** 全部通过（基线 223，新增 29 项 P24 策略、分析模型、
   Diff 解码/导航/报告与 UI 状态测试；未删除既有测试、未弱化断言）。
 - **Android instrumentation**：API 36 **91/91**、API 23 **91/91** 全量通过（基线 86，新增 5 项）。
-- **Lint**：**0 errors / 94 warnings**（v1.4.0 基线 0 errors / 91 warnings；新增 3 项为资源/
-  国际化类提示，未新增 error，未以全局 suppress 掩盖）。
+- **Lint**：**0 errors / 94 warnings**（v1.4.0 基线 0 errors / 91 warnings）。新增 3 项为
+  `LocalizedContext.kt:24` 的 `AppBundleLocaleChanges`（已显式创建 locale-aware context，APK
+  内置全部语言、不使用 Play 语言分包，无功能阻断）及 `strings_p24.xml:213-214` 两条
+  `PluralsCandidate`（单复数语法建议）；均为非阻断提示，未新增 error，未以全局 suppress 掩盖。
 - **实际模拟器验收（合成数据）**：三语首页与分析结果、深色模式、横屏、1.3× 字体、API 23 小屏
   完成代表性验证；Debug/Release 构建、Manifest（minSdk 21 / targetSdk 35、NFC 可选特性、HCE
   仅 Debug）、签名证书与 SHA-256 均已核对。所有设备侧结果均来自模拟器，不包含实体 NFC/写卡验收。
-- **升级兼容**：官方 v1.4.0（82）覆盖升级到最终 v1.5.0-rc1（83）后，`card-library.db` 主文件、
+- **升级兼容**：官方 v1.4.0（82）覆盖升级到最终 v1.5.0（83）后，`card-library.db` 主文件、
   逻辑 SQLite dump（3502 bytes，cards=1/snapshots=1，user_version=2）与 snapshot dump 的
   SHA-256 均保持不变；首次启动成功且无数据丢失。
-- **性能回归**：沿用既有资料库 SQL 聚合与条件重命名优化，未新增 A/B 声明；API 36 软件渲染模拟器
-  合成资料代表性结果为 n=100/500/1000 总耗时 2,903 / 11,354 / 22,076 ms（非真机 SLA）。
-- **候选产物**：`dist/prerelease/v1.5.0-rc1/` 内 Release 候选 SHA-256
-  `F91280775E666A782BF93C5A800CC07AEB585169D5FA72F2F599F1F9E62AEBE8`
-  （v1/v2 签名，证书指纹 `1B:5D:A7:2B:...:76:91:04` 与正式项目密钥一致），Debug
-  `489C8780C2BAA8E7DE199099ACCDAEA204EC63D0CDEA42614412FF97275E46F8`。
+- **性能回归**：沿用既有资料库 SQL 聚合与条件重命名优化，未新增同环境 A/B 声明；API 36 软件渲染
+  模拟器合成资料代表性结果中，n=100/500/1000 的分项和为 2,737 / 11,250 / 21,945 ms，总耗时为
+  2,903 / 11,354 / 22,076 ms，差额 166 / 104 / 131 ms 来自 `total_ms` 覆盖但各分项未计入的
+  强制 GC、PSS/heap 采样、断言与时钟/调度间隙（非测量误差合并、非新增耗时），不构成真机 SLA。
+- **正式产物**：候选包经 SHA-256/大小/签名/包信息与合并后应用源码树复核完全一致，字节不变地复制为
+  `dist/release/MCT-Kotlin-v1.5.0.apk`（12,617,878 bytes），SHA-256
+  `F91280775E666A782BF93C5A800CC07AEB585169D5FA72F2F599F1F9E62AEBE8`；v1/v2 签名有效，
+  证书指纹 `1B:5D:A7:2B:...:76:91:04` 与 v1.4.0 正式密钥一致。根 `SHA256SUMS.txt` 已更新；
+  Debug 构建保留于 `dist/prerelease/v1.5.0-rc1/MCT-Kotlin-v1.5.0-debug.apk`（不作为正式附件）。
 
 ### 边界与遗留
 
 - 未修改 NFC 读写核心、写卡状态机、凭据复制/卡模拟或访问控制行为；未新增应用锁、数据库静态
   加密或安全中心。
 - 旧版 Dump Editor/DiffTool 因个别历史功能尚未完全等价而保留兼容入口，未盲目删除。
-- 实体 NFC 标签、真实写卡及跨设备硬件行为不在本轮模拟器验收范围；正式发布、合并与推送仍待
-  单独授权。
+- 实体 NFC 标签、真实写卡及跨设备硬件行为不在本轮模拟器验收范围；后续版本研发需另行授权。
 
 ---
 
