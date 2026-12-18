@@ -2,14 +2,14 @@
 
 ## 1. 结论摘要
 
-**状态：`V1_5_0_RELEASE_IN_PROGRESS`（源码已合并、正式产物与发布文档已核验；GitHub Release 发布与发布后回验进行中）**
+**状态：`V1_5_0_RELEASED`（GitHub Latest 正式稳定版已发布，下载附件与签名回验通过）**
 
 - 分支：`master`；开发分支 `feature/unified-experience` 已安全合并；开发基线 `9cbfafa`（v1.4.0）。
 - 版本：`versionName 1.5.0`、`versionCode 83`、`applicationId de.syss.MifareClassicTool`。
 - P24.0–P24.9 已完成统一编辑器、Diff 2.0、分析中心、资料管理联动、UI 3.0、三语补齐、数据兼容与候选构建验证。
 - 最终自动化：JVM **31 suites / 252 tests 全通过**；API 36 **91/91**；API 23 **91/91**；Lint **0 errors / 94 warnings**。
 - 正式产物：已核验候选与合并后源码树一致，候选 APK 字节不变复制为 `dist/release/MCT-Kotlin-v1.5.0.apk`；哈希、签名、Manifest 与历史正式密钥一致。
-- 已合并 `master`；正式 Tag、推送、GitHub Release 与附件上传按发布步骤执行；未修改历史正式 Tag/附件。
+- 已合并并推送 `master`；已创建并推送 annotated Tag `v1.5.0`；GitHub Release 为 Latest、非草稿、非预发行，APK 与 `SHA256SUMS.txt` 已上传；未修改历史正式 Tag/附件。
 - 未修改 NFC 读写核心、写卡状态机、凭据复制/卡模拟、访问控制；未新增应用锁、数据库静态加密或安全中心；R8 仍关闭。
 - 全部设备侧验收均使用合成数据与 Android 模拟器，不包含实体设备/真实标签结果。
 
@@ -154,7 +154,7 @@
 
 - Release 证书：`CN=MCT Kotlin, OU=Open Source Development, O=MCT Kotlin, L=Shenzhen, ST=Guangdong, C=CN`；SHA-256 指纹 `1B:5D:A7:2B:57:85:97:71:A7:51:75:E6:4D:82:54:72:07:5F:C6:01:6A:E6:C1:8F:1B:A5:CE:DE:A4:76:91:04`；与 v1.4.0 正式包签名证书一致。
 - 包名/版本：`de.syss.MifareClassicTool` / `83` / `1.5.0` / minSdk 21 / targetSdk 35 / compileSdk 35。
-- 根 `SHA256SUMS.txt` 已更新为 v1.5.0 正式附件校验值，将作为 Release 附件与正式 APK 一并上传；历史 v1.4.0 Release 附件不改动。
+- 根 `SHA256SUMS.txt` 已更新为 v1.5.0 正式附件校验值，并已作为 Release 附件与正式 APK 一并上传；历史 v1.4.0 Release 附件不改动。
 - 完整构建、签名、aapt、apksigner 与 Manifest 输出：`docs/evidence/p24/artifact-verification.txt`。
 
 ## 8. Git 状态、边界与遗留
@@ -171,3 +171,14 @@
   - 旧版 Dump Editor/DiffTool 保留兼容入口，个别历史功能未完全等价，未盲目删除；
   - 正式发布已按 P24.1 授权执行；发布后仅更新本报告，不移动已经发布的 Tag；
   - 不提前开展 v2.0.0；不新增应用锁/数据库静态加密/安全中心；不修改 NFC 核心或写卡状态机。
+
+## 9. 正式发布与发布后回验
+
+- **发布页**：<https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.5.0>；GitHub Release id `487444487`，标题 `MCT Kotlin v1.5.0（4.3.1）— Unified Experience`，`isDraft=false`、`isPrerelease=false`，已被 `releases/latest` 返回（Latest 正式稳定版）。
+- **Git 发布目标**：annotated Tag `v1.5.0` 对象 `a0fbd0c0d411ead68a872cac30e323626508347c`，`target commit` 为 `f28df76ee5d641bb17f32e1e59143bd87f6dad1c`；远程 `refs/heads/master` 与远程 `refs/tags/v1.5.0` 均指向该发布提交。
+- **Release 附件（API 元数据）**：
+  - `MCT-Kotlin-v1.5.0.apk`：12,617,878 bytes，digest `sha256:f91280775e666a782bf93c5a800cc07aeb585169d5fa72f2f599f1f9e62aebe8`；
+  - `SHA256SUMS.txt`：444 bytes，digest `sha256:2478a226b9519968f40760a6af1e588661497e8b73c0ab193e764beed9d43026`。
+- **从 GitHub 重新下载回验**：APK 实际 SHA-256 `F91280775E666A782BF93C5A800CC07AEB585169D5FA72F2F599F1F9E62AEBE8`、大小 12,617,878 bytes；校验清单内容与仓库根文件及 APK 匹配；`apksigner` v1/v2 通过、单签名者证书 DN/指纹与 v1.4.0 正式包一致；`aapt2` 包名 `de.syss.MifareClassicTool`、versionCode 83、versionName 1.5.0、minSdk 21、targetSdk 35、compileSdk 35。
+- **历史正式版本未变**：v1.4.0 Release id 仍为 `486580790`、tag 对象仍为 `730022a85eecb27b6349d409634e24a53e9c1e52`、目标提交仍为 `da91322608ab425ec9a8b6f55f9fb7f4a269e663`；附件 `MCT-Kotlin-v1.4.0.apk` 仍为 12,410,634 bytes / `sha256:536690df19f52e963131ccd338ee08168b8024153981ae8f6d1084f95d322afb`，`SHA256SUMS.txt` 仍为 227 bytes / `sha256:cd021e43cae1041610756d5c8aeba132315fb53513b808a1a64960df72b5b9fb`。
+- **发布后仓库边界**：Tag 未移动，发布附件未重写；发布后唯一版本化变更是更新本 `TASK_REPORT.md` 的最终状态与本回验记录。
