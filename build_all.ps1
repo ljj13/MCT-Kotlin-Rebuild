@@ -6,7 +6,7 @@
     支持 Debug、Release 生产签名及 TestSign 独立签名链路验证。
     默认采用安全开发模式 (-Target Debug)，不默认解锁 Release 签名私钥。
     正式 Release 签名要求显式指定，并实施分支白名单、包名版本强校验。
-    构建产物与发布产物严格分目录存储，保护根目录 v1.0.0 正式包与 SHA256SUMS.txt 不可变。
+    构建产物与发布产物严格分目录存储，保护历史正式包与 SHA256SUMS.txt 不可变。
 
 .PARAMETER Target
     构建目标: Debug (默认安全开发目标), Release, All, TestSign, VerifyOnly
@@ -127,13 +127,13 @@ if ($Target -eq "VerifyOnly") {
 # 3. 正式 Release 生产安全检查 (针对 Release 与 All)
 if ($Target -in @("Release", "All")) {
     $currentBranch = (git rev-parse --abbrev-ref HEAD 2>$null).Trim()
-    $isReleaseBranch = ($currentBranch -eq "master") -or ($currentBranch -like "release/*") -or ($currentBranch -like "hotfix/*")
+    $isReleaseBranch = ($currentBranch -eq "main") -or ($currentBranch -like "release/*") -or ($currentBranch -like "hotfix/*")
 
     if (-not $isReleaseBranch -and -not $AllowExperimentalRelease) {
         Write-Host ""
         Write-Host "********************************************************************************" -ForegroundColor Red
         Write-Host " [安全拦截] 严禁从研发/实验分支 ($currentBranch) 签发生产 Release 包！" -ForegroundColor Red
-        Write-Host " 正式 Release 签名仅允许在经过全面代码审计的主干/发布基线 (master 或 release/*) 上执行。" -ForegroundColor Red
+        Write-Host " 正式 Release 签名仅允许在经过全面代码审计的主干/发布基线 (main、release/* 或 hotfix/*) 上执行。" -ForegroundColor Red
         Write-Host " 当前分支可能包含尚未全量审计的研发提交。" -ForegroundColor Red
         Write-Host " 如需验证自动签名流水线，请使用测试验证目标:" -ForegroundColor Yellow
         Write-Host "     .\build_all.ps1 -Target TestSign" -ForegroundColor Yellow
@@ -172,7 +172,7 @@ if ($Target -in @("Release", "All", "TestSign")) {
         Write-Host " [错误] 未检测到本地签名凭据！" -ForegroundColor Red
         Write-Host " 缺少签名私钥凭据时，系统严禁静默回退到 Debug 签名发布。" -ForegroundColor Red
         Write-Host " 请在本地终端运行安全录入工具完成首次初始化：" -ForegroundColor Yellow
-        Write-Host "     .\setup_signing_credentials.ps1" -ForegroundColor Yellow
+        Write-Host "     .\docs\build\setup_signing_credentials.ps1" -ForegroundColor Yellow
         Write-Host "********************************************************************************" -ForegroundColor Red
         Write-Host ""
         exit 1

@@ -13,7 +13,7 @@
 
 ### 2. 正式发布严格安全门禁 (防非生产包外流)
 当指定 `-Target Release` 构建正式生产包时，构建系统内置 2 道硬性安全拦截闸门：
-1. **分支合法性拦截**：仅允许在正式发布基线（`master` 或 `release/*`、`hotfix/*`）执行；严禁直接从实验/研发分支签发正式生产包；
+1. **分支合法性拦截**：仅允许在正式发布基线（`main` 或 `release/*`、`hotfix/*`）执行；严禁直接从实验/研发分支签发正式生产包；
 2. **包名与版本审计**：严格校验 `applicationId` 为 `de.syss.MifareClassicTool`（无 `.debug` 后缀）且版本号符合发布规范。
 
 ### 3. Windows 11 DPAPI 本地凭据方案与真实威胁模型
@@ -39,7 +39,7 @@
   - `dist/release/`：官方正式发布包与对应校验文件；
   - `dist/debug/`：主应用 Debug 变体包；
   - `dist/test-sign/`：独立签名验证包（使用专用独立模块 `:verifier`，包名 `de.syss.mct.signing.verifier`，严禁使用生产包名）。
-- **根目录保护原则**：根目录下的 `SHA256SUMS.txt` 属于已发布的 `v1.0.0` 不可变历史基线，一键构建系统绝对不会覆盖根目录的 `SHA256SUMS.txt` 与不可变 Git Tag。
+- **根目录保护原则**：根目录下的 `SHA256SUMS.txt` 记录最近一次正式发布的校验值，一键构建系统绝对不会覆盖根目录的 `SHA256SUMS.txt` 与不可变 Git Tag。
 
 ---
 
@@ -50,7 +50,7 @@
 在工程根目录打开 PowerShell 终端，执行：
 
 ```powershell
-.\setup_signing_credentials.ps1
+.\docs\build\setup_signing_credentials.ps1
 ```
 
 执行流程：
@@ -84,11 +84,11 @@
 - 绝不污染正式发布分支，绝不覆盖正式发布文件。
 
 ### 3. 正式发布构建并签名 (生产环境，受分支保护)
-必须显式指定 `-Target Release`，且仅允许在 `master` 或发布分支上执行：
+必须显式指定 `-Target Release`，且仅允许在 `main` 或发布分支上执行：
 ```powershell
 .\build_all.ps1 -Target Release
 ```
-- 输出至 `dist/release/MCT-Kotlin-v1.0.0.apk`；
+- 输出至 `dist/release/MCT-Kotlin-v{versionName}.apk`；
 - 若在非发布分支上执行，将被系统安全拦截并终止。
 
 ### 4. 独立校验已有 APK 文件指纹 (不重新编译)
@@ -107,7 +107,7 @@
 
 | 目标名称 | 产物文件名 | 存储子目录 | ApplicationId (包名) | 签名类型 | 用途定位 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **正式发布版** | `MCT-Kotlin-v1.0.0.apk` | `dist/release/` | `de.syss.MifareClassicTool` | PKCS12 正式签名 | 经审计的主干公开发布 |
+| **正式发布版** | `MCT-Kotlin-v{versionName}.apk` | `dist/release/` | `de.syss.MifareClassicTool` | PKCS12 正式签名 | 经审计的主干公开发布 |
 | **签名验证包** | `MCT-Signing-Verification.apk` | `dist/test-sign/` | `de.syss.mct.signing.verifier` | PKCS12 正式签名 | 验证自动签名流水线闭环 (独立轻量包，严禁包含生产/实验代码) |
 | **主应用调试版** | `MCT-Kotlin-debug.apk` | `dist/debug/` | `de.syss.MifareClassicTool.debug` | Android Debug 签名 | 日常基础功能与 UI 调试 |
 
@@ -119,32 +119,9 @@
 
 1. **重置或更新签名密码**：
    ```powershell
-   .\setup_signing_credentials.ps1 -Force
+   .\docs\build\setup_signing_credentials.ps1 -Force
    ```
 2. **彻底清除本地保存的凭据**：
    ```powershell
    Remove-Item "$env:LOCALAPPDATA\MCT-Signing\keystore_secret.dat" -Force
    ```
-3. **临时环境变量签名构建 (无需 DPAPI 文件)**：
-   ```powershell
-   $env:MCT_KEYSTORE_PASSWORD = "YourPassword"
-   .\build_all.ps1 -Target TestSign
-   Remove-Item env:MCT_KEYSTORE_PASSWORD
-   ```
-
----
-
-## 六、最终验收状态 (2026-10-25, 自动签名系统研发收口)
-
-以下结论基于实际执行验证，严格区分"已验证"与"待验证"：
-
-**已实测通过 (PASS)：**
-- **TestSign 独立签名闭环**：在 master 主干真实执行（非模拟），DPAPI 解密 → `:verifier:assembleRelease --no-daemon` → apksigner V1+V2 签名 → 证书指纹严格匹配 `1B5DA72B...A4769104`（官方 Release 密钥）→ `apksigner verify --print-certs` 独立复核一致。产物 `dist/test-sign/MCT-Signing-Verification.apk`。
-- **签名门禁**：分支白名单（feature/nfc-emulation 上 `-Target Release` 双引擎均被拦截 exit 1）；无凭据时 TestSign 正确拒绝，绝不静默回退。
-- **PowerShell 双引擎兼容**：Windows PowerShell 5.1 与 PowerShell 7 下，脚本解析、默认构建（Debug）、VerifyOnly 独立校验均通过。
-- **无凭据 Release 冒烟**（master）：正确产出 unsigned APK，signingConfigs 不挂接。
-
-**待验证 (PENDING，非 FAIL)：**
-- **正式 Release 端到端**（master 上 `.\build_all.ps1 -Target Release` 铸出正式签名 v1.0.0 APK）尚未执行——为避免生成新的正式签名产物而有意推迟，留待实际发版时进行。链路各环节（凭据、signingConfigs、门禁、指纹校验）已分别验证。
-
-**兼容性说明**：本分支构建脚本已同步 Windows PowerShell 5.1 兼容修复（`Add-Type -AssemblyName System.Security`、`[PSCustomObject]` 产物记录），与 master 主干 `e6303a2` 保持一致。
