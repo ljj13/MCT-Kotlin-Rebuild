@@ -23,7 +23,6 @@
 
     <!-- Common stuff -->
     <string name="app_name">MIFARE Classic Tool</string>
-    <string name="app_version">Версия приложения</string>
 
     <!-- Activity titles -->
     <string name="title_activity_main">MIFARE Classic Tool</string>
@@ -178,7 +177,6 @@
     <!-- Actions (Buttons, Checkboxs, etc. -->
     <string name="action_read_tag">Прочитать метку</string>
     <string name="action_write_tag">Запись метки</string>
-    <string name="action_edit_tag_dump">Изменить/проанализировать файл дампа</string>
     <string name="action_edit_key_dump">Изменить/добавить файл ключа</string>
     <string name="action_tools">Инструменты</string>
     <string name="action_exit_app">Выйти из приложения</string>

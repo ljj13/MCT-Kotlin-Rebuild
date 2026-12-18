@@ -125,7 +125,7 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
                     copyUriToCache(context, uri, "restore.mctbackup")
                 }
                 if (file == null) {
-                    vm.showLocalError(context.getString(R.string.p23_backup_err_read))
+                    vm.showLocalError(context.resources.getString(R.string.p23_backup_err_read))
                 } else {
                     pendingRestoreFile = file
                     restorePasswordDialog = true
@@ -141,7 +141,7 @@ private fun BackupRoute(vm: BackupViewModel, onBack: () -> Unit) {
         var exported = true
         if (uri != null && file.exists()) {
             exported = withContext(Dispatchers.IO) { copyFileToUri(context, file, uri) }
-            if (!exported) vm.showLocalError(context.getString(R.string.p23_backup_err_write))
+            if (!exported) vm.showLocalError(context.resources.getString(R.string.p23_backup_err_write))
         }
         // 只有真正写到用户选定位置之后，才把"最近备份时间"记到资料上。
         vm.markExportFinished(exported)

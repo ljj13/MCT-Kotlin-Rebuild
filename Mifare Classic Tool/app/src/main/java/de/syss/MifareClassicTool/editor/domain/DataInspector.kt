@@ -19,11 +19,15 @@ object DataInspector {
 
     const val MAX_INSPECT_BYTES = 64
 
+    /** P24.6 UI maps this code to locale resources without changing legacy test-facing text. */
+    enum class UnavailableReason { INSUFFICIENT_BYTES, MASKED, NO_DATA, INVALID_UTF8 }
+
     /** 单个解释字段。value 为 null 时 unavailableReason 说明不可解释的原因。 */
     data class Field(
         val label: String,
         val value: String?,
-        val unavailableReason: String? = null
+        val unavailableReason: String? = null,
+        val unavailableReasonCode: UnavailableReason? = null
     )
 
     data class Inspection(
@@ -130,10 +134,15 @@ object DataInspector {
     ): Field {
         val fullLabel = label + suffix
         if (data.size < size) {
-            return Field(fullLabel, null, "需要 $size 字节，当前 ${data.size} 字节")
+            return Field(
+                fullLabel,
+                null,
+                "需要 $size 字节，当前 ${data.size} 字节",
+                UnavailableReason.INSUFFICIENT_BYTES
+            )
         }
         for (i in 0 until size) {
-            if (mask[i]) return Field(fullLabel, null, "含已遮蔽字节")
+            if (mask[i]) return Field(fullLabel, null, "含已遮蔽字节", UnavailableReason.MASKED)
         }
         var acc = 0L
         for (i in 0 until size) {
@@ -153,8 +162,8 @@ object DataInspector {
     }
 
     private fun utf8Field(data: ByteArray, mask: BooleanArray): Field {
-        if (data.isEmpty()) return Field("UTF-8", null, "无数据")
-        if (mask.any { it }) return Field("UTF-8", null, "含已遮蔽字节")
+        if (data.isEmpty()) return Field("UTF-8", null, "无数据", UnavailableReason.NO_DATA)
+        if (mask.any { it }) return Field("UTF-8", null, "含已遮蔽字节", UnavailableReason.MASKED)
         return try {
             val decoder = Charsets.UTF_8.newDecoder()
                 .onMalformedInput(CodingErrorAction.REPORT)
@@ -162,7 +171,7 @@ object DataInspector {
             val text = decoder.decode(ByteBuffer.wrap(data)).toString()
             Field("UTF-8", text)
         } catch (e: CharacterCodingException) {
-            Field("UTF-8", null, "非法 UTF-8 序列")
+            Field("UTF-8", null, "非法 UTF-8 序列", UnavailableReason.INVALID_UTF8)
         }
     }
 

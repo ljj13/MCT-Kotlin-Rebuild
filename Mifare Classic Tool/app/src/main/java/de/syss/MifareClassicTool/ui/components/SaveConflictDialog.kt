@@ -1,7 +1,7 @@
 package de.syss.MifareClassicTool.ui.components
 
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -10,9 +10,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import de.syss.MifareClassicTool.R
+import de.syss.MifareClassicTool.ui.theme.MctShapes
+import de.syss.MifareClassicTool.ui.theme.MctSizes
 import java.io.File
 
 /** 目标文件已存在时，用户可选择的保存策略。 */
@@ -68,11 +71,12 @@ fun MctSaveConflictDialog(
     AlertDialog(
         onDismissRequest = { onAction(SaveConflictAction.CANCEL) },
         modifier = Modifier.testTag("dialog_save_conflict"),
-        shape = RoundedCornerShape(24.dp),
+        shape = MctShapes.extraLarge,
         containerColor = MaterialTheme.colorScheme.surface,
         title = {
             Text(
                 text = stringResource(R.string.dialog_save_conflict_title),
+                modifier = Modifier.semantics { heading() },
                 fontWeight = FontWeight.Bold
             )
         },
@@ -81,19 +85,25 @@ fun MctSaveConflictDialog(
             Row {
                 TextButton(
                     onClick = { onAction(SaveConflictAction.CANCEL) },
-                    modifier = Modifier.testTag("btn_save_conflict_cancel")
+                    modifier = Modifier
+                        .testTag("btn_save_conflict_cancel")
+                        .heightIn(min = MctSizes.TouchTargetMin)
                 ) {
                     Text(stringResource(R.string.action_cancel))
                 }
                 TextButton(
                     onClick = { onAction(SaveConflictAction.APPEND) },
-                    modifier = Modifier.testTag("btn_save_conflict_append")
+                    modifier = Modifier
+                        .testTag("btn_save_conflict_append")
+                        .heightIn(min = MctSizes.TouchTargetMin)
                 ) {
                     Text(stringResource(R.string.action_append))
                 }
                 TextButton(
                     onClick = { onAction(SaveConflictAction.REPLACE) },
-                    modifier = Modifier.testTag("btn_save_conflict_replace")
+                    modifier = Modifier
+                        .testTag("btn_save_conflict_replace")
+                        .heightIn(min = MctSizes.TouchTargetMin)
                 ) {
                     Text(stringResource(R.string.action_replace))
                 }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -38,6 +39,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -60,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import de.syss.MifareClassicTool.ui.components.MctTopAppBar
 import de.syss.MifareClassicTool.Activities.BasicActivity
 import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.library.domain.CardListItem
@@ -155,22 +158,16 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        if (opState.selectionMode) tr(R.string.p22_selected_count, selectedCount) else tr(R.string.p22_library_title),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                },
-                navigationIcon = {
-                    TextButton(onClick = {
-                        if (opState.selectionMode) ops.exitSelectionMode() else onBack()
-                    }) { Text(if (opState.selectionMode) tr(R.string.p22_done) else tr(R.string.p22_back)) }
+            MctTopAppBar(
+                title = if (opState.selectionMode) tr(R.string.p22_selected_count, selectedCount) else tr(R.string.p22_library_title),
+                onBackClick = {
+                    if (opState.selectionMode) ops.exitSelectionMode() else onBack()
                 },
                 actions = {
                     if (opState.selectionMode) {
                         TextButton(onClick = { ops.selectAllVisible(state.visibleItems.map { it.card.id }) }) { Text(tr(R.string.p22_select_all)) }
                         TextButton(onClick = { ops.invertVisibleSelection(state.visibleItems.map { it.card.id }) }) { Text(tr(R.string.p22_invert_selection)) }
+                        TextButton(onClick = { ops.exitSelectionMode() }) { Text(tr(R.string.p22_done)) }
                     } else {
                         TextButton(onClick = { vm.toggleGrid() }) {
                             Text(if (state.gridMode) tr(R.string.p22_list_view) else tr(R.string.p22_grid_view))
@@ -189,7 +186,7 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
                                 })
                                 DropdownMenuItem(text = { Text(tr(R.string.p22_analysis_center_menu)) }, onClick = {
                                     menuExpanded = false
-                                    LibraryAnalysisActivity.start(context)
+                                    context.startActivity(AnalysisCenterIntents.open(context))
                                 })
                                 DropdownMenuItem(text = { Text(tr(R.string.p22_migrate_legacy_menu)) }, onClick = {
                                     menuExpanded = false
@@ -240,6 +237,29 @@ private fun LibraryRoute(vm: LibraryViewModel, onBack: () -> Unit) {
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             )
+            if (!opState.selectionMode) {
+                OutlinedButton(
+                    onClick = {
+                        context.startActivity(AnalysisCenterIntents.open(context))
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .heightIn(min = 56.dp)
+                ) {
+                    Column(horizontalAlignment = Alignment.Start) {
+                        Text(
+                            tr(R.string.p24_library_analysis_entry),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            tr(R.string.p24_library_analysis_entry_desc),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
 
             FilterRow(
                 filter = state.filter,

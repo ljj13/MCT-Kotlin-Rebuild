@@ -10,11 +10,17 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import de.syss.MifareClassicTool.R
 import de.syss.MifareClassicTool.editor.diff.EditorDiffer
+import de.syss.MifareClassicTool.editor.diff.DiffSourceLoader
 import de.syss.MifareClassicTool.library.analysis.BatchHealthItem
 import de.syss.MifareClassicTool.library.analysis.BatchHealthSummary
+import de.syss.MifareClassicTool.library.analysis.AnalysisCenter
+import de.syss.MifareClassicTool.library.analysis.AnalysisContext
+import de.syss.MifareClassicTool.library.analysis.AnalysisSourceKind
+import de.syss.MifareClassicTool.library.analysis.EvidenceFilter
 import de.syss.MifareClassicTool.library.analysis.FileAnalysis
 import de.syss.MifareClassicTool.library.analysis.FileHealth
 import de.syss.MifareClassicTool.library.analysis.HistoryTrend
+import de.syss.MifareClassicTool.library.analysis.LocalFileFormat
 import de.syss.MifareClassicTool.library.analysis.LibraryStatsSnapshot
 import de.syss.MifareClassicTool.library.analysis.LocalFileAnalyzer
 import de.syss.MifareClassicTool.library.analysis.ReportCenter
@@ -22,11 +28,13 @@ import de.syss.MifareClassicTool.library.analysis.ReportDocument
 import de.syss.MifareClassicTool.library.analysis.ReportFormat
 import de.syss.MifareClassicTool.library.analysis.ReportRenderer
 import de.syss.MifareClassicTool.library.analysis.SnapshotIntegrity
+import de.syss.MifareClassicTool.library.analysis.SnapshotHistoryPoint
 import de.syss.MifareClassicTool.library.data.FolderEntity
 import de.syss.MifareClassicTool.library.data.LibraryDatabaseProvider
 import de.syss.MifareClassicTool.library.data.LibraryRepository
 import de.syss.MifareClassicTool.library.data.SnapshotEntity
 import de.syss.MifareClassicTool.library.domain.SnapshotFormat
+import de.syss.MifareClassicTool.ui.localizedAppContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +75,10 @@ data class AnalysisTaskRecord(
     val report: ReportDocument? = null,
     val analysis: FileAnalysis? = null,
     val integrity: List<IntegrityDisplay> = emptyList(),
-    val healthSummary: BatchHealthSummary? = null
+    val healthSummary: BatchHealthSummary? = null,
+    val context: AnalysisContext? = null,
+    /** 只用于 M1 诊断入口的内存副本，不持久化、不写回来源。 */
+    val sourceLines: List<String>? = null
 )
 
 data class SnapshotOption(
@@ -106,6 +117,8 @@ data class LibraryAnalysisUiState(
     val snapshotBId: String? = null,
     val exportRequest: ReportExportRequest? = null,
     val shareRequest: ReportShareRequest? = null,
+    val analysisContext: AnalysisContext? = null,
+    val evidenceFilter: EvidenceFilter = EvidenceFilter.ALL,
     val message: String? = null,
     val error: String? = null
 ) {
@@ -113,6 +126,8 @@ data class LibraryAnalysisUiState(
         get() = focusTaskId?.let { id -> tasks.firstOrNull { it.id == id } }
     val focusedReport: ReportDocument? get() = focusedTask?.report
     val runningTask: AnalysisTaskRecord? get() = tasks.firstOrNull { it.status == AnalysisTaskStatus.RUNNING }
+    val focusedSourceLines: List<String>? get() = focusedTask?.sourceLines
+    val focusedInsights get() = focusedTask?.analysis?.let { AnalysisCenter.insights(it) }.orEmpty()
 }
 
 /**
@@ -123,9 +138,13 @@ data class LibraryAnalysisUiState(
  */
 class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(application) {
 
-    private fun s(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
+    private fun s(id: Int, vararg args: Any): String {
+        val c = getApplication<Application>().localizedAppContext()
+        val value = c.getString(id, *args)
+        return value
+    }
 
-    private val context: Context get() = getApplication<Application>().applicationContext
+    private val context: Context get() = getApplication<Application>().localizedAppContext()
     private val repo by lazy {
         val app = getApplication<Application>().applicationContext
         LibraryRepository(app, LibraryDatabaseProvider.get(app))
@@ -146,7 +165,9 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
         val report: ReportDocument? = null,
         val analysis: FileAnalysis? = null,
         val integrity: List<IntegrityDisplay> = emptyList(),
-        val healthSummary: BatchHealthSummary? = null
+        val healthSummary: BatchHealthSummary? = null,
+        val context: AnalysisContext? = null,
+        val sourceLines: List<String>? = null
     )
 
     init {
@@ -159,6 +180,7 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
     fun selectGroup(folderId: String?) = _state.update { it.copy(selectedGroupId = folderId) }
     fun selectSnapshotA(id: String?) = _state.update { it.copy(snapshotAId = id) }
     fun selectSnapshotB(id: String?) = _state.update { it.copy(snapshotBId = id) }
+    fun setEvidenceFilter(filter: EvidenceFilter) = _state.update { it.copy(evidenceFilter = filter) }
     fun completeExportRequest() = _state.update { it.copy(exportRequest = null) }
     fun consumeShareRequest() = _state.update { it.copy(shareRequest = null) }
 
@@ -201,18 +223,28 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
         _state.update { s -> s.copy(tasks = s.tasks.map { if (it.id == id) transform(it) else it }) }
     }
 
-    private fun startTask(title: String, block: suspend (progress: (Int, Int) -> Unit) -> TaskResult) {
+    private fun startTask(
+        title: String,
+        initialContext: AnalysisContext? = null,
+        block: suspend (progress: (Int, Int) -> Unit) -> TaskResult
+    ) {
         if (activeJob?.isActive == true) {
             _state.update { it.copy(error = s(R.string.p22_err_analysis_running)) }
             return
         }
         cancelRequested = false
         val id = UUID.randomUUID().toString()
-        val record = AnalysisTaskRecord(id = id, title = title, startedAt = System.currentTimeMillis())
+        val record = AnalysisTaskRecord(
+            id = id,
+            title = title,
+            startedAt = System.currentTimeMillis(),
+            context = initialContext
+        )
         _state.update {
             it.copy(
                 tasks = listOf(record) + it.tasks.take(49),
-                focusTaskId = id, running = true, progressDone = 0, progressTotal = 0, error = null
+                focusTaskId = id, running = true, progressDone = 0, progressTotal = 0, error = null,
+                analysisContext = initialContext, evidenceFilter = EvidenceFilter.ALL
             )
         }
         lateinit var job: Job
@@ -236,12 +268,15 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
                         report = result.report,
                         analysis = result.analysis,
                         integrity = result.integrity,
-                        healthSummary = result.healthSummary
+                        healthSummary = result.healthSummary,
+                        context = result.context ?: it.context,
+                        sourceLines = result.sourceLines
                     )
                 }
                 _state.update {
                     it.copy(
                         running = false, focusTaskId = id, tab = result.targetTab,
+                        analysisContext = result.context ?: initialContext ?: it.analysisContext,
                         progressDone = if (it.progressTotal > 0) it.progressTotal else it.progressDone
                     )
                 }
@@ -273,6 +308,136 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
         }
         activeJob = job
         job.start()
+    }
+
+    /**
+     * 处理来自资料库、卡片详情或编辑器的显式只读分析入口。
+     * 只在 Activity 首次创建时调用；配置变更由 ViewModel 保留任务与结果，不会重复触发。
+     */
+    fun handleLaunchIntent(
+        snapshotId: String? = null,
+        editorName: String? = null,
+        editorLines: ArrayList<String>? = null,
+        diffA: String? = null,
+        diffB: String? = null,
+        targetTab: Int? = null
+    ) {
+        if (snapshotId != null) {
+            analyzeSnapshot(snapshotId)
+            return
+        }
+        if (editorLines != null) {
+            analyzeEditorBuffer(editorName ?: s(R.string.p24_editor_buffer_fallback), editorLines)
+            return
+        }
+        if (diffA != null || diffB != null) {
+            _state.update {
+                it.copy(
+                    snapshotAId = diffA ?: it.snapshotAId,
+                    snapshotBId = diffB ?: it.snapshotBId,
+                    tab = 1
+                )
+            }
+            refreshLibraryContext()
+            return
+        }
+        targetTab?.let { setTab(it) }
+    }
+
+    /** 资料库快照的只读分析：与本地文件走同一引擎、同一证据模型与同一报告中心。 */
+    fun analyzeSnapshot(snapshotId: String) {
+        startTask(s(R.string.p24_title_snapshot_analysis)) { progress ->
+            progress(0, 4)
+            val snap = repo.getSnapshot(snapshotId)
+                ?: throw IllegalArgumentException(s(R.string.p24_err_snapshot_gone))
+            val card = repo.getCard(snap.cardId)
+            val cardName = AnalysisCenter.safeTitle(card?.name ?: s(R.string.p22_removed_card))
+            val ext = SnapshotFormat.fromName(snap.format).extension
+            val fileName = snap.originalFileName?.takeIf { it.isNotBlank() }
+                ?: "$cardName-${snap.id.take(8)}.$ext"
+            val ordered = repo.snapshotsOf(snap.cardId).sortedWith(
+                compareBy<SnapshotEntity> { it.createdAt }.thenBy { it.id }
+            )
+            val endIndex = ordered.indexOfFirst { it.id == snap.id }
+            val observed = if (endIndex >= 0) ordered.take(endIndex + 1) else ordered + snap
+            val history = HistoryTrend(
+                count = observed.size,
+                points = observed.map { item ->
+                    SnapshotHistoryPoint(
+                        timestamp = item.createdAt,
+                        sizeBytes = item.sizeBytes,
+                        shortSha256 = item.sha256,
+                        source = runCatching {
+                            localizedSnapshotSource(item.source)
+                        }.getOrDefault(item.source)
+                    )
+                }
+            )
+            progress(1, 4)
+            val bytes = withContext(Dispatchers.IO) {
+                repo.readSnapshotBytes(snap) ?: throw IllegalArgumentException(s(R.string.p24_err_snapshot_unreadable))
+            }
+            progress(2, 4)
+            val analysis = withContext(Dispatchers.Default) {
+                LocalFileAnalyzer.analyze(fileName, bytes, history)
+            }
+            val report = withContext(Dispatchers.Default) { ReportCenter.singleFileAnalysis(analysis) }
+            if (cancelRequested) throw CancellationException(s(R.string.p22_err_user_cancel))
+            progress(4, 4)
+            TaskResult(
+                detail = s(R.string.p24_detail_snapshot, cardName, formatMessage(analysis)),
+                targetTab = 0,
+                report = report,
+                analysis = analysis,
+                context = AnalysisCenter.contextForSnapshot(cardName, snap.id, fileName, snap.createdAt).copy(
+                    subtitle = s(R.string.p24_context_snapshot_subtitle, fileName, snap.id.take(8)),
+                    sourceLabel = s(R.string.p24_source_snapshot)
+                ),
+                sourceLines = diagnosticLines(analysis, bytes)
+            )
+        }
+    }
+
+    /**
+     * 编辑器缓冲区的只读诊断：仅在内存中分析，不自动保存、不覆盖草稿或资料库快照。
+     */
+    fun analyzeEditorBuffer(fileName: String, lines: List<String>) {
+        val safeName = AnalysisCenter.safeTitle(fileName, s(R.string.p24_source_untitled))
+        val snapshot = lines.toList()
+        startTask(
+            s(R.string.p24_title_editor_buffer),
+            AnalysisCenter.contextForEditorBuffer(safeName).copy(
+                subtitle = s(R.string.p24_context_editor_subtitle),
+                sourceLabel = s(R.string.p24_source_editor_buffer)
+            )
+        ) { progress ->
+            progress(0, 2)
+            if (snapshot.isEmpty()) throw IllegalArgumentException(s(R.string.p24_err_editor_empty))
+            val bytes = snapshot.joinToString("\n").toByteArray(Charsets.UTF_8)
+            val analysis = withContext(Dispatchers.Default) { LocalFileAnalyzer.analyze(safeName, bytes) }
+            val report = withContext(Dispatchers.Default) { ReportCenter.singleFileAnalysis(analysis) }
+            if (cancelRequested) throw CancellationException(s(R.string.p22_err_user_cancel))
+            progress(2, 2)
+            TaskResult(
+                detail = s(R.string.p24_detail_editor_buffer, formatMessage(analysis)),
+                targetTab = 0,
+                report = report,
+                analysis = analysis,
+                context = AnalysisCenter.contextForEditorBuffer(safeName).copy(
+                    subtitle = s(R.string.p24_context_editor_subtitle),
+                    sourceLabel = s(R.string.p24_source_editor_buffer)
+                ),
+                sourceLines = snapshot.takeIf { diagnosticLines(analysis, bytes) != null }
+            )
+        }
+    }
+
+    private fun diagnosticLines(analysis: FileAnalysis, bytes: ByteArray): List<String>? = when (analysis.format) {
+        LocalFileFormat.MFD_BINARY -> LocalFileAnalyzer.binaryDumpLines(bytes)?.toList()
+        LocalFileFormat.MCT_DUMP_TEXT -> runCatching {
+            String(bytes, Charsets.UTF_8).removePrefix("\uFEFF").lines()
+        }.getOrNull()
+        LocalFileFormat.UNKNOWN -> null
     }
 
     private fun displayName(uri: Uri): String {
@@ -339,8 +504,15 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
             val report = ReportCenter.singleFileAnalysis(analysis)
             progress(2, 2)
             TaskResult(
-                detail = "${analysis.fileName} · ${analysis.formatCheck.message}",
-                targetTab = 0, report = report, analysis = analysis
+                detail = "${analysis.fileName} · ${formatMessage(analysis)}",
+                targetTab = 0, report = report, analysis = analysis,
+                context = AnalysisCenter.contextForLocalFile(
+                    AnalysisCenter.safeTitle(name, s(R.string.p24_source_untitled))
+                ).copy(
+                    subtitle = s(R.string.p24_context_local_subtitle),
+                    sourceLabel = s(R.string.p24_source_local_file)
+                ),
+                sourceLines = diagnosticLines(analysis, bytes)
             )
         }
     }
@@ -375,7 +547,13 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
             val report = ReportCenter.batchHealth(summary)
             TaskResult(
                 detail = s(R.string.p22_detail_batch_health, summary.total, summary.healthy, summary.partialEvidence, summary.attention, summary.unreadable),
-                targetTab = 1, report = report, analysis = items.firstOrNull()?.analysis, healthSummary = summary
+                targetTab = 1, report = report, analysis = items.firstOrNull()?.analysis, healthSummary = summary,
+                context = AnalysisContext(
+                    kind = AnalysisSourceKind.LIBRARY_BATCH,
+                    title = s(R.string.p24_context_batch_title, uris.size.toString()),
+                    subtitle = s(R.string.p24_context_readonly),
+                    sourceLabel = s(R.string.p24_source_batch)
+                )
             )
         }
     }
@@ -407,7 +585,13 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
             val issues = records.count { it.isIssue }
             TaskResult(
                 detail = s(R.string.p22_detail_integrity, records.size, ok, issues),
-                targetTab = 1, report = report, integrity = displays
+                targetTab = 1, report = report, integrity = displays,
+                context = AnalysisContext(
+                    kind = AnalysisSourceKind.LIBRARY_INTEGRITY,
+                    title = s(R.string.p24_context_integrity_title),
+                    subtitle = s(R.string.p24_context_readonly),
+                    sourceLabel = s(R.string.p24_source_integrity)
+                )
             )
         }
     }
@@ -434,7 +618,13 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
             val report = ReportCenter.batchHealth(summary, groupName = groupName)
             TaskResult(
                 detail = s(R.string.p22_detail_group_health, groupName, summary.total, summary.healthy, summary.partialEvidence, summary.attention, summary.unreadable),
-                targetTab = 1, report = report, healthSummary = summary
+                targetTab = 1, report = report, healthSummary = summary,
+                context = AnalysisContext(
+                    kind = AnalysisSourceKind.LIBRARY_BATCH,
+                    title = groupName,
+                    subtitle = s(R.string.p24_context_readonly),
+                    sourceLabel = s(R.string.p24_source_group)
+                )
             )
         }
     }
@@ -463,7 +653,13 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
             progress(1, 1)
             TaskResult(
                 detail = s(R.string.p22_detail_stats, stats.activeCards, stats.trashCards, stats.totalSnapshots, formatByteCount(stats.totalBytes), stats.missingFiles),
-                targetTab = 2, report = report
+                targetTab = 2, report = report,
+                context = AnalysisContext(
+                    kind = AnalysisSourceKind.LIBRARY_STATS,
+                    title = s(R.string.p24_context_stats_title),
+                    subtitle = s(R.string.p24_context_readonly),
+                    sourceLabel = s(R.string.p24_source_stats)
+                )
             )
         }
     }
@@ -510,7 +706,11 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
             val summary = diff.summary
             TaskResult(
                 detail = s(R.string.p22_detail_diff, summary.changedBlocks, summary.unknownBlocks, summary.oneSidedBlocks, summary.changedSectors),
-                targetTab = 2, report = report
+                targetTab = 2, report = report,
+                context = AnalysisCenter.contextForDiff("$titleA ↔ $titleB").copy(
+                    subtitle = s(R.string.p24_context_diff_subtitle),
+                    sourceLabel = s(R.string.p24_source_diff_analysis)
+                )
             )
         }
     }
@@ -521,13 +721,11 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
      * 不把二进制字节误当文本，也不补零或截断。
      */
     private fun diffLines(bytes: ByteArray, snapshot: SnapshotEntity, label: String): Array<String> {
-        val format = SnapshotFormat.fromName(snapshot.format).takeIf { it != SnapshotFormat.UNKNOWN }
-            ?: SnapshotFormat.fromFileName(snapshot.originalFileName)
-        if (format == SnapshotFormat.DUMP_BINARY) {
-            return LocalFileAnalyzer.binaryDumpLines(bytes)
-                ?: throw IllegalArgumentException(s(R.string.p22_err_binary_size, label, bytes.size))
+        return try {
+            DiffSourceLoader.decodeSnapshot(bytes, snapshot.format, snapshot.originalFileName)
+        } catch (e: DiffSourceLoader.UnsupportedBinaryCapacityException) {
+            throw IllegalArgumentException(s(R.string.p22_err_binary_size, label, e.actualBytes))
         }
-        return String(bytes, Charsets.UTF_8).removePrefix("\uFEFF").lines().toTypedArray()
     }
 
     // ------------------------------ 报告预览 / 导出 / 分享 ------------------------------
@@ -540,7 +738,14 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
             task.report != null -> 2
             else -> 3
         }
-        _state.update { it.copy(focusTaskId = taskId, tab = tab) }
+        _state.update {
+            it.copy(
+                focusTaskId = taskId,
+                tab = tab,
+                analysisContext = task.context ?: it.analysisContext,
+                evidenceFilter = EvidenceFilter.ALL
+            )
+        }
     }
 
     fun previewReport(taskId: String) {
@@ -646,6 +851,29 @@ class LibraryAnalysisViewModel(application: Application) : AndroidViewModel(appl
         return Intent.createChooser(send, s(R.string.p22_share_chooser_title)).apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    private fun formatMessage(analysis: FileAnalysis): String =
+        context.analysisFormatMessage(analysis)
+
+    private fun localizedSnapshotSource(raw: String): String {
+        val source = de.syss.MifareClassicTool.library.domain.SnapshotSource.entries
+            .firstOrNull { it.name.equals(raw, ignoreCase = true) }
+        return when (source) {
+            de.syss.MifareClassicTool.library.domain.SnapshotSource.LIBRARY_CREATE ->
+                s(R.string.p24_snapshot_source_library_create)
+            de.syss.MifareClassicTool.library.domain.SnapshotSource.IMPORT_FILE ->
+                s(R.string.p24_snapshot_source_import_file)
+            de.syss.MifareClassicTool.library.domain.SnapshotSource.MIGRATION ->
+                s(R.string.p24_snapshot_source_migration)
+            de.syss.MifareClassicTool.library.domain.SnapshotSource.MANUAL_SNAPSHOT ->
+                s(R.string.p24_snapshot_source_manual_snapshot)
+            de.syss.MifareClassicTool.library.domain.SnapshotSource.SAVE_VERSION ->
+                s(R.string.p24_snapshot_source_save_version)
+            de.syss.MifareClassicTool.library.domain.SnapshotSource.RESTORE ->
+                s(R.string.p24_snapshot_source_restore)
+            null -> raw
         }
     }
 

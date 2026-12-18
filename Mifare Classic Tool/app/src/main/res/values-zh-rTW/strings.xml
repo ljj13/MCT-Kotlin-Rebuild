@@ -23,7 +23,6 @@
     <!-- TODO: this is uncategorized -->
     <!-- Common stuff -->
     <string name="app_name">MIFARE Classic Tool</string>
-    <string name="app_version">App 版本</string>
 
     <!-- Activity titles -->
     <string name="title_activity_main">MIFARE Classic Tool</string>
@@ -196,7 +195,6 @@
     <!-- Actions (Buttons, Checkboxs, etc. -->
     <string name="action_read_tag">讀取標籤</string>
     <string name="action_write_tag">寫入標籤</string>
-    <string name="action_edit_tag_dump">編輯/分析傾印檔</string>
     <string name="action_edit_key_dump">編輯/新增金鑰檔案</string>
     <string name="action_tools">工具</string>
     <string name="action_exit_app">結束 App</string>
@@ -641,8 +639,6 @@
     <string name="about_disclaimer">MIFARE 是 NXP Semiconductors 的註冊商標。</string>
     <string name="home_action_read_tag_desc">認證並讀取傾印</string>
     <string name="home_action_write_tag_desc">寫入、克隆或格式化</string>
-    <string name="home_group_manage">檔案與傾印管理</string>
-    <string name="home_group_tools">工具箱與說明</string>
     <string name="home_action_uid_log_desc">歷史已讀取標籤 UID 記錄</string>
     <string name="nfc_status_ready_title">NFC 已就緒</string>
     <string name="nfc_status_ready_desc">貼附 MIFARE Classic 標籤即可讀取傾印</string>
@@ -683,9 +679,7 @@
     <string name="home_status_nohw_title">NFC 無法使用</string>
     <string name="home_status_nohw_desc">目前裝置沒有 NFC 硬體，僅能離線編輯。</string>    <!-- v1.1.0 卡片資料庫 -->
     <string name="library_title">卡片資料庫</string>
-    <string name="home_action_library_desc">本機資料與歷史版本管理</string>
     <string name="backup_title">加密備份</string>
-    <string name="home_action_backup_desc">AES-256-GCM 備份與還原</string>
     <string name="tool_migrate_label">遷入舊 Dump 檔案</string>
     <string name="tool_trash_label">資源回收筒</string>
     <!-- P21 專業編輯器 -->
@@ -736,7 +730,6 @@
     <string name="editor_revert">還原初始</string>
     <string name="editor_toggle_readonly">切換唯讀</string>
     <string name="editor_trailer_toggle">Trailer 解鎖</string>
-    <string name="home_action_editor_desc">HEX 編輯、結構總覽、搜尋與差異比較</string>
     <string name="editor_open_failed">無法讀取所選檔案</string>
     <string name="editor_diff2_title">专业差异比较</string>
     <string name="editor_diff2_entry">Diff 2.0</string>
@@ -786,7 +779,6 @@
     <string name="p22_unknown_hint">僅提示/證據未知</string>
     <string name="p22_anomaly_item">• [%1$s · %2$s] %3$s</string>
     <string name="p22_structure_line">EditorStructure：%1$s · %2$d 個區塊（已讀 %3$d / 未讀 %4$d / 已修改 %5$d）· %6$d 個磁區</string>
-    <string name="p22_m1_diag">M1 診斷（結構依據）：%1$s</string>
     <string name="p22_structure_notes">結構提示：%1$s</string>
     <string name="p22_notes_separator">；</string>
     <string name="p22_evidence_title">磁區證據視覺化（%1$d 個磁區）</string>

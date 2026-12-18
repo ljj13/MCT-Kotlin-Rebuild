@@ -23,7 +23,6 @@
 
     <!-- Common stuff -->
     <string name="app_name">MIFARE Classic Tool</string>
-    <string name="app_version">Versão</string>
 
     <!-- Activity titles -->
     <string name="title_activity_main">MIFARE Classic Tool</string>
@@ -192,7 +191,6 @@
     <string name="text_choose_theme">Escolher tema</string>
     <string name="action_read_tag">Ler etiqueta</string>
     <string name="action_write_tag">Gravar etiqueta</string>
-    <string name="action_edit_tag_dump">Editar/analizar dump</string>
     <string name="action_edit_key_dump">Editar/analizar ficheiro de chaves</string>
     <string name="action_tools">Ferramentas</string>
     <string name="action_exit_app">Sair da aplicação</string>

@@ -1,0 +1,31 @@
+MCT Kotlin v1.4.0 (versionCode 82) -> v1.5.0-rc1 (versionCode 83) upgrade verification
+Environment: API 36 emulator (emulator-5554), synthetic single-card library, signed production release APK.
+Install mode: adb install -r; application id de.syss.MifareClassicTool (same signing certificate).
+
+Preconditions
+- Installed official v1.4.0, launched once under the target locale (zh) so SQLite/android_metadata is stable.
+- Library: one synthetic card `p232-synthetic-1k` (id 855d459d-cc53-428c-bda7-7dd072810889), one immutable snapshot.
+- Snapshot dump SHA-256:
+  0bb962af5d4b58c52799000eee455fc8628f5ae614b791603fc1428e253fbfbe
+- Device card-library.db SHA-256:
+  bfaef8fac18709034d1b023086575733ab2f5ba0628478989b5e704180ca2513
+
+Post-upgrade (before first launch of v1.5.0)
+- Package versionCode=83, versionName=1.5.0.
+- Device card-library.db SHA-256 unchanged (bfaef8fac18709034d1b023086575733ab2f5ba0628478989b5e704180ca2513).
+- Snapshot dump SHA-256 unchanged (0bb962af5d4b58c52799000eee455fc8628f5ae614b791603fc1428e253fbfbe).
+
+Post-first-launch verification (started final signed v1.5.0 release; MainMenu cold launch succeeded)
+- MainMenu opened with the existing v1.4.0 library; first-run WARNING NOTICE displayed and no crash.
+- Device card-library.db SHA-256 unchanged.
+- Snapshot dump SHA-256 unchanged.
+- Logical SQLite dumps of pre-launch and post-launch snapshots:
+  - bytes = 3502 for both;
+  - SHA-256 = 698a26669d4c4731943ed8dcaff4a4cfeaca7e530a97838443885e7c3c697002 for both;
+  - LOGICAL_DUMP_IDENTICAL = True;
+  - user_version = 2;
+  - row counts: cards=1, snapshots=1, android_metadata=1, room_master_table=1, card_tag=0, folders=0, library_meta=0, tags=0.
+- `card-library.db-wal` and `card-library.db-shm` are transient SQLite runtime files and may differ around launches/reads; the main database, logical dump and snapshot payload remained unchanged, so this is not data loss.
+- Screenshot evidence: docs/evidence/p24/final-release-launch.png.
+
+Result: PASS — v1.4.0 library, snapshot payload and Room schema v2 survived upgrade to final signed v1.5.0-rc1 and first launch.

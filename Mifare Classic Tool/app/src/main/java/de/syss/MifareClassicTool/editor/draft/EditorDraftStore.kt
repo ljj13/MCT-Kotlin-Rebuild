@@ -4,6 +4,7 @@ import android.content.Context
 import de.syss.MifareClassicTool.editor.domain.DumpDocumentCodec
 import de.syss.MifareClassicTool.editor.domain.EditorDocument
 import de.syss.MifareClassicTool.editor.domain.EditorSelection
+import de.syss.MifareClassicTool.editor.domain.EditorSourceKind
 import de.syss.MifareClassicTool.library.files.AtomicFileStore
 import de.syss.MifareClassicTool.library.files.Hashing
 import org.json.JSONArray
@@ -19,7 +20,12 @@ data class EditorDraftMeta(
     val updatedAt: Long,
     val blockCount: Int,
     val dirty: Boolean,
-    val readOnly: Boolean
+    val readOnly: Boolean,
+    /** P24：可选来源，旧草稿文件缺字段时为 null。 */
+    val cardId: String? = null,
+    val snapshotId: String? = null,
+    val sourceKind: EditorSourceKind? = null,
+    val librarySnapshotLocked: Boolean = false
 )
 
 /** 完整草稿。 */
@@ -32,7 +38,12 @@ data class EditorDraft(
     val readOnly: Boolean,
     val selection: EditorSelection?,
     val lines: List<String>,
-    val dirty: Boolean
+    val dirty: Boolean,
+    /** P24：可选来源，向后兼容旧版 JSON。 */
+    val cardId: String? = null,
+    val snapshotId: String? = null,
+    val sourceKind: EditorSourceKind? = null,
+    val librarySnapshotLocked: Boolean = false
 ) {
     fun toDocument(): EditorDocument = DumpDocumentCodec.parse(lines.toTypedArray())
 
@@ -69,6 +80,10 @@ class EditorDraftStore(private val rootDir: File) {
             put("updatedAt", draft.updatedAt)
             put("readOnly", draft.readOnly)
             put("dirty", draft.dirty)
+            draft.cardId?.let { put("cardId", it) }
+            draft.snapshotId?.let { put("snapshotId", it) }
+            draft.sourceKind?.let { put("sourceKind", it.name) }
+            put("librarySnapshotLocked", draft.librarySnapshotLocked)
             draft.selection?.let {
                 put("selectionStart", it.start)
                 put("selectionEnd", it.end)
@@ -106,7 +121,11 @@ class EditorDraftStore(private val rootDir: File) {
                 null
             },
             lines = lines,
-            dirty = json.optBoolean("dirty", true)
+            dirty = json.optBoolean("dirty", true),
+            cardId = json.stringOrNull("cardId"),
+            snapshotId = json.stringOrNull("snapshotId"),
+            sourceKind = parseSourceKind(json.stringOrNull("sourceKind")),
+            librarySnapshotLocked = json.optBoolean("librarySnapshotLocked", false)
         )
     }.getOrNull()
 
@@ -138,6 +157,9 @@ class EditorDraftStore(private val rootDir: File) {
     private fun JSONObject.stringOrNull(key: String): String? =
         if (has(key) && !isNull(key)) getString(key) else null
 
+    private fun parseSourceKind(name: String?): EditorSourceKind? =
+        name?.let { raw -> EditorSourceKind.entries.firstOrNull { it.name == raw } }
+
     private fun metaOf(json: JSONObject): EditorDraftMeta {
         val lines = json.optJSONArray("lines")
         return EditorDraftMeta(
@@ -147,7 +169,11 @@ class EditorDraftStore(private val rootDir: File) {
             updatedAt = json.optLong("updatedAt", 0L),
             blockCount = lines?.length() ?: 0,
             dirty = json.optBoolean("dirty", true),
-            readOnly = json.optBoolean("readOnly", false)
+            readOnly = json.optBoolean("readOnly", false),
+            cardId = json.stringOrNull("cardId"),
+            snapshotId = json.stringOrNull("snapshotId"),
+            sourceKind = parseSourceKind(json.stringOrNull("sourceKind")),
+            librarySnapshotLocked = json.optBoolean("librarySnapshotLocked", false)
         )
     }
 }

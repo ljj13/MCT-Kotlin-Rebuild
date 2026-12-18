@@ -3,7 +3,6 @@ package de.syss.MifareClassicTool.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -40,25 +41,29 @@ private data class StatusToneColors(
     val border: Color,
     val accent: Color,
     val onContainer: Color,
-    val iconBed: Color
+    val iconBed: Color,
+    val onAccent: Color
 )
 
 @Composable
 private fun statusToneColors(tone: StatusTone): StatusToneColors {
-    val dark = isSystemInDarkTheme()
+    // Follow the app's MaterialTheme (user-selected theme), not the system theme.
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     return when (tone) {
         StatusTone.Success -> if (dark) StatusToneColors(
             container = Color(0xFF11301F),
             border = Color(0xFF1F5C3A),
             accent = Color(0xFF57D08C),
             onContainer = Color(0xFFD9F5E4),
-            iconBed = Color(0x3357D08C)
+            iconBed = Color(0x3357D08C),
+            onAccent = Color(0xFF10230F)
         ) else StatusToneColors(
             container = Color(0xFFE7F7ED),
             border = Color(0xFFB6E6C9),
             accent = Color(0xFF0B7A43),
             onContainer = Color(0xFF0B3D24),
-            iconBed = Color(0x1F0B7A43)
+            iconBed = Color(0x1F0B7A43),
+            onAccent = Color.White
         )
 
         StatusTone.Warning -> if (dark) StatusToneColors(
@@ -66,13 +71,15 @@ private fun statusToneColors(tone: StatusTone): StatusToneColors {
             border = Color(0xFF6A5220),
             accent = Color(0xFFF0B45E),
             onContainer = Color(0xFFFFE9C7),
-            iconBed = Color(0x33F0B45E)
+            iconBed = Color(0x33F0B45E),
+            onAccent = Color(0xFF10230F)
         ) else StatusToneColors(
             container = Color(0xFFFFF3E0),
             border = Color(0xFFF2D3A2),
             accent = Color(0xFFB26A00),
             onContainer = Color(0xFF4A2E00),
-            iconBed = Color(0x1FB26A00)
+            iconBed = Color(0x1FB26A00),
+            onAccent = Color.White
         )
 
         StatusTone.Danger -> if (dark) StatusToneColors(
@@ -80,13 +87,15 @@ private fun statusToneColors(tone: StatusTone): StatusToneColors {
             border = Color(0xFF6B2B2F),
             accent = Color(0xFFFF8A8A),
             onContainer = Color(0xFFFFDADA),
-            iconBed = Color(0x33FF8A8A)
+            iconBed = Color(0x33FF8A8A),
+            onAccent = Color(0xFF10230F)
         ) else StatusToneColors(
             container = Color(0xFFFDECEC),
             border = Color(0xFFF2C4C4),
             accent = Color(0xFFB3261E),
             onContainer = Color(0xFF4A1513),
-            iconBed = Color(0x1FB3261E)
+            iconBed = Color(0x1FB3261E),
+            onAccent = Color.White
         )
     }
 }
@@ -146,7 +155,7 @@ fun MctHeroStatusCard(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isSystemInDarkTheme()) Color(0xFF10230F) else Color.White
+                            color = colors.onAccent
                         )
                     }
                 }

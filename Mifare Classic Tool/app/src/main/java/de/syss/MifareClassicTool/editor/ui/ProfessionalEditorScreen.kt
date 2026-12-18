@@ -60,23 +60,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.ViewModelProvider
 import de.syss.MifareClassicTool.Activities.BasicActivity
 import de.syss.MifareClassicTool.R
+import de.syss.MifareClassicTool.editor.diff.Diff2Activity
 import de.syss.MifareClassicTool.editor.domain.DumpDocumentCodec
 import de.syss.MifareClassicTool.editor.domain.EditorBlock
 import de.syss.MifareClassicTool.editor.domain.EditorCardKind
 import de.syss.MifareClassicTool.editor.domain.EditorDocument
+import de.syss.MifareClassicTool.editor.domain.EditorOpenPolicy
 import de.syss.MifareClassicTool.editor.domain.EditorPosition
 import de.syss.MifareClassicTool.editor.domain.DataInspector
 import de.syss.MifareClassicTool.editor.domain.EditorSectorStatus
 import de.syss.MifareClassicTool.editor.domain.EditorSelection
+import de.syss.MifareClassicTool.editor.domain.EditorSourceKind
 import de.syss.MifareClassicTool.editor.domain.StructureRole
 import de.syss.MifareClassicTool.editor.domain.StructureSector
 import de.syss.MifareClassicTool.editor.draft.EditorDraftStore
 import de.syss.MifareClassicTool.library.data.LibraryDatabaseProvider
 import de.syss.MifareClassicTool.library.data.LibraryRepository
+import de.syss.MifareClassicTool.library.ui.AnalysisCenterIntents
+import de.syss.MifareClassicTool.library.ui.CardDetailActivity
+import de.syss.MifareClassicTool.ui.m1diagnostics.EXTRA_M1_DIAG_DUMP
+import de.syss.MifareClassicTool.ui.m1diagnostics.M1DiagnosticsActivity
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -84,13 +92,24 @@ import java.io.File
 /** P21 专业编辑器入口。 */
 class EditorActivity : BasicActivity() {
 
+    private val editorViewModel: EditorViewModel by lazy {
+        ViewModelProvider(this)[EditorViewModel::class.java]
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val vm = editorViewModel
         setContent {
             de.syss.MifareClassicTool.ui.theme.MctTheme {
-                EditorHost(intent = intent, onClose = { finish() })
+                EditorHost(intent = intent, vm = vm, onClose = { finish() })
             }
         }
+    }
+
+    override fun onStop() {
+        // 切后台/跳转诊断或 Diff 时强制落盘未保存草稿，不能只依赖 8 秒节流与 onCleared。
+        editorViewModel.autosaveNow()
+        super.onStop()
     }
 
     companion object {
@@ -101,6 +120,7 @@ class EditorActivity : BasicActivity() {
         const val EXTRA_SNAPSHOT_ID = "editor_snapshot_id"
         const val EXTRA_DRAFT_ID = "editor_draft_id"
         const val EXTRA_READ_ONLY = "editor_read_only"
+        const val EXTRA_LIBRARY_SNAPSHOT_LOCKED = "editor_library_snapshot_locked"
 
         fun intentForFile(context: Context, file: File, title: String? = null): Intent =
             Intent(context, EditorActivity::class.java)
@@ -117,12 +137,18 @@ class EditorActivity : BasicActivity() {
             cardId: String,
             snapshotId: String,
             title: String,
-            readOnly: Boolean = true
-        ): Intent = Intent(context, EditorActivity::class.java)
-            .putExtra(EXTRA_CARD_ID, cardId)
-            .putExtra(EXTRA_SNAPSHOT_ID, snapshotId)
-            .putExtra(EXTRA_READ_ONLY, readOnly)
-            .putExtra(EXTRA_TITLE, title)
+            // 当前版默认按仓库归属判定为可编辑；历史版由 loadContent 强制只读并加锁。
+            readOnly: Boolean = false,
+            librarySnapshotLocked: Boolean = readOnly
+        ): Intent {
+            val effectiveReadOnly = readOnly || librarySnapshotLocked
+            return Intent(context, EditorActivity::class.java)
+                .putExtra(EXTRA_CARD_ID, cardId)
+                .putExtra(EXTRA_SNAPSHOT_ID, snapshotId)
+                .putExtra(EXTRA_READ_ONLY, effectiveReadOnly)
+                .putExtra(EXTRA_LIBRARY_SNAPSHOT_LOCKED, librarySnapshotLocked)
+                .putExtra(EXTRA_TITLE, title)
+        }
 
         fun intentForDraft(context: Context, draftId: String): Intent =
             Intent(context, EditorActivity::class.java)
@@ -135,27 +161,46 @@ private data class LoadedContent(
     val title: String,
     val sourcePath: String?,
     val readOnly: Boolean,
+    val readOnlyRequested: Boolean,
+    val librarySnapshotLocked: Boolean,
     val cardId: String?,
     val snapshotId: String?,
-    val draftId: String?
+    val draftId: String?,
+    val sourceKind: EditorSourceKind?,
+    val detachLibrarySource: Boolean = false
 )
 
 @Composable
-private fun EditorHost(intent: Intent, onClose: () -> Unit) {
+private fun EditorHost(intent: Intent, vm: EditorViewModel, onClose: () -> Unit) {
     val context = LocalContext.current
-    val vm: EditorViewModel = viewModel()
     var loading by remember { mutableStateOf(true) }
     var failure by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
+        // 配置变更后 ViewModel 仍持有当前会话与未保存修改，不能按原始 Intent 重新加载覆盖。
+        if (vm.state.session != null) {
+            loading = false
+            return@LaunchedEffect
+        }
         val loaded = withContext(Dispatchers.IO) { loadContent(context, intent) }
         if (loaded == null) {
-            failure = context.getString(R.string.p23_ed_open_failed)
+            failure = context.resources.getString(R.string.p23_ed_open_failed)
             loading = false
             return@LaunchedEffect
         }
         val store = EditorDraftStore(context)
-        val draft = loaded.draftId?.let { store.load(it) }
+        val storedDraft = loaded.draftId?.let { store.load(it) }
+        val draft = if (loaded.detachLibrarySource && storedDraft != null) {
+            // 不得让 old draft 字段重新带回已失效的资料库关联。
+            storedDraft.copy(
+                cardId = null,
+                snapshotId = null,
+                librarySnapshotLocked = false,
+                readOnly = true
+            )
+        } else {
+            storedDraft
+        }
         vm.openFromLines(
             lines = loaded.lines,
             title = loaded.title,
@@ -163,7 +208,10 @@ private fun EditorHost(intent: Intent, onClose: () -> Unit) {
             readOnly = loaded.readOnly,
             libraryCardId = loaded.cardId,
             librarySnapshotId = loaded.snapshotId,
-            existingDraft = draft
+            existingDraft = draft,
+            librarySnapshotLocked = loaded.librarySnapshotLocked,
+            readOnlyRequested = loaded.readOnlyRequested,
+            sourceKind = loaded.sourceKind
         )
         loading = false
     }
@@ -183,43 +231,125 @@ private fun EditorHost(intent: Intent, onClose: () -> Unit) {
 }
 
 private fun loadContent(context: Context, intent: Intent): LoadedContent? {
-    val untitled = context.getString(R.string.p23_ed_untitled)
+    val untitled = context.resources.getString(R.string.p23_ed_untitled)
     val title = intent.getStringExtra(EditorActivity.EXTRA_TITLE) ?: untitled
-    val readOnly = intent.getBooleanExtra(EditorActivity.EXTRA_READ_ONLY, false)
+    val explicitReadOnly = intent.getBooleanExtra(EditorActivity.EXTRA_READ_ONLY, false)
+    val explicitLocked = intent.getBooleanExtra(EditorActivity.EXTRA_LIBRARY_SNAPSHOT_LOCKED, false)
     val cardId = intent.getStringExtra(EditorActivity.EXTRA_CARD_ID)
     val snapshotId = intent.getStringExtra(EditorActivity.EXTRA_SNAPSHOT_ID)
     val draftId = intent.getStringExtra(EditorActivity.EXTRA_DRAFT_ID)
 
     if (draftId != null) {
         val draft = EditorDraftStore(context).load(draftId) ?: return null
+        val draftCardId = draft.cardId
+        val draftSnapshotId = draft.snapshotId
+        val requested = draft.readOnly || explicitReadOnly
+        val savedLock = draft.librarySnapshotLocked || explicitLocked
+        if (draftCardId != null && draftSnapshotId != null) {
+            val repository = LibraryRepository(context, LibraryDatabaseProvider.get(context))
+            val snapshot = kotlinx.coroutines.runBlocking { repository.getSnapshot(draftSnapshotId) }
+            val card = kotlinx.coroutines.runBlocking { repository.getCard(draftCardId) }
+            val access = EditorOpenPolicy.resolveSnapshotAccess(
+                requestedCardId = draftCardId,
+                requestedSnapshotId = draftSnapshotId,
+                snapshotCardId = snapshot?.cardId,
+                currentSnapshotId = card?.currentSnapshotId,
+                cardExists = card != null,
+                explicitReadOnly = requested,
+                explicitLocked = savedLock
+            )
+            if (access.allowed) {
+                return LoadedContent(
+                    lines = draft.lines.toTypedArray(),
+                    title = draft.title,
+                    sourcePath = draft.sourcePath,
+                    readOnly = access.readOnly,
+                    readOnlyRequested = requested && access.isCurrent,
+                    librarySnapshotLocked = access.librarySnapshotLocked,
+                    cardId = draftCardId,
+                    snapshotId = draftSnapshotId,
+                    draftId = draft.id,
+                    sourceKind = EditorSourceKind.SNAPSHOT
+                )
+            }
+            // 来源快照已被删除/归属不符：保留正文只读打开，断开不可信的资料库关联。
+            return LoadedContent(
+                lines = draft.lines.toTypedArray(),
+                title = draft.title,
+                sourcePath = draft.sourcePath,
+                readOnly = true,
+                readOnlyRequested = true,
+                librarySnapshotLocked = false,
+                cardId = null,
+                snapshotId = null,
+                draftId = draft.id,
+                sourceKind = EditorSourceKind.UNKNOWN,
+                detachLibrarySource = true
+            )
+        }
+        val fallbackKind = draft.sourceKind ?: when {
+            draft.sourcePath != null -> EditorSourceKind.FILE
+            else -> EditorSourceKind.LINES
+        }
         return LoadedContent(
             lines = draft.lines.toTypedArray(),
             title = draft.title,
             sourcePath = draft.sourcePath,
-            readOnly = draft.readOnly,
-            cardId = cardId,
-            snapshotId = snapshotId,
-            draftId = draftId
+            readOnly = EditorOpenPolicy.effectiveReadOnly(requested, savedLock),
+            readOnlyRequested = requested,
+            librarySnapshotLocked = savedLock,
+            cardId = draftCardId ?: cardId,
+            snapshotId = draftSnapshotId ?: snapshotId,
+            draftId = draft.id,
+            sourceKind = fallbackKind
         )
     }
 
     if (cardId != null && snapshotId != null) {
         val repository = LibraryRepository(context, LibraryDatabaseProvider.get(context))
-        val snapshot = kotlinx.coroutines.runBlocking { repository.getSnapshot(snapshotId) } ?: return null
+        val snapshot = kotlinx.coroutines.runBlocking { repository.getSnapshot(snapshotId) }
+        val card = kotlinx.coroutines.runBlocking { repository.getCard(cardId) }
+        val access = EditorOpenPolicy.resolveSnapshotAccess(
+            requestedCardId = cardId,
+            requestedSnapshotId = snapshotId,
+            snapshotCardId = snapshot?.cardId,
+            currentSnapshotId = card?.currentSnapshotId,
+            cardExists = card != null,
+            explicitReadOnly = explicitReadOnly,
+            explicitLocked = explicitLocked
+        )
+        if (!access.allowed || snapshot == null) return null
         val text = kotlinx.coroutines.runBlocking { repository.readSnapshotText(snapshot) } ?: return null
         return LoadedContent(
             lines = text.toTypedArray(),
             title = title,
             sourcePath = null,
-            readOnly = true,
+            readOnly = access.readOnly,
+            readOnlyRequested = explicitReadOnly && access.isCurrent,
+            librarySnapshotLocked = access.librarySnapshotLocked,
             cardId = cardId,
             snapshotId = snapshotId,
-            draftId = null
+            draftId = null,
+            sourceKind = EditorSourceKind.SNAPSHOT
         )
     }
 
+    val requested = explicitReadOnly
+    val locked = explicitLocked
+    val effectiveReadOnly = EditorOpenPolicy.effectiveReadOnly(requested, locked)
     intent.getStringArrayExtra(EditorActivity.EXTRA_LINES)?.let { lines ->
-        return LoadedContent(lines, title, null, readOnly, cardId, snapshotId, null)
+        return LoadedContent(
+            lines = lines,
+            title = title,
+            sourcePath = null,
+            readOnly = effectiveReadOnly,
+            readOnlyRequested = requested,
+            librarySnapshotLocked = locked,
+            cardId = cardId,
+            snapshotId = snapshotId,
+            draftId = null,
+            sourceKind = EditorSourceKind.LINES
+        )
     }
 
     intent.getStringExtra(EditorActivity.EXTRA_PATH)?.let { path ->
@@ -230,10 +360,13 @@ private fun loadContent(context: Context, intent: Intent): LoadedContent? {
             lines = lines.toTypedArray(),
             title = if (title == untitled) file.name else title,
             sourcePath = path,
-            readOnly = readOnly,
+            readOnly = effectiveReadOnly,
+            readOnlyRequested = requested,
+            librarySnapshotLocked = locked,
             cardId = cardId,
             snapshotId = snapshotId,
-            draftId = null
+            draftId = null,
+            sourceKind = EditorSourceKind.FILE
         )
     }
     return null
@@ -280,8 +413,10 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
     var editDialog by remember { mutableStateOf(false) }
     var libraryDialog by remember { mutableStateOf(false) }
 
-    // 自动保存草稿
+    // 自动保存草稿：编辑停顿后再落盘，避免每个按键都重写 JSON。
     LaunchedEffect(state.revision) {
+        if (!state.dirty || !state.canEdit) return@LaunchedEffect
+        delay(800L)
         vm.autosaveIfNeeded()
     }
 
@@ -298,16 +433,16 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
                         )
                         Text(
                             text = buildString {
-                                append(document?.cardKind?.label ?: context.getString(R.string.p23_ed_unknown))
+                                append(document?.cardKind?.label ?: context.resources.getString(R.string.p23_ed_unknown))
                                 append(" · ")
-                                append(context.getString(R.string.p23_ed_block_count, document?.blocks?.size ?: 0))
+                                append(context.resources.getString(R.string.p23_ed_block_count, document?.blocks?.size ?: 0))
                                 if (state.dirty) {
                                     append(" · ")
-                                    append(context.getString(R.string.p23_ed_unsaved))
+                                    append(context.resources.getString(R.string.p23_ed_unsaved))
                                 }
                                 if (state.readOnly) {
                                     append(" · ")
-                                    append(context.getString(R.string.p23_ed_read_only))
+                                    append(context.resources.getString(R.string.p23_ed_read_only))
                                 }
                             },
                             fontSize = 11.sp,
@@ -323,7 +458,7 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
                 },
                 actions = {
                     TextButton(onClick = { saveMenu = true }, enabled = !state.busy) {
-                        Text(context.getString(if (state.busy) R.string.p23_ed_saving else R.string.p23_ed_save))
+                        Text(context.resources.getString(if (state.busy) R.string.p23_ed_saving else R.string.p23_ed_save))
                     }
                     DropdownMenu(expanded = saveMenu, onDismissRequest = { saveMenu = false }) {
                         val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -351,8 +486,73 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
                             onClick = {
                                 saveMenu = false
                                 val path = state.sourcePath
-                                if (path != null) vm.saveSourceFile(path) else vm.setError(context.getString(R.string.p23_ed_error_no_source_file))
+                                if (path != null) vm.saveSourceFile(path) else vm.setError(context.resources.getString(R.string.p23_ed_error_no_source_file))
                             }
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text(str(R.string.p24_ed_menu_compare)) },
+                            onClick = {
+                                saveMenu = false
+                                val doc = state.document ?: return@DropdownMenuItem
+                                vm.autosaveNow()
+                                context.startActivity(
+                                    Diff2Activity.intentForEditorBuffer(
+                                        context,
+                                        state.title,
+                                        doc.toLines()
+                                    )
+                                )
+                            },
+                            enabled = state.document != null && !state.busy
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(str(R.string.p24_editor_analyze_buffer))
+                                    Text(
+                                        str(R.string.p24_editor_analyze_buffer_desc),
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            },
+                            onClick = {
+                                saveMenu = false
+                                val doc = state.document ?: return@DropdownMenuItem
+                                vm.autosaveNow()
+                                context.startActivity(
+                                    AnalysisCenterIntents.editorBuffer(
+                                        context,
+                                        state.title,
+                                        doc.toLines()
+                                    )
+                                )
+                            },
+                            enabled = state.document != null && !state.busy
+                        )
+                        DropdownMenuItem(
+                            text = { Text(str(R.string.p24_ed_menu_m1)) },
+                            onClick = {
+                                saveMenu = false
+                                val doc = state.document ?: return@DropdownMenuItem
+                                vm.autosaveNow()
+                                context.startActivity(
+                                    Intent(context, M1DiagnosticsActivity::class.java)
+                                        .putExtra(EXTRA_M1_DIAG_DUMP, doc.toLines())
+                                )
+                            },
+                            enabled = state.document != null && !state.busy
+                        )
+                        DropdownMenuItem(
+                            text = { Text(str(R.string.p24_ed_menu_card_details)) },
+                            onClick = {
+                                saveMenu = false
+                                val cardId = state.libraryCardId ?: return@DropdownMenuItem
+                                vm.autosaveNow()
+                                CardDetailActivity.start(context, cardId)
+                            },
+                            enabled = state.libraryCardId != null && !state.busy
                         )
                     }
                 }
@@ -397,26 +597,26 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
             SelectionBar(
                 state = state,
                 onEdit = {
-                    if (state.canEdit) editDialog = true else vm.setError(context.getString(R.string.p23_ed_error_read_only))
+                    if (state.canEdit) editDialog = true else vm.setError(context.resources.getString(R.string.p23_ed_error_read_only))
                 },
                 onCopy = {
                     val selection = state.selection
                     if (selection == null) {
-                        vm.setError(context.getString(R.string.p23_ed_error_select_bytes))
+                        vm.setError(context.resources.getString(R.string.p23_ed_error_select_bytes))
                     } else {
                         val bytes = session?.bytesOf(selection)
                         if (bytes == null) {
-                            vm.setError(context.getString(R.string.p23_ed_error_unread_data))
+                            vm.setError(context.resources.getString(R.string.p23_ed_error_unread_data))
                         } else {
                             clipboard.setText(AnnotatedString(DumpDocumentCodec.bytesToHex(bytes)))
-                            vm.setMessage(context.getString(R.string.p23_ed_copied_bytes, bytes.size))
+                            vm.setMessage(context.resources.getString(R.string.p23_ed_copied_bytes, bytes.size))
                         }
                     }
                 },
                 onPaste = {
                     val text = clipboard.getText()?.text
                     if (text.isNullOrBlank()) {
-                        vm.setError(context.getString(R.string.p23_ed_error_clipboard_empty))
+                        vm.setError(context.resources.getString(R.string.p23_ed_error_clipboard_empty))
                     } else if (!vm.applyHexInput(text)) {
                         // 错误信息由 ViewModel 提供
                     }
@@ -450,10 +650,19 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
             title = { Text(str(R.string.editor_exit_title)) },
             text = { Text(str(R.string.editor_exit_message)) },
             confirmButton = {
-                TextButton(onClick = {
-                    vm.confirmExitDiscard()
-                    onClose()
-                }) { Text(str(R.string.editor_exit_discard)) }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val sourcePath = state.sourcePath
+                    if (sourcePath != null && state.canEdit && !state.sourceConflict) {
+                        TextButton(
+                            onClick = { vm.saveSourceFile(sourcePath) { onClose() } },
+                            enabled = !state.busy
+                        ) { Text(str(R.string.p24_ed_exit_save_and_close)) }
+                    }
+                    TextButton(onClick = {
+                        vm.confirmExitDiscard()
+                        onClose()
+                    }) { Text(str(R.string.editor_exit_discard)) }
+                }
             },
             dismissButton = {
                 TextButton(onClick = { vm.dismissExit() }) { Text(str(R.string.editor_cancel)) }
@@ -488,6 +697,7 @@ fun ProfessionalEditorScreen(vm: EditorViewModel, onClose: () -> Unit) {
     if (state.showDraftPicker) {
         DraftPickerDialog(
             vm = vm,
+            onDraftSelected = vm::restoreDraft,
             onDismiss = { vm.dismissDraftList() }
         )
     }
@@ -894,7 +1104,11 @@ private fun LibrarySaveDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit
 }
 
 @Composable
-private fun DraftPickerDialog(vm: EditorViewModel, onDismiss: () -> Unit) {
+private fun DraftPickerDialog(
+    vm: EditorViewModel,
+    onDraftSelected: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(str(R.string.editor_drafts)) },
@@ -916,6 +1130,12 @@ private fun DraftPickerDialog(vm: EditorViewModel, onDismiss: () -> Unit) {
                                     fontSize = 10.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                            }
+                            TextButton(
+                                onClick = { onDraftSelected(meta.id) },
+                                enabled = !vm.state.busy
+                            ) {
+                                Text(str(R.string.p24_ed_draft_open), fontSize = 11.sp)
                             }
                             TextButton(onClick = { vm.discardDraft(meta.id) }) {
                                 Text(str(R.string.editor_draft_delete), fontSize = 11.sp)
@@ -1044,7 +1264,17 @@ private fun InspectorPanel(vm: EditorViewModel) {
                                 modifier = Modifier.width(84.dp)
                             )
                             Text(
-                                text = field.value ?: (field.unavailableReason ?: notInterpretable),
+                                text = field.value ?: when (field.unavailableReasonCode) {
+                                    de.syss.MifareClassicTool.editor.domain.DataInspector.UnavailableReason.INSUFFICIENT_BYTES ->
+                                        str(R.string.p24_ed_reason_insufficient)
+                                    de.syss.MifareClassicTool.editor.domain.DataInspector.UnavailableReason.MASKED ->
+                                        str(R.string.p24_ed_reason_masked)
+                                    de.syss.MifareClassicTool.editor.domain.DataInspector.UnavailableReason.NO_DATA ->
+                                        str(R.string.p24_ed_reason_no_data)
+                                    de.syss.MifareClassicTool.editor.domain.DataInspector.UnavailableReason.INVALID_UTF8 ->
+                                        str(R.string.p24_ed_reason_invalid_utf8)
+                                    null -> field.unavailableReason ?: notInterpretable
+                                },
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
                                 color = if (field.value != null) {
@@ -1073,7 +1303,7 @@ private fun InspectorPanel(vm: EditorViewModel) {
                 }
                 TextButton(onClick = {
                     clipboard.setText(AnnotatedString(vm.inspectionText()))
-                    vm.setMessage(context.getString(R.string.p23_ed_copied_interpretation))
+                    vm.setMessage(context.resources.getString(R.string.p23_ed_copied_interpretation))
                 }) { Text(str(R.string.p23_ed_copy)) }
                 TextButton(onClick = { vm.closePanel() }) { Text(str(R.string.editor_close)) }
             }
@@ -1216,15 +1446,15 @@ private fun JumpPanel(vm: EditorViewModel) {
                     val value = offset.trim().let {
                         if (it.startsWith("0x", true)) it.substring(2).toIntOrNull(16) else it.toIntOrNull()
                     }
-                    if (value == null) vm.setError(context.getString(R.string.p23_ed_error_invalid_offset)) else vm.jumpToOffset(value)
+                    if (value == null) vm.setError(context.resources.getString(R.string.p23_ed_error_invalid_offset)) else vm.jumpToOffset(value)
                 }) { Text(str(R.string.editor_jump_offset_short)) }
                 TextButton(onClick = {
                     val value = block.toIntOrNull()
-                    if (value == null) vm.setError(context.getString(R.string.p23_ed_error_invalid_block)) else vm.jumpToBlock(value)
+                    if (value == null) vm.setError(context.resources.getString(R.string.p23_ed_error_invalid_block)) else vm.jumpToBlock(value)
                 }) { Text(str(R.string.editor_jump_block_short)) }
                 TextButton(onClick = {
                     val value = sector.toIntOrNull()
-                    if (value == null) vm.setError(context.getString(R.string.p23_ed_error_invalid_sector)) else vm.jumpToSector(value)
+                    if (value == null) vm.setError(context.resources.getString(R.string.p23_ed_error_invalid_sector)) else vm.jumpToSector(value)
                 }) { Text(str(R.string.editor_jump_sector_short)) }
             }
         },

@@ -103,6 +103,20 @@ class EditorDiff(
         s.blocks.filter { it.isChange }.map { it.key }
     }
 
+    /**
+     * P24.2: navigation targets backed by evidence of an actual change.
+     * ONE_SIDED (only present on one side) and UNKNOWN (unreadable) are shown
+     * as differences but never counted as changed blocks.
+     */
+    val changedRows: List<DiffRowKey> = sectors.flatMap { s ->
+        s.blocks.filter { it.status == DiffStatus.CHANGED }.map { it.key }
+    }
+
+    /** Changed-only targets within the optional sector filter, in display order. */
+    fun changedRowsFor(sectorFilter: Int?): List<DiffRowKey> =
+        if (sectorFilter == null) changedRows
+        else changedRows.filter { it.sector == sectorFilter }
+
     /** 仅一侧存在的扇区号（用于扇区筛选菜单/提示）。 */
     val oneSidedSectorNumbers: List<Int> = sectors.filter { it.oneSided }.map { it.sectorNumber }
 

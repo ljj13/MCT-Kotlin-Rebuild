@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="p24_ed_source_conflict_message">來源檔案已在磁碟上被外部修改，已封鎖寫回；請另存為新檔案或儲存至資料庫。</string>
+    <string name="p24_ed_history_snapshot_readonly">這是資料庫的歷史快照，僅能唯讀檢視；請儲存新版本後繼續編輯。</string>
+    <string name="p24_ed_read_only_opened">已以唯讀方式開啟。</string>
+    <string name="p24_ed_error_active_draft_delete_blocked">目前的草稿仍有未儲存的修改，請先儲存或捨棄修改後再刪除。</string>
+    <string name="p24_ed_draft_not_found">找不到此草稿，可能已被刪除。</string>
+    <string name="p24_ed_error_locked_read_only">歷史快照已鎖定，無法解除唯讀；請儲存新版本後繼續編輯。</string>
+    <string name="p24_ed_error_validation_blocked">轉儲結構有阻斷性問題，無法儲存：%1$s</string>
+    <string name="p24_ed_saved_new_version">已儲存為新的資料庫版本（%1$s），編輯器已連結至新快照。</string>
+    <string name="p24_ed_duplicate_existing">內容與現有版本 %1$s 完全相同，未建立新版本；草稿已清理。</string>
+    <string name="p24_ed_error_save_failed">儲存失敗：%1$s</string>
+    <string name="p24_ed_error_unknown">未知錯誤</string>
+    <string name="p24_ed_error_source_conflict">來源檔案已被外部修改或遺失；為避免覆寫外部變更，已封鎖儲存。</string>
+    <string name="p24_ed_menu_compare">比較變更</string>
+    <string name="p24_ed_menu_m1">M1 診斷</string>
+    <string name="p24_ed_menu_card_details">資料庫詳情</string>
+    <string name="p24_ed_exit_save_and_close">儲存後結束</string>
+    <string name="p24_ed_draft_open">開啟</string>
+</resources>

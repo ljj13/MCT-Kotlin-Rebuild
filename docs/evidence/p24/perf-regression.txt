@@ -1,0 +1,4 @@
+--------- beginning of main
+I/P22_PERF( 3096): n=100 create_file_sha_db_ms=2368 list_read_ms=43 batch_rename_ms=304 missing_scan_ms=22 total_ms=2903 pss_before_list_kb=239492 pss_after_list_kb=239660 java_heap_before_list_kb=8814 java_heap_after_list_kb=9102
+I/P22_PERF( 3096): n=500 create_file_sha_db_ms=10055 list_read_ms=65 batch_rename_ms=1042 missing_scan_ms=88 total_ms=11354 pss_before_list_kb=235264 pss_after_list_kb=235992 java_heap_before_list_kb=8522 java_heap_after_list_kb=9226
+I/P22_PERF( 3096): n=1000 create_file_sha_db_ms=19527 list_read_ms=112 batch_rename_ms=2119 missing_scan_ms=187 total_ms=22076 pss_before_list_kb=234876 pss_after_list_kb=236360 java_heap_before_list_kb=8686 java_heap_after_list_kb=9966

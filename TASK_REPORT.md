@@ -1,184 +1,169 @@
-# MCT Kotlin v1.4.0（4.3.1）— Compatibility & Performance 正式发布报告
-
-> 发布状态：**V1_4_0_RELEASED**（正式发布完成；发布后仅更新本报告记录正式结果与下载回验证据）
->
-> 正式版本：`versionName=1.4.0`，`versionCode=82`，Tag `v1.4.0`
->
-> 源码：`feature/compatibility-performance`（派生于 v1.3.0 `0e17169`，最终源码提交 `a8fcfd5`），已以 `--no-ff` 合并至 `master`（合并提交 `1012c3f`），发布文档提交 `da91322`，annotated Tag `v1.4.0` 指向 `da91322`
->
-> 本报告是 P23 唯一维护的任务报告。正式发布页：<https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.4.0>（Latest 稳定版）。`master`、Tag 与 GitHub Release 已发布，附件已从 GitHub 重下载并完成哈希、签名证书与版本一致性回验。
+# MCT Kotlin v1.5.0（4.3.1）— Unified Experience 发布候选报告
 
 ## 1. 结论摘要
 
-本轮完成了全项目审计、真实缺陷修复、资料库热点优化、编辑器退出写盘治理、核心专业界面与报告正文三语资源化、Manifest 兼容性收紧、Android API 21/23/29/31/35/36 运行检查、启动/内存/列表规模复测、全量自动化回归，以及基于现有 DPAPI + Gradle 流水线的正式签名构建。
+**状态：`V1_5_0_RELEASE_READY`（本地签名 Release Candidate，未正式发布）**
 
-**最终验收结果**：最终源码树 JVM **27 suites / 223 tests 全通过**；API 36 **86/86 instrumentation 全通过**；API 23 在基线对照后修复测试视口与 KeyMap 小屏布局问题，修复提交上全量 **86/86 通过**，最终提交 API 23 定向回归 **9/9 通过**；Lint **0 errors / 91 warnings**（v1.3.0 为 158，本轮峰值 171，最终净减少 67）；正式签名 APK 校验通过且证书与 v1.3.0 一致；v1.3.0→正式 v1.4.0 渠道覆盖升级、v1.3 加密备份→v1.4 恢复、v1.4 加密备份 round-trip、编辑器强制停止后的草稿恢复均已实测通过。R8 保持 DEFERRED。
+- 分支：`feature/unified-experience`；开发基线：`master / v1.4.0 / 9cbfafa`。
+- 版本：`versionName 1.5.0`、`versionCode 83`、`applicationId de.syss.MifareClassicTool`。
+- P24.0–P24.9 已完成统一编辑器、Diff 2.0、分析中心、资料管理联动、UI 3.0、三语补齐、数据兼容与候选构建验证。
+- 最终自动化：JVM **31 suites / 252 tests 全通过**；API 36 **91/91**；API 23 **91/91**；Lint **0 errors / 94 warnings**。
+- 最终候选：签名 Release APK 与 Debug APK 位于 `dist/prerelease/v1.5.0-rc1/`，哈希、签名、Manifest 均已核对。
+- 未合并 `master`、未推送、未创建正式 Tag、未发布 GitHub Release；未修改历史正式 Tag/附件。
+- 未修改 NFC 读写核心、写卡状态机、凭据复制/卡模拟、访问控制；未新增应用锁、数据库静态加密或安全中心；R8 仍关闭。
+- 全部设备侧验收均使用合成数据与 Android 模拟器，不包含实体设备/真实标签结果。
 
-**交付状态（正式发布完成，V1_4_0_RELEASED）**：已产出并发布正式签名 `dist/release/MCT-Kotlin-v1.4.0.apk` 与 `dist/release/SHA256SUMS.txt`；完整开发成果（含验收证据和就绪报告）已通过保留历史的 `--no-ff` 合并提交 `1012c3fa1a0736e77d7b731d9c9e2ec110b505d0` 进入 `master`。已核对最终源码及构建配置自签名构建后未变化，因此直接复用已验收的签名产物，不重复签名。README、CHANGELOG、根 `SHA256SUMS.txt` 与发布报告已同步为正式发布状态；annotated Tag `v1.4.0` 与 `master` 已推送，GitHub Release（id `486580790`）已作为 Latest 正式稳定版发布，两份附件已从 GitHub 重下载并核验通过，证据见第 7.1 节。正式发布后不再改动应用、构建、文档或附件，仅更新本报告记录结果并推送。本地签名校验使用既有生产证书且未读取/打印/复制凭据；低版本运行矩阵只代表已列出的 AVD/操作，不等同真机全部 NFC/写卡路径验收。
+## 2. P24 完成情况
 
-## 2. P23 阶段完成情况
+| 项目 | 状态 | 结果 |
+|---|---|---|
+| P24.0 产品与架构审计 | 完成 | 梳理 Activity/Compose/导航/模型/文件/资料库/分析与测试，以渐进整合和兼容优先实施 |
+| P24.1 统一专业编辑器 | 完成 | 共享入口、只读预览、搜索跳转、结构导航、数据解释、有界撤销/重做、草稿恢复、新版本保存、旧版兼容入口 |
+| P24.2 统一 Diff 2.0 | 完成 | SAF/快照/编辑器缓冲三来源、共享解码、证据筛选、前后变化、扇区筛选、默认脱敏、TXT/HTML/PDF/MD/JSON、旧版兼容 |
+| P24.3 统一分析中心 | 完成 | M1 语义、结构、完整性、证据统计、快照趋势、批量分析、脱敏报告共享模型与只读界面；来源可从资料库/编辑器/Diff 打开 |
+| P24.4 资料管理联动 | 完成 | 资料库→详情→编辑器/分析、快照→只读/Diff、文件→完整性→报告、草稿恢复→新版本、批量管理→统计→导出 |
+| P24.5 全局导航/UI 3.0 | 完成 | 首页工作台/继续工作、统一顶栏/卡片/底栏/状态与确认组件、深浅色/横屏/小屏/1.3×大字体适配与语义/触控优化 |
+| P24.6 架构治理/三语 | 完成 | 提取 `EditorPolicies`、`DiffSourceLoader`、`AnalysisCenter`、`AnalysisCenterIntents`、`AnalysisUiText`、`LocalizedContext`、`MctDesign`、`MctStateComponents`；补齐三语且清理遗留中文泄漏 |
+| P24.7 数据与稳定性 | 完成 | 草稿原子保存/冲突、后台 I/O 与状态恢复、默认遮蔽/脱敏、v1.4.0→v1.5.0 覆盖升级保持库与快照 |
+| P24.8 全量验收 | 完成 | 见第 4–6 节 |
+| P24.9 版本收口 | 完成 | 83/1.5.0、README 三语、CHANGELOG、本报告、候选 APK/签名/哈希与证据 |
 
-| 阶段 | 状态 | 说明 |
-| --- | --- | --- |
-| P23.0 深度审计 | 完成 | 审查源码、Gradle、资源、Manifest、测试、Lint、依赖与历史 R8 风险 |
-| P23.1 专业工具统一 | 局部完成 | 共享草稿存储重构、格式/生命周期缺陷修复；未重写稳定旧工具，保留历史兼容入口 |
-| P23.2 UI 与生命周期 | 完成必要治理 | 去 Activity Context 长持有、草稿原子写与重建恢复、PendingIntent 安全构造；未做全应用视觉重写 |
-| P23.3 国际化 | 核心范围完成 | 新增 288 键 × 3 语言，报告正文三语；默认英文误置中文修正；旧页面/领域提示仍可能残余，不为追求数量强行机翻 |
-| P23.4 性能 | 实测并针对性优化 | 库规模 A/B 有收益；启动在模拟器波动内基本持平，未宣称显著提速；PSS/帧耗时数据已记录并注明限制 |
-| P23.5 Android 兼容性 | 完成代表性矩阵 | API 21/23/29/31/35/36 启动与指定路径实测；API 23 四项旧 Compose 显示断言已用 v1.3/v1.4 同环境基线定位并修复，KeyMap 小屏布局真实缺陷已修，见第 6 节 |
-| P23.6 依赖、Lint、R8 | 清理完成评估 | Lint 91 warnings，无 suppress/降级；删除确认未引用资源；依赖未盲目升版；R8 保持 DEFERRED |
-| P23.7 数据完整性 | 完成回归与设备端实演 | 含草稿强制停止恢复、加密备份创建/恢复、v1.3 备份→v1.4 恢复、正式签名渠道覆盖升级；另有写出失败/取消、损坏输入、升级事务测试 |
-| P23.8 全量回归 | 完成 | 最终 JVM 223、API 36 instrumentation 86、API 23 全量 86（修复提交）及最终定向 9、Lint、Manifest、性能/内存复测 |
-| P23.9 发布收口 | 完成至 RELEASE_READY | `1.4.0/82`、正式签名 APK、证书与哈希核验、正式渠道升级验证；随后在获得授权后进入正式发布执行 |
-| P23.10 正式发布 | 完成 | 已保留历史合并至 `master`；发布文档提交 `da91322`，annotated Tag `v1.4.0`（tag object `730022a`，指向 `da91322`）与 `master` 已推送；GitHub Release id `486580790` 正式 Latest 稳定版发布，APK 与 `SHA256SUMS.txt` 下载回验通过；最终状态 `V1_4_0_RELEASED` |
+## 3. 主要实现与架构变化
 
-## 3. 主要修复与工程治理
+### 3.1 统一分析中心
 
-### 3.1 正确性、数据与生命周期
+- 新增 `library/analysis/AnalysisCenter.kt` 共享只读模型与汇总逻辑，整合格式校验、容量/扇区/块统计、M1 语义证据、异常列表、历史快照趋势、批量任务和报告摘要。
+- `library/ui/LibraryAnalysisScreen.kt` / `LibraryAnalysisViewModel.kt` 改为统一只读工作区：当前上下文、来源元信息、空态/错误态、分析结果与报告准备；ViewModel 使用应用级 Context 避免 Activity 泄漏，并持久化关键 UI 状态。
+- 新增 `library/ui/AnalysisCenterIntents.kt` 统一资料库、卡片详情、编辑器、Diff 到分析中心的共享导航，减少重复 Intent 与参数漂移。
+- 共享 `DiffSourceLoader.decodeSnapshot` 解码快照，遇到不支持的二进制容量明确提示，不再猜测格式；敏感值在界面默认遮蔽，报告只输出脱敏字段。
+- 新增 `library/ui/AnalysisUiText.kt` 统一分析状态/证据/健康度/格式等本地化标签；显示规则明确区分已知、未知、未读、变化、单侧与异常，未知不误报为损坏，单侧不误报为变化。
 
-- `EditorViewModel.onCleared()` 草稿写盘移出主线程：新增/收敛 `EditorDraftStore`，草稿使用临时文件 + 原子替换；失败时保留上一个有效草稿。新增 `EditorDraftStoreTest` 5 项覆盖：完整保存加载、原子替换中断保留旧草稿、损坏草稿跳过不影响有效草稿、过期清理范围、源文件外部修改/缺失检测。
-- 批量重命名改为 `CardDao.renameActive` 单条条件 SQL 更新，只改名称与时间，避免读整卡写回覆盖并发修改；返回影响行数判定成功/跳过/失败。
-- 资料库列表改 SQL 聚合投影 `ActiveCardListProjection` / `TrashCardAggregate`，避免加载全部历史快照到 Kotlin；当前快照按 `cur_` 前缀连接。
-- 完整性扫描复用规范化根路径，保持路径逃逸拒绝语义；SHA-256 十六进制编码避免逐字节 `String.format` 分配。
-- ViewModel/Repository 不长期持有 Activity Context；`SimpleDateFormat` 改为按当前 Locale 每次构造。
-- `MainMenu.kt` 启用可由系统调用入口的 PendingIntent 使用 `IntentCompat` 显式可变性/安全构造，消除 `UnsafeIntentLaunch` 风险。
-- `Common.kt` 与资源键修正：约 50 个默认 `values/strings.xml` 中误为中文的英文默认值已更正，保证 en-US 真正英文。
+### 3.2 统一专业编辑器
 
-### 3.2 兼容性、资源与文档
+- `editor/ui/ProfessionalEditorScreen.kt` 与 `EditorViewModel.kt`：统一本地文件、资料库草稿、历史快照入口；只读模式隐藏/禁用修改操作并显示只读标识；支持搜索、跳转、结构导航、数据解释、草稿恢复、保存冲突提示与新版本保存。
+- 新增 `editor/domain/EditorPolicies.kt` 纯函数，集中有界撤销/重做、只读判定、保存目标和状态规则，便于 JVM 直接测试。
+- `EditorSession.kt`、`DataInspector.kt`、`EditorDraftStore.kt` 调整文档/草稿边界、原子落盘、损坏隔离、外部变化检测和编辑状态；`onCleared()` 不在主线程执行磁盘写。
+- 新增 `AnalysisCenterIntents.editorBuffer`，编辑器当前缓冲可直接进入 Diff/分析，无需先落盘或重复选文件。
+- 旧版 Dump Editor 保留为兼容入口，不删除历史模块；不以破坏旧格式换取新界面。
 
-- `AndroidManifest.xml`：NFC 非强制；移除 alias 无效 launchMode；声明 `dataExtractionRules` 与 `fullBackupContent=false`，保持 `allowBackup=false`；API 36 导出组件清单审计。HCE 诊断仅 Debug。
-- 删除经 Lint 与引用审计确认未使用的 drawable（`ic_delete`、`random.png`、`tools.png`、`warning.png` 的各密度变体等），保留被 `AboutDialog` 动态引用的图标；未 suppress。
-- `values/strings_p23*.xml`：新增 **288 键 × 3 语言 = 864 条**，覆盖资料库详情/备份/回收站/迁入/比对、编辑器、Diff 2.0、HCE 诊断。
-- `ReportCenter.kt` + `ReportStrings.kt`：脱敏报告标题、章节、字段、表头、占位符、免责声明与 HTML/Markdown 按 Locale 输出三语。
-- `EditorDraftStoreTest` 的故障注入为可控文件系统层，不破坏任何用户数据；未进行存储写满/掉电整机注入，不冒充实机通过。
+### 3.3 统一 Diff 2.0
 
-### 3.3 未纳入的范围
+- 新增 `editor/diff/DiffSourceLoader.kt`：MFD 二进制只接受 320/1024/2048/4096 字节容量并复用既有 `LocalFileAnalyzer.binaryDumpLines`；文本 UTF-8 去 BOM；快照加载统一格式判定；非法容量抛出带实际字节数的异常。
+- `Diff2ViewModel.kt` / `Diff2Screen.kt`：统一本地 SAF、全部资料库快照（已删卡标注）和编辑器缓冲；异步加载有 generation 防护；扇区筛选重置跳转索引；上一处/下一处基于过滤后的变化序列；敏感值默认遮蔽且不进入报告。
+- 报告复用 `ReportCenter`/`ReportRenderer`，支持 TXT（默认）、HTML、PDF、Markdown、JSON，文件名、主题标签与脱敏由共享层负责。
+- 导航打通分析中心、只读编辑器和旧版 Diff 兼容入口；旧版 `DiffTool` 未删除。
+- `EditorDiffer.kt` 保持既有 `displayRows(onlyDifferences,sectorFilter)` 语义，只修正可空扇区证据筛选，使未知/单侧不被误算为变化。
 
-未统一新旧 DumpEditor/Professional Editor、DiffTool/Diff 2.0、M1 Diagnostics/分析报告中心共享模块；未引入全应用 Loading/Empty/Error 组件库；未进行全应用 UI 重写或 NFC 核心改动。
+### 3.4 首页、导航与 UI 3.0
 
-### 3.4 P23.2 最终收口修复
+- `ui/main/MainMenuScreen.kt` 与 `Activities/MainMenu.kt`：首页按工作台/继续工作/NFC/文件对比兼容分组；继续工作恢复受保护草稿或最近资料卡；减少重复入口与层级；离线模式下 NFC 入口保持明确降级/禁用语义。
+- `ui/theme/MctDesign.kt`、`ui/theme/Theme.kt`：统一 MCT 颜色/间距/圆角/排版 token 与深浅色兼容。
+- 新增 `ui/components/MctStateComponents.kt`：统一 Loading/Empty/Error/Success 状态块与无障碍描述；`MctComponents.kt`、`SaveConflictDialog.kt`、`HomeStatusCards.kt` 收敛顶栏/卡片/底部操作区/确认与冲突对话框。
+- 资料库、卡片详情、备份/回收站/迁入等屏幕使用统一顶栏/卡片/间距；卡片详情可直接进入编辑器或分析，不再重复选卡/加载。
+- 响应式与可访问性：小屏/大字体可滚动内容、横屏宽度约束、语义标签与触控区域按 MCT 规范统一；未以固定像素强行截断关键按钮。
+- 应用内切换语言后，`ui/LocalizedContext.kt` 与 ViewModel 的 `localizedContext` 统一按 AppCompat 当前 Locale 解析资源，修复英文/繁体界面残留中文或反向泄漏；`P22Localization.kt` 和资源文件清理失效文案。
 
-- **API 23 Compose 基线定位**：在同一 `test23` 模拟器分别安装 v1.3.0 基线 Debug 与 v1.4.0 候选 Debug，`DiffToolComposeTest`、两项 `MainMenuComposeTest`、`WriteTagComposeTest` 呈现相同 `Assert failed: The component is not displayed!`，确认为既有小屏测试视口假设，不是 P23 引入回归。修复仅让测试像用户一样滚动或等待目标可见，并保留原 `assertIsDisplayed()` 断言；未删除断言、未改 NFC/写卡状态机（提交 `95cb30a`）。
-- **KeyMap 小屏真实布局缺陷**：全量 API 23 回归追加暴露 `KeyMapCreatorComposeTest` 勾选未触发；根因是 `KeyMapCreatorScreen.kt` 固定列配合 `weight(1f)` 把列表压缩到近似零高度。改为整页可滚动、列表保留 `72.dp..240.dp` 可视高度后点击与长列表滚动均正常，未改业务逻辑（提交 `95cb30a`）。
-- **加密备份可靠性**：`BackupArchive.kt` 在 `ZipOutputStream.close()` 已关闭底层流后调用旧 `fileOut.fd.sync()`，Android 实际抛出 `SyncFailedException`（v1.3.0 正式包创建设备端备份时复现）；修复为关闭后以新文件描述符 `FileOutputStream(target,true).use { it.fd.sync() }`，同时 `BackupEngine.kt` 保留取消传播并把其他失败转为 `Result.failure`，新增 JVM 回归测试（提交 `a8fcfd5`）。
+### 3.5 资源与国际化
+
+- 新增 `res/values/strings_p24.xml`、`strings_p24_editor.xml` 及对应 `values-zh`、`values-zh-rTW` 三语资源。
+- 清理 `strings.xml`/`strings_p23.xml` 等三语中已确认未使用或已被统一组件取代的重复键；未删除仍被引用的历史键。
+- `Preferences.kt` 保持应用内语言切换并恢复/重建界面；`MainMenu.kt` 菜单项与分析/编辑器入口共享本地化标签。
+- 最终实际模拟器复核：
+  - 英文首页与英文分析结果无中文残留（`docs/evidence/p24/ui/debug-en-home.png`、`debug-en-analysis-result.png`）；
+  - 简体中文首页/分析结果完整（`debug-zh-home.png`、`debug-zh-analysis-result.png`）；
+  - 繁体中文首页/分析结果完整（`debug-zh-tw-home.png`、`debug-zh-tw-analysis-result.png`）；
+  - 最终 Release 中文深色、横屏、1.3× 字体实际截图与检查通过（`final-release-dark-home.png`、`final-release-dark-analysis.png`、`final-release-landscape-analysis.png`、`final-release-font130-analysis.png`；1.3× 标签出现预期省略号，关键内容可滚动且未截断操作）。
 
 ## 4. 自动化验收
 
-### 4.1 JVM
+### 4.1 JVM 单元测试
 
-最终命令：`gradlew.bat :app:testDebugUnitTest`（目录 `Mifare Classic Tool`）。最终结果 **27 suites / 223 tests / 0 failures / 0 errors / 0 skipped**（日志 `docs/evidence/p23.2/p232-final-jvm.log`）。包含新增 `EditorDraftStoreTest` 5 项、`BackupArchiveTest` 回归与既有备份/加密/格式/资料库/报告本地化测试；所有既有测试保留。
+- 执行：`.\gradlew.bat :app:testDebugUnitTest --offline --console=plain`
+- 结果：**31 suites / 252 tests，0 failed / 0 errors / 0 skipped**（基线 223，新增 29）。
+- 新增测试：
+  - `editor/EditorP24PolicyTest.kt`：只读/保存目标、撤销重做边界与状态规则；
+  - `editor/diff/DiffSourceLoaderTest.kt`：四容量 MFD、非法容量拒收、文本 BOM、快照格式、脱敏多格式报告；
+  - `editor/diff/Diff2NavigationAndReportTest.kt`：来源选择、筛选跳转、脱敏与导航契约；
+  - `library/analysis/AnalysisCenterTest.kt`：分析模型汇总、证据区分与报告摘要。
+- 证据：`docs/evidence/p24/jvm-lint-final.log`、`jvm-suites.txt`。
 
-### 4.2 Android instrumentation（最终重建 APK）
+### 4.2 Android instrumentation
 
-环境：AVD `test36`，Android 16 / API 36。安装最终 `app-debug.apk` 与 `app-debug-androidTest.apk` 后执行：
+| 环境 | 测试数 | 结果 | 证据 |
+|---|---:|---|---|
+| API 36 模拟器 | 91 | 91 passed / 0 failed / 0 skipped | `docs/evidence/p24/api36-final.txt`、`api36-results.xml` |
+| API 23（Android 6.0，小屏） | 91 | 91 passed / 0 failed / 0 skipped | `docs/evidence/p24/api23-final.txt`、`api23-results.xml` |
 
-`adb -s emulator-5554 shell am instrument -w -r -e package de.syss.MifareClassicTool de.syss.MifareClassicTool.debug.test/androidx.test.runner.AndroidJUnitRunner`
+- 新增/扩展 instrumentation 覆盖 UI 组件、分析中心/编辑器/Diff2 入口与导航、三种语言关键标签、旧版兼容入口和状态组件。
+- API 23 曾暴露 Diff2 小屏布局/摘要可见性断言失败；已修正布局与测试等待，未删除断言、未放宽功能验收；修复后全量 91/91 通过。
 
-最终重建安装后结果：**OK (86 tests)**，Time 216.038 s（`docs/evidence/p23.2/p232-api36-final.txt`）。覆盖资料库 Repository/规模/P22 工作台/编辑器/Diff 2.0/Inspector；未删测试。API 23 矩阵与最终定向回归见第 6 节。
+### 4.3 Lint、构建与 Manifest
 
-### 4.3 Lint
+- `.\gradlew.bat :app:lintDebug --offline --console=plain --rerun-tasks`：**0 errors / 94 warnings**。
+  - 分类：PluralsCandidate 65、UseKtx 18、DiscouragedApi 4、TypographyDashes 4、AppBundleLocaleChanges 1、AndroidGradlePluginVersion 1、IconDuplicates 1。
+  - 相对 v1.4.0 基线 91 warnings 增加 3 条，均为非阻断资源/国际化提示；未新增 error，未添加 suppress 掩盖。
+- Debug/Release Manifest：包名 `de.syss.MifareClassicTool`、versionCode 83、versionName 1.5.0、minSdk 21、targetSdk/compileSdk 35；NFC 为可选特性；Debug 专属 HCE 诊断未进入 Release；R8 未启用。
+- 证据：`lint-final.txt`、`lint-results-debug.xml`、`debug-build-final.log`、`release-build-final.log`、`artifact-verification.txt`。
 
-最终 `lintDebug`：**0 errors / 91 warnings**（`docs/evidence/p23.2/lint-results-debug.txt` 与 `docs/evidence/p23.2/p232-final-lint.log`）。相对 v1.3.0 的 158 warnings 净减少 67。剩余类别：
+## 5. 兼容性、升级与性能
 
-- `PluralsCandidate` 63：语言资源复数结构建议，非阻断；`UseKtx` 18：API 建议。
-- `DiscouragedApi` 4：`AccessConditionScreen.kt:79`、`TagInfoTool.kt:227/231/236` 的 `getIdentifier` 历史动态资源，直接替换与 R8 仍有兼容风险。
-- `TypographyDashes` 4、`AndroidGradlePluginVersion` 1、`IconDuplicates` 1。`UnusedResources` 已清零。
+### 5.1 v1.4.0 → v1.5.0 覆盖升级
 
-## 5. 性能数据（实测与限制）
+- 官方 v1.4.0（82）在目标 locale 形成稳定 baseline 后，覆盖安装最终签名 v1.5.0-rc1（83）并首次冷启动。
+- 主数据库 `card-library.db` SHA-256 `bfaef8fac18709034d1b023086575733ab2f5ba0628478989b5e704180ca2513` 保持不变。
+- 快照 dump SHA-256 `0bb962af5d4b58c52799000eee455fc8628f5ae614b791603fc1428e253fbfbe` 保持不变。
+- 升级前后逻辑 SQLite dump 均为 3502 bytes、SHA-256 `698a26669d4c4731943ed8dcaff4a4cfeaca7e530a97838443885e7c3c697002`，user_version=2，cards=1/snapshots=1，逐字节逻辑一致。
+- `-wal/-shm` 为运行时临时文件，状态变化不表示数据丢失；主库、逻辑 dump 与快照载荷一致。
+- 冷启动成功并显示原有中文界面与首次警告；证据：`docs/evidence/p24/upgrade-v1.4.0-to-v1.5.0.txt`、`final-release-launch.png`。
 
-### 5.1 资料库规模 A/B（v1.3.0 baseline vs v1.4.0）
+### 5.2 数据稳定性边界
 
-同一 API 36 软件渲染模拟器、Debug instrumentation、合成资料库；baseline 为 `0e17169` 临时 worktree 重建 APK；各 3 轮交替。中位数 [范围] ms：
+- Room schema 仍为 v2，无破坏性迁移；`.mctbackup` v1 与既有 dump 文本/二进制格式不变。
+- 编辑器草稿临时文件+原子替换、损坏隔离、保存冲突提示和源文件外部变化检测保留；历史快照不可变。
+- 分析/Diff/报告默认脱敏；测试断言敏感字节、完整 UID/密钥不进入导出报告。
+- 取消任务、IO 失败与 lifecycle 清理路径有 JVM 测试；未把静态审查当作设备结果。
 
-| 规模 | 实现 | 创建+文件+哈希+DB | 列表 | 重命名 | 缺失扫描 | 合计 |
-| ---: | --- | ---: | ---: | ---: | ---: | ---: |
-| 100 | baseline | 4699 [3020–4928] | 212 [132–224] | 795 [457–855] | 31 [15–44] | 5738 [3624–6054] |
-| 100 | optimized | 3755 [3028–4498] | 390 [247–486] | 522 [323–607] | 24 [12–27] | 4693 [3610–5620] |
-| 500 | baseline | 19175 [19162–19945] | 71 [67–86] | 3456 [3177–3475] | 161 [153–202] | 22901 [22563–23667] |
-| 500 | optimized | 15457 [11426–18440] | 63 [51–111] | 2427 [1480–2607] | 78 [70–85] | 18025 [13029–21244] |
-| 1000 | baseline | 37496 [31616–37515] | 116 [104–155] | 6241 [5321–6397] | 166 [147–336] | 44040 [37207–44364] |
-| 1000 | optimized | 29168 [20459–37389] | 117 [68–144] | 4962 [2911–5020] | 98 [91–201] | 34366 [23536–42728] |
+### 5.3 性能回归
 
-中位变化：n=100 合计 -18.2%、重命名 -34.3%；n=500 合计 -21.3%、重命名 -29.8%、缺失扫描 -51.6%；n=1000 合计 -22.0%、重命名 -20.5%、缺失扫描 -41.0%。列表读取绝对值小且噪声大（n=100 显示回退），不宣称列表/创建单项稳定提升；数据仅代表 Debug 模拟器趋势。
+- API 36 模拟器（软件渲染，Debug instrumentation，合成资料，最终代码代表性运行）：
+  - n=100：create+file+SHA+DB 2368 ms，list 43 ms，rename 304 ms，missing scan 22 ms，总计 **2903 ms**；
+  - n=500：10055 + 65 + 1042 + 88，总计 **11354 ms**；
+  - n=1000：19527 + 112 + 2119 + 187，总计 **22076 ms**；列表前后 PSS 约 235 MB、Java heap 约 8.7→10 MB。
+- 证据：`docs/evidence/p24/perf-regression.txt`。本轮未做新的 v1.4/v1.5 交替 A/B，故不宣称额外百分比提速；既有 SQL 聚合与条件更新优化保留。
+- 以上为模拟器趋势，不是真机或低端设备 SLA。
 
-### 5.2 启动性能（API 35 同环境对照）
+## 6. 实际界面与兼容性验收
 
-`am start -W TotalTime` 各 5 轮，单位 ms；v1.3.0 为正式 Release，v1.4.0 为同源码本地 debug key 签名的性能基准副本（仅测量，不是发布签名）。
+- API 36 最终 Debug：英文/简中/繁中三语首页与分析结果、空态/结果态、大小/换行与状态色正常；应用内切换语言、重启后均保持并即时更新 ViewModel 文本。
+- 最终 Release（API 36）：中文首页、深色首页、深色分析结果、横屏分析、1.3× 字体分析均实际启动并截图；无崩溃、无内容遮挡操作按钮、无硬编码中文泄漏到英文/繁体（由最终三语构建复核）。
+- API 23 小屏：全量 instrumentation 通过；小屏按钮和列表可滚动，Diff2 摘要/导航正常。
+- API 21/29/31/35 等历史环境兼容沿用既有工程配置并保持 minSdk 21；本轮最终全量自动化为 API 36 与 API 23，不将其他版本静态推断冒充实测。
+- 实体设备、真实 MIFARE Classic 标签与写卡行为不在本轮验收范围；未采信任何实体设备结果。
+- 过程边界说明：一次未显式限定 `ANDROID_SERIAL` 的 connected 任务曾枚举到本机实体设备并显示
+  `Starting 0 tests`，未采集到任何实体设备测试结果；此后所有安装、仪器测试与截图操作均显式
+  绑定模拟器 `emulator-5554`（API 36）或 `emulator-5556`（API 23）。
 
-| 类型 | v1.3.0 中位数 [范围] | v1.4.0 中位数 [范围] | 变化 |
-| --- | --- | --- | --- |
-| 冷启动 | 1232 [1215–1279] | 1196 [1192–1244] | -36 ms / -2.9% |
-| 热启动 | 90 [84–103] | 83 [81–92] | -7 ms / -7.8% |
-| 温启动 | 1206 [1191–1314] | 1185 [1176–1198] | -21 ms / -1.7% |
+## 7. 候选产物与签名校验
 
-差异在模拟器波动内，结论为**未退化/基本持平**，不宣称显著提速。已定位 MainMenu 启动同步 `initFolders()`/`copyStdKeysFiles()` 成本，但首次启动依赖其就绪，本轮未冒险改启动流程。
+| 产物 | 大小 | SHA-256 | 签名 |
+|---|---:|---|---|
+| `dist/prerelease/v1.5.0-rc1/MCT-Kotlin-v1.5.0-release-candidate.apk` | 12,617,878 bytes | `F91280775E666A782BF93C5A800CC07AEB585169D5FA72F2F599F1F9E62AEBE8` | APK v1 + v2 验证通过 |
+| `dist/prerelease/v1.5.0-rc1/MCT-Kotlin-v1.5.0-debug.apk` | 19,613,775 bytes | `489C8780C2BAA8E7DE199099ACCDAEA204EC63D0CDEA42614412FF97275E46F8` | v1 + v2 |
 
-### 5.3 内存、UI 与内存规模
+- Release 证书：`CN=MCT Kotlin, OU=Open Source Development, O=MCT Kotlin, L=Shenzhen, ST=Guangdong, C=CN`；SHA-256 指纹 `1B:5D:A7:2B:57:85:97:71:A7:51:75:E6:4D:82:54:72:07:5F:C6:01:6A:E6:C1:8F:1B:A5:CE:DE:A4:76:91:04`。
+- 包名/版本：`de.syss.MifareClassicTool` / `83` / `1.5.0` / minSdk 21 / targetSdk 35 / compileSdk 35。
+- 候选目录 `dist/prerelease/v1.5.0-rc1/SHA256SUMS.txt` 已写入最终两包哈希；根 `SHA256SUMS.txt` 保留历史 v1.4.0 正式发布记录，未改写为“已发布 v1.5.0”。
+- 完整构建、签名、aapt、apksigner 与 Manifest 输出：`docs/evidence/p24/artifact-verification.txt`。
 
-- API 35 Debug 资料库 100/500/1000 条，列表前后 PSS 约 109–114 MB；Java heap after list 为 3.6/3.4/4.3 MB，与 v1.3.0 同协议基线 3.6/3.5/4.1 MB 接近，波动范围内。PSS 为 instrumentation 进程总值，不能归因于页面；结论是有界扩展、未见无界增长，不宣称显著降低。
-- Home/Resume 5 轮 API 35：PSS 约 42.5 → 44.2 MB，前三轮上升约 1.5 MB 后稳定，未持续增长；仅 MainMenu 进程指标，不等同全页面泄漏验收。API 36 最终规模测试 heap after list 7.9/8.5/9.2 MB，受 instrumentation 基线影响，记录不作跨 API 直接比较。
-- API 35 合成滑动 `gfxinfo`：17 frames、janky 6 (35.29%)、p50 18 ms / p90 133 ms / p95 150 ms / p99 150 ms。软件渲染模拟器低帧数，仅留基线，不宣称 UI 帧优化。
-- 未做 Compose 重组计数、Diff 2.0 大文件渲染、长列表跨版本逐帧对比、大文件峰值内存/Heap Dump/导出释放仪器化；不把代码分配减少冒充内存/帧率实测收益。
+## 8. Git 状态、边界与遗留
 
-## 6. Android 兼容性与数据兼容性
-
-运行时矩阵（合成数据，emu 无实体 NFC）：
-
-| API / AVD | 实测 | 结果 |
-| --- | --- | --- |
-| 21 Android 5 | Library 启动/渲染 | 通过（截图 `docs/screenshots/p231-api21-library.png`；窄屏标题略截断，可接受） |
-| 23 Android 6 | 启动、SAF、全量 instrumentation、定向最终回归 | v1.3/v1.4 基线均复现相同 4 项旧 Compose 显示断言失败；修复视口测试与 KeyMap 布局后全量 **86/86 通过**（`docs/evidence/p23.2/p232-api23-full-fixed.txt`，修复提交上）；最终 `a8fcfd5` 定向回归 **9/9 通过**（`docs/evidence/p23.2/p232-api23-final-targeted.txt`） |
-| 29 Android 10 | 启动、资料库/编辑器等核心 subset | 11/11 通过；备份/报告/SAF 等子路径见后续矩阵仅为代表覆盖 |
-| 31 Android 12 | 同上 | 11/11 通过 |
-| 35 Android 15 | 同上 + Release benchmark 启动、内存、滑动、规模测试 | 11/11；性能数据见第 5 节 |
-| 36 Android 16 | 最终 Debug 全量回归、正式签名渠道升级、备份/恢复/草稿实演 | 86/86 通过；正式 v1.3.0→签名 v1.4.0 数据一致；其余见数据兼容性 |
-
-API 23 的四项既有失败为 `DiffToolComposeTest.testDiffToolWithDumpsAndToggle:126`、`MainMenuComposeTest.testToolsDialogOpensAndCloses:103`、`MainMenuComposeTest.testAllMainMenuEntriesDisplayed:59`、`WriteTagComposeTest.testModeSwitchRevealsOnlyTargetContent:58`；v1.3.0 与 v1.4.0 的失败行完全一致，原因是小视口下测试未滚动到目标而非业务回归。修复测试滚动/可见性等待并保留原断言后，全量 API 23 达到 86/86；同时修复由此暴露的 KeyMap 小屏列表压缩真实 UI 缺陷。最终备份修复提交不影响这些界面，定向 9 项再次全过。API 29/31 的完整 86 项未跑，不宣称全功能通过；无 API 25–28、30、32–34 实测，标为未覆盖，不伪造结论。
-
-- 构建：`compileSdk=35`、`targetSdk=35`、`minSdk=21`；APK native-code `arm64-v8a / armeabi-v7a / x86 / x86_64`；未提升 minSdk/targetSdk。
-- Release 清单：包名 `de.syss.MifareClassicTool`；权限仅 `android.permission.NFC` 与 AndroidX `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`；ProfileInstallReceiver 为 AndroidX 导出项；HCE 诊断仅 Debug。
-- **正式签名渠道覆盖升级**：API 36 全新安装正式签名 v1.3.0（81），导入合成 `p232-synthetic-1k.dump`；随后 `adb install -r dist/release/MCT-Kotlin-v1.4.0.apk` 成功（同包名、versionCode 82、同生产证书）。升级前后 `databases/card-library.db*` 整体 SHA-256 均为 `BFAEF8FAC18709034D1B023086575733AB2F5BA0628478989B5E704180CA2513`，资料库 schema v2 与 cards/snapshots 行逐字段一致，快照实际文件 SHA-256 均为 `0BB962AF5D4B58C52799000EEE455FC8628F5AE614B791603FC1428E253FBFBE`，UI 显示 `1 cards · 1 snapshots` 与 `p232-synthetic-1k`。此前同 debug key v1.3→v1.4 的 `demo-1k` 覆盖升级也保留一致哈希。
-- **v1.3 加密备份→v1.4 恢复**：先尝试用正式 v1.3.0 创建设备端加密备份，复现 `SyncFailedException`（已在 v1.4 修复）；为生成真实 v1.3 格式合成夹具，使用 v1.3.0 源码仅补同一 `fd.sync()` 修复构建测试 `.debug` APK，写入一个合成卡/快照/标签加密备份。清除应用数据后在未改动的 v1.4.0 `.debug` 上输入口令预览并恢复成功：恢复后数据库逻辑内容与源一致，快照文件实际 SHA-256 与导入合成 dump 一致；还原出的文件已另存并核验 SHA-256（临时夹具在交付清理时移除）。夹具构建来源已如实注明，未修改历史正式 APK 或附件。
-- **v1.4 加密备份 round-trip**：API 36 `.debug` 创建 v1.4 加密备份（1,239 B，SHA-256 `036419163B1FD5F2AE5646AF17CC504810A96815B8E2FE0FCFB202BD3BC0E484`），`pm clear` 后选择该备份、口令解密、预览 `v1.4.0 / schema v2 / 1 cards / 1 snapshots / 1 tags`，恢复后快照实际 SHA-256 为 `0bb962af…fbfbe` 与原文件相同。正式签名 v1.4.0 APK 上再次通过 UI 创建加密备份，输出 `/sdcard/Download/mct-backup-20261217-1344.mctbackup` 为 1,169 B 且无崩溃。
-- **编辑器草稿恢复回归**：合成可编辑 dump，S0B1 首字节 `00→AB` 后退出，`EditorViewModel.onCleared` 异步原子写入草稿；确认草稿 JSON 为 `version=1,dirty=true,selection=16..16,line[2]=AB…` 且无临时残留。`am force-stop` 杀进程后用 `editor_draft_id` 重开，界面恢复首字节 `AB`（`docs/screenshots/p232-editor-draft-recovered.png`）；原始磁盘文件未被覆盖。另验证直接按原路径重开不自动载入草稿，草稿应走 Drafts/EXTRA_DRAFT_ID 入口。
-
-## 7. 正式签名产物与校验
-
-由最终源码提交 `a8fcfd5` 创建本地 `release/v1.4.0` 分支以满足既有发布分支门禁，执行 `.\build_all.ps1 -Target Release -SkipTests`（此前同源码全量 JVM 已通过）。脚本通过 Windows DPAPI 载入既有凭据并调用 Gradle 自动签名；未使用 `-AllowExperimentalRelease`、未绕过门禁、未输出或复制凭据。`BUILD SUCCESSFUL in 2m 8s`，日志 `docs/evidence/p23.2/p232-final-release-build.log`。
-
-目录：`dist/release/`
-
-| 最终正式发布 APK | 大小 (bytes) | SHA-256 | 签名 |
-| --- | ---: | --- | --- |
-| `MCT-Kotlin-v1.4.0.apk` | 12,410,634 (11.84 MB) | `536690DF19F52E963131CCD338EE08168B8024153981AE8F6D1084F95D322AFB` | 正式生产密钥 V1+V2 |
-
-- `apksigner verify --verbose --print-certs`：`Verifies`，v1=true、v2=true；DN `CN=MCT Kotlin, OU=Open Source Development, O=MCT Kotlin, L=Shenzhen, ST=Guangdong, C=CN`；证书 SHA-256 `1b5da72b57859771a75175e64d825472075fc6016ae6c18f1ba5cedea4769104`，与历史 `dist/release/MCT-Kotlin-v1.3.0.apk` 完全一致。历史 v1.3.0 文件未改（12,327,898 bytes，`702E2E6C18E3B329399A2F3C5CE1B70EF1BEF2783C26C2940B436A81348CC1CB`）。
-- `aapt2 dump badging/permissions`：包名 `de.syss.MifareClassicTool`，versionName `1.4.0`，versionCode `82`，compileSdk/targetSdk 35、minSdk 21；native-code `arm64-v8a / armeabi-v7a / x86 / x86_64`；仅 `android.permission.NFC` 与 AndroidX `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`。
-- `dist/release/SHA256SUMS.txt` 中 `MCT-Kotlin-v1.4.0.apk` 哈希与重新计算完全匹配；该文件同时作为 GitHub Release 的校验资产上传。根目录 `SHA256SUMS.txt` 已从 v1.3.0 基线更新为 v1.4.0 正式校验值（82 / 1.4.0 / 正式包哈希 / 生产证书指纹），与 `dist/release` 清单的 APK 哈希一致。先前在 `dist/prerelease/v1.4.0-rc1/` 留存的 Debug 与未签名 RC 仅为历史候选记录，最终交付以本节正式签名包为准，历史 Release 附件未修改。
-- 正式签名 v1.4.0 已通过 API 36 覆盖升级验证（见第 6 节）。最终源码 `a8fcfd5` 之后仅有验收证据与文档提交 `c8162a9`，应用源码、资源、Gradle 构建配置、签名配置及版本号相对签名产物均未变化；因此复用既有正式签名 APK，无需重复构建或重新签名。
-
-### 7.1 正式发布、推送与 GitHub 下载回验证据（2026-12-17）
-
-- **分支关系与合并**：最终应用源码 `a8fcfd5` 位于 `feature/compatibility-performance`（其后仅验收证据/文档提交 `c8162a9`）；`release/v1.4.0` 指向 `a8fcfd5`，仅用于签名门禁与溯源，不推送。`master` 自 v1.3.0 `0e17169` 通过保留历史的 `--no-ff` 合并提交 `1012c3fa1a0736e77d7b731d9c9e2ec110b505d0`（父提交 `0e17169`、`c8162a9`）纳入完整开发成果，合并树与 `c8162a9` 一致；`feature/compatibility-performance` 与 `release/v1.4.0` 均保留且为 `master` 祖先。
-- **发布文档提交**：`da91322608ab425ec9a8b6f55f9fb7f4a269e663`（父 `1012c3f`，2026-12-17T23:18:14+08:00）仅修改 `README.md`、`README.zh-CN.md`、`README.zh-TW.md`、`CHANGELOG.md`、根 `SHA256SUMS.txt` 与本报告共 6 个文件。`git diff a8fcfd5..da91322 -- 'Mifare Classic Tool/app/src' 'Mifare Classic Tool/app/build.gradle' 'Mifare Classic Tool/build.gradle' 'Mifare Classic Tool/settings.gradle' 'Mifare Classic Tool/gradle.properties' 'Mifare Classic Tool/gradle' build_all.ps1` 为空，确认发布文档提交未改应用源码或构建配置，继续复用已验收签名 APK。
-- **Annotated Tag 与推送**：`v1.4.0` 为 annotated tag，tag object `730022a85eecb27b6349d409634e24a53e9c1e52`（Git 类型 `tag`），tagger `ljj13 <ljj13@users.noreply.github.com>`，tag 时间 2026-12-17T23:18:24+08:00，指向发布提交 `da91322608ab425ec9a8b6f55f9fb7f4a269e663`；GitHub API 的 `refs/tags/v1.4.0` 解引用后一致。`master` 与 `refs/tags/v1.4.0` 通过 `git push --atomic` 推送成功，远端 `refs/tags/v1.4.0^{}` = `da91322`。本次报告回验提交仅在 `da91322` 之后更新 `TASK_REPORT.md` 并推送，Tag 保持指向 `da91322`，不移动、不重打。
-- **GitHub Release 元数据**：`gh release create v1.4.0 ... --verify-tag --latest` 成功；`GET /repos/ljj13/MCT-Kotlin-Rebuild/releases/tags/v1.4.0` 返回 id `486580790`、tag `v1.4.0`、标题 `MCT Kotlin v1.4.0（4.3.1）— Compatibility & Performance`、`draft=false`、`prerelease=false`、`target_commitish=master`、`created_at=2026-12-17T15:18:24Z`、`published_at=2026-12-17T15:20:03Z`、`html_url=https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.4.0`；`/releases/latest` 返回同一 id/tag，正式 Release 页面 HEAD 返回 HTTP 200。发布说明已核对包含正式 Release Notes：1000 条批量耗时减少约 22%、重命名/缺失扫描优化、加密备份修复、草稿保护、旧 Android/小屏兼容、三语支持、Lint 158→91、升级兼容，并明确性能数据来自模拟器 A/B，不是真机或低端设备 SLA，不夸大真机收益。
-- **附件下载与哈希**：使用 `gh release download v1.4.0 --repo ljj13/MCT-Kotlin-Rebuild --dir <全新临时目录>` 从 GitHub 重新下载两份附件，与 GitHub API `digest`、已上传本地文件逐一比对：
-
-| Release 附件 | Asset id | 大小 (bytes) | GitHub API digest（sha256:） | 重下载文件 SHA-256 | 与本地源文件核对 |
-| --- | ---: | ---: | --- | --- | --- |
-| `MCT-Kotlin-v1.4.0.apk` | 896422681 | 12,410,634 | `536690df19f52e963131ccd338ee08168b8024153981ae8f6d1084f95d322afb` | `536690DF19F52E963131CCD338EE08168B8024153981AE8F6D1084F95D322AFB` | 与 `dist/release/MCT-Kotlin-v1.4.0.apk` 大小、字节/哈希一致 |
-| `SHA256SUMS.txt` | 896422682 | 227 | `cd021e43cae1041610756d5c8aeba132315fb53513b808a1a64960df72b5b9fb` | `CD021E43CAE1041610756D5C8AEBA132315FB53513B808A1A64960DF72B5B9FB` | 与 `dist/release/SHA256SUMS.txt` 哈希一致；内容含 APK 预期 SHA-256 `536690DF...ABF`，state 均为 `uploaded` |
-
-- **校验清单口径**：根目录 `SHA256SUMS.txt` 是带生成时间、版本、证书等上下文的仓库校验清单（SHA-256 `55D9CD8E4F7C3E12F3337ED5F29DB358C68E58C8018E30F8DA2DE17CFEF8C434`），其 APK 校验行与上传的 `dist/release/SHA256SUMS.txt` 完全相同；Release 资产 `SHA256SUMS.txt` 的 API digest 对应上传的 `dist/release` 文件本身（`cd021e...`），不是 APK 哈希。
-- **重下载 APK 签名与证书**：对从 GitHub 下载的 APK 执行 SDK build-tools 36.0.0 `apksigner verify --verbose --print-certs`，exit 0：`Verifies`；v1 scheme=true、v2 scheme=true、v3/v3.1/v4=false；Number of signers=1；DN `CN=MCT Kotlin, OU=Open Source Development, O=MCT Kotlin, L=Shenzhen, ST=Guangdong, C=CN`；证书 SHA-256 `1b5da72b57859771a75175e64d825472075fc6016ae6c18f1ba5cedea4769104`；RSA 3072；与本地正式签名产物及历史 v1.3.0 生产证书一致。仅有 `META-INF` 版本/元数据条目的非 JAR 保护提示，不改变 V1/V2 签名验证成功结果。
-- **重下载 APK 版本与包名**：`aapt2 dump badging` exit 0：`package: name='de.syss.MifareClassicTool' versionCode='82' versionName='1.4.0'`，`minSdkVersion:'21'`，`targetSdkVersion:'35'`，`compileSdkVersion='35'`，应用标签 `MIFARE Classic Tool`；版本号、包名与正式发布规格（1.4.0 / 82）及 Tag/Release Notes/清单一致。
-- **历史资产只读保护**：远端 `v1.0.0`、`v1.0.1`、`v1.0.2`、`v1.1.0`、`v1.2.0`、`v1.3.0` 的 Tag 对象哈希与本地一致；v1.3.0 Release（id `486046391`）及附件未改动：APK id `894811502`、12,327,898 bytes、digest `sha256:702e2e6c18e3b329399a2f3c5ce1b70ef1bef2783c26c2940b436a81348cc1cb`；`SHA256SUMS.txt` id `894811504`、227 bytes、digest `sha256:d2f111e483ba9d6e0998d6bbb2f426a3bac6e04692d6e8195cee031578f4d002`，与发布前读取结果一致，未修改任何历史正式 Tag 或 Release 附件。
-- **发布边界与最终状态**：仅复用已验收正式签名 APK 并发布，无新增功能、无 NFC 核心改动、R8 保持关闭、未提前开展 v2.0.0；README、CHANGELOG、发布说明均保留模拟器 A/B 的性能口径。正式发布与下载回验完成后仅更新本报告并推送，最终状态 **V1_4_0_RELEASED**。
-
-## 8. R8、遗留项与边界
-
-- R8 保持 `minifyEnabled=false`、`shrinkResources=false`，**DEFERRED**：`getIdentifier` 动态资源仍存在于 `AccessConditionScreen.kt:79`、`TagInfoTool.kt:227/231/236`，历史 `shrinkResources` 曾误删 `ac_sector_trailer_*`；本轮没有以牺牲兼容性换取体积冒险，未宣称 R8 验证通过。
-- 依赖未做无验证大版本升级或激进删除；保留历史兼容入口；重复依赖审计有记录但未以删依赖充当成果。
-- 未完成：全应用旧页面文案与 PDF 固定元信息/页脚本地化残余；无障碍焦点/触控全量系统验收；API 25–28/30/32–34 等未列出版本；完整 UI 帧率/Compose 重组/Diff/大文件导出内存矩阵；存储写满/掉电/进程强杀的全链路实机注入；实体 NFC/写卡不要求在模拟器验收。以上为已知边界，不阻断 v1.4.0 正式稳定发布。
-- 最终源码提交：`a8fcfd5`（其前 `95cb30a`）；基线 `8c77747`，P23.1 提交 `f5b0f78`。源码/报告工作分支 `feature/compatibility-performance` 指向 `c8162a9`，已通过保留历史的 `--no-ff` 合并进入 `master`（合并提交 `1012c3fa1a0736e77d7b731d9c9e2ec110b505d0`），并未改写既有提交。本地签名门禁分支 `release/v1.4.0` 仅指向 `a8fcfd5`，保留为签名溯源，不推送。正式发布提交 `da91322` 与 annotated Tag `v1.4.0`（tag object `730022a85eecb27b6349d409634e24a53e9c1e52`）已推送；正式发布后仅本报告更新并推送，Tag 与 Release 附件不再变更。Git 工作区临时测试日志与夹具在交付前已清理，保留原有未跟踪文件；本报告为唯一阶段报告。
+- 开发分支：`feature/unified-experience`；基线 `9cbfafa`（master/v1.4.0）。
+- 交付提交（均在本地分支，不合并/不推送/不打正式 Tag/不发布 Release）：
+  1. `feat(p24): unify editor, diff, analysis and navigation`：P24 源码、资源、测试、版本号；
+  2. `docs(p24): record v1.5.0 release candidate evidence`：README 三语、CHANGELOG、本报告与验收证据。
+- 清理后仅保留源码、正式文档和 `docs/evidence/p24/` 证据；不含临时 `.p24-*` 目录/日志、误装调试 APK、崩溃回放日志或过程性截图。
+- 遗留/不纳入：
+  - 实体 NFC/写卡与真实硬件兼容需后续在授权实体设备上验收；
+  - 旧版 Dump Editor/DiffTool 保留兼容入口，个别历史功能未完全等价，未盲目删除；
+  - 正式发布、合并 `master`、push、GitHub Release/正式 Tag 需单独授权；
+  - 不提前开展 v2.0.0；不新增应用锁/数据库静态加密/安全中心；不修改 NFC 核心或写卡状态机。

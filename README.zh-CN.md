@@ -1,6 +1,6 @@
 # MIFARE Classic Tool — Kotlin 重建版
 
-[![Version](https://img.shields.io/badge/version-v1.4.0-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
+[![Version](https://img.shields.io/badge/version-v1.5.0--rc1-blue.svg)](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases)
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE.txt)
 [![Kotlin](https://img.shields.io/badge/kotlin-2.2.10-purple.svg)](https://kotlinlang.org)
 [![Compose Material 3](https://img.shields.io/badge/UI-Compose%20Material%203-4285F4.svg)](https://developer.android.com/jetpack/compose)
@@ -57,6 +57,24 @@
 - 专业分析与报告中心：单文件、完整性、历史快照差异与批量统计报告，支持预览及
   HTML / PDF / Markdown / JSON 导出；报告默认脱敏，不包含原始凭据、完整 UID 或密钥，且不上传。
 - SHA-256 重复检测仅作提示，绝不自动删除疑似重复文件。
+
+**统一体验**（`v1.5.0`，Release Candidate）
+
+- **统一分析中心**：同一只读工作区整合 M1 语义诊断、扇区/块结构与证据计数、文件完整性、历史快照
+  统计、本地批量分析和脱敏报告中心；明确区分已知、未知、未读、单侧与异常状态，报告默认脱敏并支持
+  HTML / PDF / Markdown / JSON。
+- **统一专业编辑器**：通过共享入口打开本地文件、资料库草稿与不可变快照，支持只读预览、搜索跳转、
+  结构导航、数据解释、有界撤销/重做与草稿恢复；保存时生成新的资料库版本，不覆盖历史。旧版编辑与
+  差异工具在尚未完全等价的部分保留兼容入口。
+- **统一 Diff 2.0**：对比本地 SAF 文件、资料库快照或当前编辑器缓冲；HEX/ASCII 对照、相同/变化/
+  未知/单侧统计、按扇区筛选、上一处/下一处、默认遮蔽敏感字节，以及脱敏 TXT/HTML/PDF/Markdown/
+  JSON 报告。共享解码器遇到不支持的二进制容量会明确拒绝，不再猜测。
+- **连贯导航与 UI 3.0**：首页重排主要工作流并恢复最近工作；资料库、卡片详情、编辑器、Diff 与分析
+  统一使用 MCT 顶栏、卡片、加载/空/错误/成功状态、确认对话框和间距规范；补齐英文、简体中文和繁体
+  中文，并清理旧组件泄漏到英文界面的中文标签。
+- **兼容与边界**：Room schema v2、`.mctbackup` v1 与既有 dump 格式不变；NFC 读写核心、写卡状态机
+  与访问控制行为未修改；未新增应用锁、数据库加密、卡模拟或凭据复制。R8 继续关闭。候选版验收仅使用
+  合成数据与模拟器。
 
 **兼容性与性能**（`v1.4.0`，最新正式稳定版）
 
@@ -120,7 +138,8 @@
 
 | 版本 | versionCode | 说明 |
 |---|---|---|
-| **v1.4.0** | 82 | **最新正式稳定版** — 兼容性与性能：批量重命名与完整性扫描优化、加密备份写入修复、编辑器草稿保护、旧 Android 与小屏兼容、三语支持增强 |
+| **v1.5.0-rc1** | 83 | **发布候选版** — 统一体验：统一分析中心、专业编辑器与 Diff 2.0 工作流，UI 3.0 导航与组件，三语文案补齐，升级兼容验证 |
+| **v1.4.0** | 82 | 最新已发布稳定版 — 兼容性与性能：批量重命名与完整性扫描优化、加密备份写入修复、编辑器草稿保护、旧 Android 与小屏兼容、三语支持增强 |
 | **v1.3.0** | 81 | 上一正式版 — 文件管理与专业分析：批量工作流、重复/完整性检查、本地分析、脱敏报告 |
 | v1.2.0 | 80 | 专业编辑器：文档模型、撤销/重做、草稿恢复、Diff 2.0、数据解释、资料库联动 |
 | v1.1.0 | 79 | 卡片资料库：本地记录、不可变历史、加密备份 |
@@ -132,7 +151,8 @@
 - NFC 硬件必须支持 MIFARE Classic，仅有 NFC 功能并不够。参见
   [兼容设备](docs/COMPATIBLE_DEVICES.md) / [不兼容设备](docs/INCOMPATIBLE_DEVICES.md)。
 - 正式包使用项目签名密钥，安装前请核对 `SHA256SUMS.txt` 与证书指纹 `1B:5D:A7:2B:...`。
-- v1.4.0 已发布为 Latest：[v1.4.0 发布页](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.4.0)。
+- v1.4.0 仍是最新已发布版本：[v1.4.0 发布页](https://github.com/ljj13/MCT-Kotlin-Rebuild/releases/tag/v1.4.0)；
+  v1.5.0 是本地准备的已签名**发布候选版**，尚未正式发布。
 
 ---
 

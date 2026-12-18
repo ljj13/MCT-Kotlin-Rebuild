@@ -110,6 +110,8 @@ fun MctTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
+        typography = MctTypography,
+        shapes = MctShapes,
         content = content
     )
 }

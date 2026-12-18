@@ -23,7 +23,6 @@
     <!-- TODO: this is uncategorized -->
     <!-- Common stuff -->
     <string name="app_name">MIFARE Classic Tool</string>
-    <string name="app_version">App Version</string>
 
     <!-- Activity titles -->
     <string name="title_activity_main">MIFARE Classic Tool</string>
@@ -198,7 +197,6 @@
     <string name="action_read_tag">Read Tag</string>
     <string name="action_write_tag">Write Tag</string>
     <string name="write_tag_safety_notice">Writing may overwrite existing data. Use a dedicated test tag and back up first.</string>
-    <string name="action_edit_tag_dump">Edit/Analyze Dump File</string>
     <string name="action_edit_key_dump">Edit/Add Key File</string>
     <string name="action_tools">Tools</string>
     <string name="action_exit_app">Exit App</string>
@@ -720,8 +718,6 @@
     <string name="about_disclaimer">MIFARE is a registered trademark of NXP Semiconductors.</string>
     <string name="home_action_read_tag_desc">Authenticate &amp; read dump</string>
     <string name="home_action_write_tag_desc">Write, clone or format</string>
-    <string name="home_group_manage">Dump &amp; Key Management</string>
-    <string name="home_group_tools">Toolbox &amp; Help</string>
     <string name="home_action_uid_log_desc">Historical scanned UID records</string>
     <string name="nfc_status_ready_title">NFC Ready</string>
     <string name="nfc_status_ready_desc">Tap a MIFARE Classic tag to read dump</string>
@@ -762,9 +758,7 @@
     <string name="home_status_nohw_title">NFC Unavailable</string>
     <string name="home_status_nohw_desc">This device has no NFC hardware.</string>    <!-- v1.1.0 卡片资料库 -->
     <string name="library_title">Card Library</string>
-    <string name="home_action_library_desc">Local card profiles and version history</string>
     <string name="backup_title">Encrypted Backup</string>
-    <string name="home_action_backup_desc">AES-256-GCM backup and restore</string>
     <string name="tool_migrate_label">Migrate legacy dumps</string>
     <string name="tool_trash_label">Recycle bin</string>
     <!-- P21 Professional Editor -->
@@ -815,7 +809,6 @@
     <string name="editor_revert">Restore original</string>
     <string name="editor_toggle_readonly">Toggle read-only</string>
     <string name="editor_trailer_toggle">Unlock trailer</string>
-    <string name="home_action_editor_desc">Hex editing, structure overview, search and diff comparison</string>
     <string name="editor_open_failed">Unable to read the selected file</string>
     <string name="editor_diff2_title">Professional Diff</string>
     <string name="editor_diff2_entry">Diff 2.0</string>
@@ -865,7 +858,6 @@
     <string name="p22_unknown_hint">Hint only / evidence unknown</string>
     <string name="p22_anomaly_item">• [%1$s · %2$s] %3$s</string>
     <string name="p22_structure_line">EditorStructure: %1$s · %2$d blocks (read %3$d / unread %4$d / modified %5$d) · %6$d sectors</string>
-    <string name="p22_m1_diag">M1 diagnosis (structural basis): %1$s</string>
     <string name="p22_structure_notes">Structure hints: %1$s</string>
     <string name="p22_notes_separator">; </string>
     <string name="p22_evidence_title">Sector evidence visualisation (%1$d sectors)</string>
