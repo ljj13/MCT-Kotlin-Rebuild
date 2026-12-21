@@ -10,6 +10,7 @@
 | 目录 | 内容 |
 |---|---|
 | [`m1/`](m1) | MIFARE Classic 语义诊断体系：专题研究、核心审计、诊断 UI、语义 Diff、异常输入、测试体系与长周期总报告 |
+| [`m1ce/`](m1ce/README.md) | 手机侧 M1 软件仿真组件（m1ce）：独立 C 核心 + Crypto1 + NCI 监听传输 + JNI/Java 宿主封装，实验性分支 |
 | [`ui/`](ui) | Compose UI 统一化整合报告 |
 | [`build/`](build) | [构建与签名指南](build/BUILD_SIGNING_GUIDE.md)、DPAPI 凭据录入脚本 |
 | [`experiment/`](experiment) | HCE 帧诊断实验：为什么手机无法模拟 MIFARE Classic |
